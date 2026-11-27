@@ -1,0 +1,29 @@
+# Your personal layer stays on your computer by default.
+/me/*
+!/me/README.md
+!/me/.gitkeep
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local tool settings and logs
+.claude/settings.local.json
+.claude/logs/
+
+# Screenshots and scratch (delete after use)
+screenshots/
+*.screenshot.png
+tmp/
+
+# OS and editor junk
+.DS_Store
+Thumbs.db
+*.swp
+__pycache__/
+*.pyc
+
+# user additions below (template updates never edit anything under this line)
