@@ -69,6 +69,7 @@ Follow the skill for the job. Do not improvise the steps.
 | Relax or restore a safety gate | `change-safety-gate` |
 | Pull template updates | `update-template` |
 | Record a mistake the system made | `log-correction` |
+| Audit the system, find skill gaps | `audit-agent-system` |
 
 Some skills are manual-only (the user types them). If you cannot call one, read its file in `core/skills/` and follow it.
 

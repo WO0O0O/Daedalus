@@ -38,6 +38,19 @@ flowchart LR
 - **Architect:** builds and changes your system. Ask it for a new agent, a skill, a rule, or an audit.
 - **Reviewer:** reads, searches and reports. It cannot edit.
 - **Starter library:** career coach, project builder, research analyst, investing analyst (research only), learning tutor, data science. Off until you pick them.
+- **Skills (8, in `core/skills/`):** step-by-step procedures the Architect follows.
+
+| Skill | What it does | Who triggers it |
+|---|---|---|
+| `initial-setup` | First-run interview that builds your system | You (`/initial-setup`) |
+| `add-agent` | Add or change an agent | Architect or you |
+| `add-skill` | Add a skill | Architect or you |
+| `audit-agent-system` | Audit the system and return a ranked change plan (uses `scripts/inventory-agents.py`, read-only) | Architect or you |
+| `log-correction` | Record a mistake and the right behaviour | Architect or you |
+| `enable-private-backup` | Back up `me/` to your own private repo | You |
+| `change-safety-gate` | Relax or restore a safety gate, with a logged warning | You |
+| `update-template` | Pull template updates without touching `me/` | You |
+
 - **Safety gates:** approval before anything outward or irreversible, independent review, a secrets hook, no live trading, a pre-push secrets check.
 
 ## Your data
