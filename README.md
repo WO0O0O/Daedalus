@@ -1,12 +1,27 @@
-# Daedalus
+<p align="center">
+<img src="docs/assets/hero.svg" width="100%" alt="Daedalus. Build your own team of AI agents. One Architect asks about you, then builds it. One Reviewer checks the work.">
+</p>
 
-A template for your own agent system. You clone it, open it in an AI coding tool, and type one command. An Architect agent asks about you and your goals, then builds a personal set of agents and skills. A read-only Reviewer agent checks the work.
+<p align="center">
+<img src="https://img.shields.io/badge/Claude%20Code-supported-d2623a?style=flat-square" alt="Claude Code: supported">
+<img src="https://img.shields.io/badge/Codex%20CLI-experimental-8a5a44?style=flat-square" alt="Codex CLI: experimental">
+<img src="https://img.shields.io/badge/OpenCode-experimental-8a5a44?style=flat-square" alt="OpenCode: experimental">
+<img src="https://img.shields.io/badge/licence-MIT-1d120d?style=flat-square" alt="licence: MIT">
+</p>
 
-For people who are new to agents as well as people who write code. You can use it for planning, writing, money, travel and study without touching a line of code.
+<p align="center">
+<a href="#quick-start"><b>Quick start</b></a> ·
+<a href="#pick-your-agents">Agents</a> ·
+<a href="#skills">Skills</a> ·
+<a href="#your-data">Your data</a> ·
+<a href="#docs">Docs</a>
+</p>
+
+Clone Daedalus, open it in your AI coding tool and type one command. The Architect asks about you and your goals, then builds a personal set of agents and skills. You don't need to have used agents before, only to be comfortable with a terminal.
 
 ## Quick start
 
-Requirements: `git`, `python3` (3.8 or newer), and one of Claude Code, Codex CLI, or OpenCode with a local model.
+You need `git`, `python3` (3.8 or newer), and one of Claude Code, Codex CLI or OpenCode (which can run a local model).
 
 ```bash
 git clone https://github.com/WO0O0O/Daedalus.git
@@ -20,48 +35,105 @@ Then type:
 /initial-setup
 ```
 
-In Codex CLI, type `$initial-setup` instead. In OpenCode, or any other tool, say: "Read AGENTS.md and run the initial setup in core/skills/initial-setup.md."
+> [!NOTE]
+> **Codex CLI:** type `$initial-setup` instead.<br>
+> **OpenCode or any other tool:** say "Read AGENTS.md and run the initial setup in core/skills/initial-setup.md."
+
+When setup finishes, start a new session so your tool loads the new agents.
 
 Clone it, do not fork it. You cannot push to this repository, and the author cannot see what you do here.
 
 ## What you get
 
-```mermaid
-flowchart LR
-  U["You"] --> M["Main session"]
-  M -->|"routes by roster"| A["Your agents (me/agents)"]
-  M -->|"system changes"| AR["Architect"]
-  A -->|"deliverable"| R["Reviewer (read-only)"]
-  AR -->|"edits me/, runs sync"| G["files for Claude Code, Codex CLI and OpenCode (generated)"]
-```
+<table>
+<tr>
+<td width="50%" valign="middle">
 
-- **Architect:** builds and changes your system. Ask it for a new agent, a skill, a rule, or an audit.
-- **Reviewer:** reads, searches and reports. It cannot edit.
-- **13 library agents**, off until you pick them.
-- **5 Starter skills**, on from the start, and **24 more in 6 packs**, off until you pick them.
-- **8 system skills** that the Architect follows.
+### It asks, then builds
 
-You will not be asked to choose from all of this. `/initial-setup` recommends a few from your goals. Anything you turn on is copied into `me/`, so you can change or delete it freely.
+`/initial-setup` asks a few short questions about you, your goals and your tools. It shows you a plan and builds nothing until you approve it.
 
-### Library agents
+</td>
+<td width="50%"><img src="docs/assets/setup.svg" width="100%" alt="The setup question about choosing agents: Recommend for me, Start small, or Show me everything"></td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
 
-| Agent | Use it for |
-|---|---|
-| Chief of Staff | Planning, promises and deadlines, inbox. A good first agent |
-| Money and Admin | Bills, contracts, refunds, complaints (not legal or financial advice) |
-| Home and Travel | Meals, trips, household jobs |
-| Learning Tutor | Lessons and practice in one subject |
-| Career Coach | CVs, applications, interviews |
-| Writer | Emails, posts, articles and scripts in your voice |
-| Marketer | Who to reach, where, and a plan you can keep up |
-| Web Designer | Pages that look good and work on a phone |
-| Software Engineer | One bug, feature, script or database change at a time |
-| Project Builder | A whole product, from idea to release, in stages |
-| Data Science | Analysis, models and experiments |
-| Research Analyst | Sourced briefs on any topic |
-| Investing Analyst | Company and theme research (research only) |
+### A second pair of eyes
 
-### Starter skills (on)
+The Reviewer reads, searches and lists. It is told never to edit, and no agent grades its own work. Claude Code enforces the read-only rule. OpenCode's lock is untested, and in Codex CLI and other tools it is only an instruction.
+
+</td>
+<td width="50%"><img src="docs/assets/review.svg" width="100%" alt="The Reviewer can read, search and list. It cannot edit, write or run"></td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### You say yes first
+
+Agents are told to ask before they send, publish, spend, delete, deploy or push. Keep your tool's own approval prompts on as well. You can relax most gates later, and every change is logged.
+
+</td>
+<td width="50%"><img src="docs/assets/gates.svg" width="100%" alt="Send, publish, spend, delete, deploy and git push all wait for your yes"></td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Yours stays separate
+
+Everything personal lives in `me/`, which git ignores. Template updates land everywhere else, so they don't touch your work.
+
+</td>
+<td width="50%"><img src="docs/assets/yours.svg" width="100%" alt="core holds the template and gets updates. me holds your profile, agents, skills and files, and git ignores it"></td>
+</tr>
+</table>
+
+<sub>Pictures are illustrations, not screenshots.</sub>
+
+Also on by default: no live trading, and a secrets check before you push a backup. In Claude Code, a hook blocks common key formats from being written to files. In other tools, install the [git hook](core/hooks/README.md).
+
+## How it works
+
+<img src="docs/assets/how-it-works.svg" width="100%" alt="You ask for something. The main session picks one of your agents. The Reviewer checks the work and it comes back to you. The Architect builds the agents, skills and files in your me folder.">
+
+You talk to the main session. It sends each job to the agent that owns it, and the Reviewer checks finished work before it leaves the system. To change the system itself, ask the Architect. More in [how it works](docs/how-it-works.md).
+
+## Pick your agents
+
+All 13 are off until you choose them. Setup recommends one to three from your goals. Each one you pick is copied into `me/`, so you can change or delete it freely.
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top"><a href="core/library/chief-of-staff.md"><img src="docs/assets/agents/chief-of-staff.svg" width="64" alt=""></a><br><b>Chief of Staff</b><br><sub>Planning, promises and deadlines, inbox. A good first agent.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/money-and-admin.md"><img src="docs/assets/agents/money-and-admin.svg" width="64" alt=""></a><br><b>Money and Admin</b><br><sub>Bills, contracts, refunds, complaints. Not legal or financial advice.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/home-and-travel.md"><img src="docs/assets/agents/home-and-travel.svg" width="64" alt=""></a><br><b>Home and Travel</b><br><sub>Meals, trips, household jobs.</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top"><a href="core/library/learning-tutor.md"><img src="docs/assets/agents/learning-tutor.svg" width="64" alt=""></a><br><b>Learning Tutor</b><br><sub>Lessons and practice in one subject.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/career-coach.md"><img src="docs/assets/agents/career-coach.svg" width="64" alt=""></a><br><b>Career Coach</b><br><sub>CVs, applications, interviews.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/writer.md"><img src="docs/assets/agents/writer.svg" width="64" alt=""></a><br><b>Writer</b><br><sub>Emails, posts, articles and scripts in your voice.</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top"><a href="core/library/marketer.md"><img src="docs/assets/agents/marketer.svg" width="64" alt=""></a><br><b>Marketer</b><br><sub>Who to reach, where, and a plan you can keep up.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/web-designer.md"><img src="docs/assets/agents/web-designer.svg" width="64" alt=""></a><br><b>Web Designer</b><br><sub>Pages that look good and work on a phone.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/software-engineer.md"><img src="docs/assets/agents/software-engineer.svg" width="64" alt=""></a><br><b>Software Engineer</b><br><sub>One bug, feature, script or database change at a time.</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top"><a href="core/library/project-builder.md"><img src="docs/assets/agents/project-builder.svg" width="64" alt=""></a><br><b>Project Builder</b><br><sub>A whole product, from idea to release, in stages.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/data-science.md"><img src="docs/assets/agents/data-science.svg" width="64" alt=""></a><br><b>Data Science</b><br><sub>Analysis, models and experiments.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/research-analyst.md"><img src="docs/assets/agents/research-analyst.svg" width="64" alt=""></a><br><b>Research Analyst</b><br><sub>Sourced briefs on any topic.</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top"><a href="core/library/investing-analyst.md"><img src="docs/assets/agents/investing-analyst.svg" width="64" alt=""></a><br><b>Investing Analyst</b><br><sub>Company and theme research. Research only.</sub></td>
+<td width="33%" align="center" valign="top" colspan="2"><img src="docs/assets/agents/your-own.svg" width="64" alt=""><br><b>Your own</b><br><sub>Not on the list? Tell the Architect what job you want done and it builds the agent.</sub></td>
+</tr>
+</table>
+
+## Skills
+
+A skill is a set of steps an agent follows. They draft and check. They ask before they send, publish, deploy or spend. They have not been tested on real tasks yet, and each one says so in its `Evidence` line.
+
+**On from the start**
 
 | Skill | What it does |
 |---|---|
@@ -73,7 +145,7 @@ You will not be asked to choose from all of this. `/initial-setup` recommends a 
 
 To turn one off, ask the Architect, or add its name to `me/config/skills-off.txt` and run `python3 scripts/sync-adapters.py`.
 
-### Skill packs (off until chosen)
+**Six packs, off until you choose them**
 
 | Pack | Skills |
 |---|---|
@@ -84,9 +156,8 @@ To turn one off, ask the Architect, or add its name to `me/config/skills-off.txt
 | Code | `spec-drafting`, `systematic-debugging`, `test-driven-development`, `review-code-changes`, `exposed-secrets-audit`, `deploy-checklist` |
 | Files and data | `pdf-document-extraction`, `data-cleanup-and-analysis` |
 
-The skills draft and check. They do not send, book, buy, cancel or publish. They have not been tested on real tasks yet, and each one says so in its `Evidence` line.
-
-### System skills
+<details>
+<summary><b>System skills</b>: the 8 procedures the Architect follows</summary>
 
 | Skill | What it does | Who triggers it |
 |---|---|---|
@@ -99,20 +170,27 @@ The skills draft and check. They do not send, book, buy, cancel or publish. They
 | `change-safety-gate` | Relax or restore a safety gate, with a logged warning | You |
 | `update-template` | Pull template updates without touching `me/` | You |
 
-- **Safety gates:** approval before anything outward or irreversible, independent review, a secrets hook, no live trading, a pre-push secrets check.
+</details>
 
 ## Your data
 
-Everything personal lives in `me/`. The files are stored on your computer, and git ignores them. When an agent reads a file, its text goes to the AI provider you use, unless you run a local model. Do not put anything in `me/` that you would not send to that provider. The Architect will recommend a private backup repo on your own GitHub account and set it up if you say yes.
+Everything personal lives in `me/`. The files are stored on your computer, and git ignores them.
+
+> [!IMPORTANT]
+> When an agent reads a file, its text goes to the AI provider you use, unless you run a local model. Do not put anything in `me/` that you would not send to that provider.
+
+The Architect will recommend a private backup repo on your own GitHub account and set it up if you say yes.
 
 ## Updating
 
 Ask the Architect to update (the `update-template` skill). It checks for edits, restores the generated files that sync rewrote for you, pulls from the right remote, resyncs, and verifies. Your `me/` is never changed.
 
-Manual fallback, only if you have not edited template files:
+<details>
+<summary><b>Update by hand</b>, only if you have not edited template files</summary>
 
 ```bash
 # 1. put back the generated files that sync changed for you
+#    (updating from 0.1.0? use only .claude/agents .claude/skills here)
 git checkout -- .claude/agents .claude/skills .agents/skills .codex/agents .opencode/agents
 # 2. pull: run ONE of these
 git pull --no-rebase --no-edit upstream main   # if you enabled a private backup
@@ -121,22 +199,24 @@ git pull --no-rebase --no-edit origin main     # if you did not
 python3 scripts/sync-adapters.py
 ```
 
-See `CHANGELOG.md` for what changed.
+</details>
+
+See the [changelog](CHANGELOG.md) for what changed.
 
 ## Docs
 
 | Doc | Read it for |
 |---|---|
-| `docs/how-it-works.md` | pipeline, ownership, routing, gates |
-| `docs/adding-agents-and-skills.md` | growing the system |
-| `docs/runtimes.md` | Claude Code, Codex CLI, OpenCode, local models |
-| `docs/thesis.md` | why it is built this way |
-| `docs/case-studies/` | three real examples |
+| [How it works](docs/how-it-works.md) | pipeline, ownership, routing, gates |
+| [Adding agents and skills](docs/adding-agents-and-skills.md) | growing the system |
+| [Runtimes](docs/runtimes.md) | Claude Code, Codex CLI, OpenCode, local models |
+| [Thesis](docs/thesis.md) | why it is built this way |
+| [Case studies](docs/case-studies) | three real examples |
 
 ## Status
 
-Claude Code is the tested runtime. Sync also writes agents and skills in the formats that Codex CLI and OpenCode document, but nobody has run them there yet. One limit is known: in Codex CLI the Reviewer's read-only rule is an instruction, not a lock. See `docs/runtimes.md`.
+Claude Code is the tested runtime. Sync also writes agents and skills in the formats that Codex CLI and OpenCode document, but nobody has run them there yet. A full `/initial-setup` run on a fresh clone has not been recorded yet either. The Reviewer's read-only rule is enforced in Claude Code, untested in OpenCode, and only an instruction in Codex CLI and other tools. See [runtimes](docs/runtimes.md).
 
 ## Licence
 
-MIT. See `LICENSE`. Many library skills are adapted from other people's MIT-licensed work. Credits and notices are in `NOTICE.md`.
+MIT. See [LICENSE](LICENSE). Many library agents and skills are adapted from other people's MIT-licensed work. Credits and notices are in [NOTICE.md](NOTICE.md).

@@ -86,7 +86,7 @@ if [ ! -s "$tmp/files" ]; then
 fi
 binaries="$tmp/binaries"; : > "$binaries"
 
-ALLOWED_HOSTS='quipu\.wo0\.dev|github\.com|code\.claude\.com|docs\.claude\.com|docs\.anthropic\.com|developers\.openai\.com|opencode\.ai|ollama\.com|mermaid\.js\.org|example\.com|localhost|127\.0\.0\.1'
+ALLOWED_HOSTS='img\.shields\.io|www\.w3\.org|quipu\.wo0\.dev|github\.com|code\.claude\.com|docs\.claude\.com|docs\.anthropic\.com|developers\.openai\.com|opencode\.ai|ollama\.com|mermaid\.js\.org|example\.com|localhost|127\.0\.0\.1'
 nfiles=0
 
 while IFS= read -r f; do
@@ -234,7 +234,7 @@ if [ -s "$binaries" ]; then
     # A file with a text extension that grep treats as binary (NUL bytes, bad encoding) can hide
     # content from the scan. It is always a finding, in every mode.
     case "$b" in
-      *.md|*.txt|*.sh|*.py|*.json|*.yml|*.yaml|*.toml|*.js|*.ts|*.html|*.css|*.cfg|*.ini|*.csv|*.mdc|.gitignore|*/.gitignore)
+      *.md|*.txt|*.sh|*.py|*.json|*.yml|*.yaml|*.toml|*.js|*.ts|*.html|*.css|*.svg|*.cfg|*.ini|*.csv|*.mdc|.gitignore|*/.gitignore)
         echo "binary-text-file  $b (text extension but not scannable)" >> "$findings" ;;
       *)
         if [ "${DAEDALUS_STRICT:-0}" = "1" ]; then

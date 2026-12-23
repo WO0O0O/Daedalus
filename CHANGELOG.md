@@ -6,6 +6,7 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 
 - **Action required if you update by hand from 0.1.0:** in the restore step, use only `git checkout -- .claude/agents .claude/skills`. The other folders are new, and git stops on a path it does not know.
 - **Action required if you have your own skill** called `grill-me`, `decision-1-3-1`, `web-research`, `verification-before-completion` or `humanizer`: rename it, or add `overrides: true`. Sync stops and tells you if this applies.
+- New README with artwork in `docs/assets/`.
 - 7 new library agents: chief of staff, software engineer, web designer, writer, marketer, money and admin, home and travel. There are now 13, all off until chosen.
 - 29 new skills. Five Starter skills are on by default. The other 24 are in 6 packs in `core/library/skills/`, off until chosen. Credits are in the new `NOTICE.md`.
 - Switch a Starter skill off with `me/config/skills-off.txt`.
