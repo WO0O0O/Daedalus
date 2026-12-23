@@ -34,7 +34,8 @@ This skill pushes data off the computer. Gate 1 applies: get a clear yes from th
    Then `chmod +x .git/hooks/pre-push` (git runs hook files directly, so the hook file itself needs the exec bit; the script it calls is run with `bash`).
 5. Run `bash core/hooks/git-secrets-check.sh me`. Show the output. Fix or remove anything it flags. Ask the user before the first push.
 6. After a yes: `git add me .gitignore`, commit with a plain message, `git push -u origin main`.
-7. Tell the user how updates work now: ask the Architect to update (`update-template`). It restores generated files, pulls from `upstream`, and resyncs. Manual fallback after a backup: `git pull upstream main`, then `python3 scripts/sync-adapters.py`. Their `me/` is not touched.
+7. Tell the user that the generated copies of their agents (`.claude/`, `.agents/`, `.codex/`, `.opencode/`) are not in the backup. On a new computer, sync makes them again from `me/`.
+8. Tell the user how updates work now: ask the Architect to update (`update-template`). It restores generated files, pulls from `upstream`, and resyncs. Manual fallback after a backup: `git checkout -- .claude/agents .claude/skills .agents/skills .codex/agents .opencode/agents`, then `git pull --no-rebase --no-edit upstream main`, then `python3 scripts/sync-adapters.py`. Their `me/` is not touched.
 
 ## Manual steps for users without `gh`
 

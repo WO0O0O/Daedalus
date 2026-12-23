@@ -1,4 +1,4 @@
-# Your personal layer stays on your computer by default.
+# Git ignores your personal layer by default.
 /me/*
 !/me/README.md
 !/me/.gitkeep

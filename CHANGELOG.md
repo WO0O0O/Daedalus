@@ -1,9 +1,19 @@
 # Changelog
 
-Newest first. Ask the Architect to update (`update-template`). It restores generated files, pulls, and resyncs. Manual fallback: `git pull upstream main` (if you enabled backup) or `git pull` (no backup), then `python3 scripts/sync-adapters.py`. Entries marked "action required" need a step from you.
+Newest first. Ask the Architect to update (`update-template`). It restores generated files, pulls, and resyncs. Manual fallback: `git checkout -- .claude/agents .claude/skills .agents/skills .codex/agents .opencode/agents`, then `git pull --no-rebase --no-edit upstream main` (if you enabled backup) or `git pull --no-rebase --no-edit origin main` (no backup), then `python3 scripts/sync-adapters.py`. Entries marked "action required" need a step from you.
 
 ## Unreleased
 
+- **Action required if you update by hand from 0.1.0:** in the restore step, use only `git checkout -- .claude/agents .claude/skills`. The other folders are new, and git stops on a path it does not know.
+- **Action required if you have your own skill** called `grill-me`, `decision-1-3-1`, `web-research`, `verification-before-completion` or `humanizer`: rename it, or add `overrides: true`. Sync stops and tells you if this applies.
+- 7 new library agents: chief of staff, software engineer, web designer, writer, marketer, money and admin, home and travel. There are now 13, all off until chosen.
+- 29 new skills. Five Starter skills are on by default. The other 24 are in 6 packs in `core/library/skills/`, off until chosen. Credits are in the new `NOTICE.md`.
+- Switch a Starter skill off with `me/config/skills-off.txt`.
+- `scripts/sync-adapters.py` now also writes agents and skills for Codex CLI (`.codex/agents/`, `.agents/skills/`) and OpenCode (`.opencode/agents/`). Not yet run on either tool. Codex cannot enforce the Reviewer's read-only rule: see `docs/runtimes.md`.
+- Adapters made from `me/` are now ignored by git in every adapter folder. Before, the ones in `.claude/` could be committed by mistake.
+- Sync now checks for files it must not overwrite before it writes anything, and deletes a file only if it has the GENERATED header line.
+- `scripts/check-public.sh` also fails on an adapter generated from `me/`.
+- `/initial-setup` recommends agents and packs from your goals, and covers OpenCode.
 - New skill `audit-agent-system` and read-only script `scripts/inventory-agents.py`: audit agents, skills and reachability, score prompts, find skill gaps, and return a ranked change plan. The Architect procedure table lists it. The README now lists all 8 skills.
 - The no-self-grading rule is now non-relaxable, like the Reviewer's read-only rule (`AGENTS.md`, `change-safety-gate`, Architect).
 - `.env` Read denies now cover prod, dev, preview and docker names; `core/hooks/README.md` states what the deny list does not cover.

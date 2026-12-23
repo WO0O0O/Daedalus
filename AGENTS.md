@@ -8,7 +8,7 @@ Read `me/AGENTS.md` if it exists.
 
 @me/AGENTS.md
 
-If `me/AGENTS.md` is missing, or says `setup: not-done`, tell the user to type `/initial-setup`. On a runtime without skills, follow `core/skills/initial-setup.md` yourself, asking numbered questions in chat.
+If `me/AGENTS.md` is missing, or says `setup: not-done`, tell the user to type `/initial-setup` (`$initial-setup` in Codex CLI). On OpenCode or a runtime without skills, follow `core/skills/initial-setup.md` yourself, asking numbered questions in chat.
 
 ## What this is
 
@@ -19,7 +19,7 @@ A personal agent system. A core Architect agent builds and changes it. A core Re
 | `core/` | template | agents, skills, library, templates, hooks (plain Markdown and small scripts) |
 | `docs/`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json` | template | documentation, sync and check scripts, these rules |
 | `me/` | you | profile, your agents and skills, domain files, config, gate changes |
-| `.claude/agents/`, `.claude/skills/` | generated | Claude Code adapters. Edit the source, then run `python3 scripts/sync-adapters.py` |
+| `.claude/`, `.agents/`, `.codex/`, `.opencode/` (`agents/` and `skills/` inside them) | generated | Adapters for each tool. Edit the source, then run `python3 scripts/sync-adapters.py` |
 
 ## Core agents
 
@@ -37,7 +37,7 @@ Your active agents are listed in `me/roster.md` after setup.
 3. If no agent fits, say `→ none: <reason>` and do the task, or ask the Architect to build the agent.
 4. A task that changes the agent system (agents, skills, hooks, gates, `me/` structure) goes to the `architect`.
 5. After any agent produces a deliverable that will leave the system, run the `reviewer` in a separate turn.
-6. The user can pin an agent for the session by typing `/<agent-name>`. Keep delegating to it until told otherwise.
+6. The user can pin an agent for the session by typing `/<agent-name>` (`$<agent-name>` in Codex CLI). Keep delegating to it until told otherwise.
 7. Subagents may not be able to start other subagents. The main session runs every handoff.
 8. On a runtime without subagents, read the agent's definition file and act as that agent, one role at a time.
 

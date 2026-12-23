@@ -1,6 +1,6 @@
 # Profile
 
-Stays on this computer. Do not put secrets, passwords or keys here.
+Stored on this computer. Agents read it in every session, so its text goes to the AI provider you use, unless you run a local model. Do not put secrets, passwords or keys here.
 
 - **Call me:** <first name or nickname>
 - **Situation:** <one line>
@@ -21,7 +21,7 @@ Stays on this computer. Do not put secrets, passwords or keys here.
 
 ## Runtime and plan
 
-- **Tool:** Claude Code | Codex CLI | local model
+- **Tool:** Claude Code | Codex CLI | OpenCode | other or local model
 - **Plan:** <plan or not sure>
 - **Model tiers:** see `me/config/models.conf`
 

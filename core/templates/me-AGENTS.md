@@ -4,7 +4,7 @@ setup: not-done
 
 This file is yours. The template never edits it. The Architect updates it as your system grows.
 
-If `setup` above says `not-done`, tell the user to type `/initial-setup` (or follow `core/skills/initial-setup.md` on a runtime without skills).
+If `setup` above says `not-done`, tell the user to type `/initial-setup` (or follow `core/skills/initial-setup.md` on OpenCode or a runtime without skills).
 
 Read these files too (Claude Code loads the lines starting with @; other runtimes read them from the list):
 

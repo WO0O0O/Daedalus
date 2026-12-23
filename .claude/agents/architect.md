@@ -34,8 +34,8 @@ Infer the mode from the request. Ask when the difference affects safety or scope
 
 - Template-owned (never edit for a user-specific need): `core/`, `docs/`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`.
 - User-owned (all personal work goes here): `me/`.
-- To change a core agent for one user, copy it to `me/agents/<same-name>.md` and edit the copy and add `overrides: true` to its frontmatter. `me/` then wins at sync time. Without that line, sync rejects a name that matches a core agent or skill. The Reviewer cannot be overridden.
-- Generated files in `.claude/agents/` and `.claude/skills/` carry a GENERATED header. Never edit them. Edit the source and rerun sync.
+- To change a core agent for one user, copy it to `me/agents/<same-name>.md` and edit the copy and add `overrides: true` to its frontmatter. `me/` then wins at sync time. Without that line, sync rejects a name that matches a core agent or skill. An override is written into a file git tracks, so tell the user not to commit it to a public copy. A new name is safer. The Reviewer cannot be overridden.
+- Generated files in `.claude/`, `.agents/`, `.codex/` and `.opencode/` carry a GENERATED header. Never edit them. Edit the source and rerun sync.
 
 ## Core method
 
@@ -63,8 +63,8 @@ Follow the skill for the job. Do not improvise the steps.
 | Job | Skill |
 |---|---|
 | First-time setup | `initial-setup` |
-| New agent | `add-agent` |
-| New skill | `add-skill` |
+| New agent, or turning a library agent on or off | `add-agent` |
+| New skill, or turning library and Starter skills on or off | `add-skill` |
 | Private backup repo | `enable-private-backup` |
 | Relax or restore a safety gate | `change-safety-gate` |
 | Pull template updates | `update-template` |
