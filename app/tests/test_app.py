@@ -262,13 +262,13 @@ class ServerTests(Base):
 
     def test_key_host_and_origin(self):
         send = {"text": "hello"}
-        for change in ({"X_Daedalus_Key": None}, {"X_Daedalus_Key": "x"}, {"X_Daedalus_Key": "\u00e9"}, {"Host": "evil.example:%d" % self.port}, {"Host": "127.0.0.1"},
-                       {"Origin": "http://evil.example"}, {"Origin": "null"}, {"Origin": None}):
+        for change in ({"X_Daedalus_Key": None}, {"X_Daedalus_Key": "x"}, {"X_Daedalus_Key": "\u00e9"}, {"Host": "evil.example.com:%d" % self.port}, {"Host": "127.0.0.1"},
+                       {"Origin": "http://evil.example.com"}, {"Origin": "null"}, {"Origin": None}):
             self.assertEqual(self.call("POST", "/api/send", send, **change)[0], 403, change)
-        for change in ({"X_Daedalus_Key": None}, {"Host": "evil.example"}, {"Origin": "http://evil.example"}):
+        for change in ({"X_Daedalus_Key": None}, {"Host": "evil.example.com"}, {"Origin": "http://evil.example.com"}):
             for path in ("/api/status", "/api/events"):
                 self.assertEqual(self.call("GET", path, **change)[0], 403, change)
-        self.assertEqual(self.call("GET", "/", Host="evil.example")[0], 403)
+        self.assertEqual(self.call("GET", "/", Host="evil.example.com")[0], 403)
         self.assertFalse(self.log.exists())        # nothing reached claude
 
     def test_pages_and_nothing_else(self):
