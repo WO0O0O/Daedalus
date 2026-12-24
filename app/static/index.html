@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daedalus</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<aside class="side" aria-label="Chats">
+  <div class="head"><span class="mark" id="mark"></span><button type="button" class="ib" id="close" aria-label="Hide sidebar"></button></div>
+  <button type="button" class="it" id="new"></button>
+  <div class="hist"><h2 id="group">This chat</h2><div class="it now" id="now"><span id="name">New chat</span><i id="state"></i></div></div>
+  <div class="look"><p class="sm soft">Appearance</p><div class="seg" id="look"></div></div>
+</aside>
+<div class="veil" id="veil"></div>
+<main>
+  <div class="bar"><button type="button" class="ib" id="open" aria-label="Show sidebar"></button><h1 id="title"></h1></div>
+  <div id="chat" class="home">
+    <div class="thread" id="thread"></div>
+    <div class="hello" id="hello"><h2>What do you need done?</h2><p id="hint" hidden></p></div>
+    <div class="wrap"><form class="box" id="box">
+      <textarea id="msg" rows="1" aria-label="Your message" placeholder="Ask your team anything"></textarea>
+      <div class="ctl"><button class="send" id="send" aria-label="Send" disabled></button></div></form>
+      <p class="fine">Agents can make mistakes. Check anything important.</p></div>
+    <div class="sugg" id="sugg" hidden></div>
+  </div>
+</main>
+<div id="live" class="off" role="status"></div>
+<noscript>Daedalus needs JavaScript.</noscript>
+</body>
+</html>
