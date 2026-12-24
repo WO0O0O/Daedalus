@@ -116,7 +116,7 @@ class ChatTests(Base):
 
     def test_file_changes_outside_me_are_always_one_at_a_time(self):
         (self.root / "me" / "out").symlink_to(self.root)
-        for path in ("core/hooks/secrets-guard.py", "app/server.py", ".claude/settings.json", "me/../core/x.py", "me/out/core/x.py", "me", "/etc/x", "mean/x"):
+        for path in ("core/hooks/secrets-guard.py", "app/server.py", ".claude/settings.json", "me/../core/x.py", "me/out/core/x.py", "me", "/etc/x", "mean/x", "me/.claude/skills/x/SKILL.md", "me/.mcp.json"):
             self.assertFalse(self.chat.words.mine(path), path)
         self.assertTrue(self.chat.words.mine(str(self.root / "me" / "a" / "b.md")))
         for tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
@@ -275,6 +275,7 @@ class DescribeTests(Base):
             card = d.ask(tool, {"pattern": "KEY", "path": "/etc"})
             self.assertTrue(card["outside"] and card["open"] and "/etc" in card["title"], card)
         self.assertFalse(d.ask("Grep", {"pattern": "x", "path": "me"})["outside"])
+        self.assertEqual([d.step("Glob", {"pattern": p}) for p in ("/etc/*", "../*", "**/*.md")], ["Search files", "Search files", "Search your Daedalus folder"])
         (self.root / "me" / "out").symlink_to("/usr")
         self.assertIn("leads to /usr/x", d.ask("Read", {"file_path": "me/out/x"})["note"])
 
@@ -342,7 +343,7 @@ class ServerTests(Base):
         self.assertEqual(self.call("POST", "/api/send", b"[" * 100000)[0], 400)
         self.assertEqual(self.call("POST", "/api/send", {"text": 5})[0], 400)
         self.assertEqual(self.call("POST", "/api/send", {"text": "a"}, Content_Type="text/plain")[0], 400)
-        self.assertEqual(self.call("POST", "/api/send", {"text": "a" * 500000})[0], 413)
+        self.assertEqual(self.call("POST", "/api/send", {"text": "a"}, Content_Length="500000")[0], 413)
         self.assertEqual(self.call("POST", "/api/other", {})[0], 404)
         self.assertEqual(self.call("POST", "/api/send", {"text": "a", "chat": "old"})[0], 409)
 

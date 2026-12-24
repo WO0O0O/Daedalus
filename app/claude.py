@@ -83,8 +83,10 @@ class Describer:
         return visible(full) if full != os.path.normpath(p) else ""
 
     def mine(self, raw):
-        """Is this file inside me/, after following links?"""
+        """Is this file inside me/, after following links? Not hidden files, such as settings in a .claude folder."""
         p = os.path.realpath(os.path.join(str(self.root), os.path.expanduser(str(raw))))
+        if any(part.startswith(".") for part in p[len(str(self.root)):].split(os.sep)):
+            return False
         return p.startswith(os.path.join(str(self.root), "me") + os.sep) and os.path.realpath(str(self.root / "me")) == str(self.root / "me")
 
     def step(self, tool, given):
@@ -97,7 +99,10 @@ class Describer:
             line = visible(g.get("command", "")).strip()
             return "Run " + (line if len(line) <= 100 and "\n" not in line else line.split("\n")[0][:100] + "…")
         if tool in ("Glob", "Grep"):
-            return "Search " + (self.where(g["path"])[0] if g.get("path") else "your Daedalus folder")
+            if g.get("path"):
+                return "Search " + self.where(g["path"])[0]
+            away = tool == "Glob" and re.search(r"^[/~\\]|^\w:|\.\.", str(g.get("pattern", "")))
+            return "Search files" if away else "Search your Daedalus folder"
         if tool == "WebSearch":
             return "Search the web for " + visible(g.get("query", ""))[:120]
         if tool == "WebFetch":
@@ -300,7 +305,7 @@ class Chat:
         self.proc = p = subprocess.Popen(cmd, cwd=self.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                          encoding="utf-8", errors="replace", **new)
         self.outbox = queue.Queue()
-        for f, more in ((self._read, ()), (self._drain, ()), (self._post, (self.outbox,))):
+        for f, more in ((self._read, (self.outbox,)), (self._drain, ()), (self._post, (self.outbox,))):
             threading.Thread(target=f, args=(p,) + more, daemon=True).start()
 
     def _write(self, message):
@@ -350,7 +355,7 @@ class Chat:
             for line in p.stderr:
                 self.errors = (self.errors + line)[-2000:]
 
-    def _read(self, p):
+    def _read(self, p, box):
         for line in p.stdout:
             try:
                 message = json.loads(line)
@@ -364,7 +369,7 @@ class Chat:
                         except (KeyError, TypeError, AttributeError, ValueError):
                             self._refuse(message)
         p.wait()
-        self.outbox.put(None) if self.proc is p else None
+        box.put(None)
         for pipe in (p.stdout, p.stdin):
             try:
                 pipe.close()
