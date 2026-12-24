@@ -42,14 +42,22 @@ def main():
 
     def quit_(*_):
         raise KeyboardInterrupt
-    signal.signal(signal.SIGTERM, quit_)
+    for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):      # SIGHUP: the terminal window was closed
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), quit_)
     print("Daedalus is running. Keep this window open.\n\n  %s\n\nThis link is private: it can use Claude Code as you. Press Ctrl+C to stop." % web.link, flush=True)
     page = None if a.no_open else open_page(web.link)
     try:
         web.serve_forever()
     except KeyboardInterrupt:
-        print("\nStopping.")
+        try:
+            print("\nStopping.", flush=True)
+        except OSError:
+            pass        # the window has gone
     finally:
+        for name in ("SIGTERM", "SIGHUP", "SIGBREAK", "SIGINT"):     # finish cleaning up, even if asked again
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), signal.SIG_IGN)
         web.shut()
         if page and os.path.exists(page):
             os.unlink(page)

@@ -7,6 +7,7 @@ Tested with Claude Code 2.1.352. Standard library only (Python 3.8+).
 """
 import json
 import os
+import queue
 import re
 import shutil
 import signal
@@ -15,12 +16,14 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from urllib.parse import urlparse
 
 DETAIL_MAX = 200000
 STOP_WAIT = 10
 SAID_NO = "The user said no. Do not look for another way to do the same thing. Ask what they want instead."
-HIDDEN = re.compile("[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\U000e0000-\U000e007f]")
+LABEL_MAX = 60
+HIDDEN = re.compile("[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f"
+                    "\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\U000e0000-\U000e0fff]")
+FILE_TOOLS = ("Read", "Write", "Edit", "MultiEdit", "NotebookEdit")     # the title says it all, so the detail can start closed
 
 
 def find_claude():
@@ -73,21 +76,33 @@ class Describer:
         except (ValueError, OSError, RuntimeError):
             return visible(p), True
 
+    def really(self, raw):
+        """Where a path outside the folder ends up, if a link takes it somewhere else."""
+        p = os.path.join(str(self.root), os.path.expanduser(str(raw)))
+        full = os.path.realpath(p)
+        return visible(full) if full != os.path.normpath(p) else ""
+
+    def mine(self, raw):
+        """Is this file inside me/, after following links?"""
+        p = os.path.realpath(os.path.join(str(self.root), os.path.expanduser(str(raw))))
+        return p.startswith(os.path.join(str(self.root), "me") + os.sep) and os.path.realpath(str(self.root / "me")) == str(self.root / "me")
+
     def step(self, tool, given):
         """A short line for the list of steps."""
         g = given if isinstance(given, dict) else {}
         path = g.get("file_path") or g.get("notebook_path")
-        if tool in ("Read", "Write", "Edit", "MultiEdit", "NotebookEdit") and path:
+        if tool in FILE_TOOLS and path:
             return {"Read": "Read ", "Write": "Write "}.get(tool, "Change ") + self.where(path)[0]
         if tool == "Bash":
             line = visible(g.get("command", "")).strip()
             return "Run " + (line if len(line) <= 100 and "\n" not in line else line.split("\n")[0][:100] + "…")
         if tool in ("Glob", "Grep"):
-            return "Search your files"
+            return "Search " + (self.where(g["path"])[0] if g.get("path") else "your Daedalus folder")
         if tool == "WebSearch":
             return "Search the web for " + visible(g.get("query", ""))[:120]
         if tool == "WebFetch":
-            return "Open " + (visible(urlparse(str(g.get("url", ""))).hostname or "a web page"))
+            url = visible(g.get("url", ""))
+            return "Open " + (url if len(url) <= 100 else url[:100] + "…")
         if tool in ("Task", "Agent"):
             return "Pass this to " + visible(title(g.get("subagent_type") or "a helper"))
         if tool == "Skill":
@@ -104,7 +119,7 @@ class Describer:
     def ask(self, tool, given):
         """What the approval card shows. `detail` is the exact input, never a summary written by the model."""
         g = given if isinstance(given, dict) else {}
-        path = g.get("file_path") or g.get("notebook_path")
+        path = g.get("file_path") or g.get("notebook_path") or g.get("path")
         note, detail, outside, says = "", None, False, ""
         if path:
             short, outside = self.where(path)
@@ -126,26 +141,33 @@ class Describer:
             note = "It runs on this computer, as you."
             says = visible(g.get("description", ""))[:300]
         elif tool == "WebFetch":
-            head, detail = self.step(tool, g) + "?", visible(g.get("url", ""))
+            head, detail = "Open this web address?", visible(g.get("url", ""))
+            note = "The site can see the whole address."
         else:
             head = self.step(tool, g) + "?"
-        if detail is None or (tool == "Bash" and set(g) - {"command", "description", "timeout"}):
+        known = {"Bash": {"command", "description", "timeout"}, "WebFetch": {"url", "prompt"}}
+        if outside and self.really(path):
+            note = (note + " It leads to " + self.really(path) + ".").strip()
+        if detail is None or (tool in known and set(g) - known[tool]):
             detail = visible(json.dumps(given, indent=2, ensure_ascii=False))
         cut = len(detail) > DETAIL_MAX
-        return {"title": head, "short": self.step(tool, g), "note": note, "says": says, "outside": outside, "open": tool == "Bash" or tool.startswith("mcp__"),
+        return {"title": head, "short": self.step(tool, g), "note": note, "says": says, "outside": outside, "open": tool not in FILE_TOOLS,
                 "detail": detail[:DETAIL_MAX] + ("\n\n[Too long to show in full. Say no if you are not sure.]" if cut else ""), "cut": cut}
 
 
-def for_this_chat(tool, suggestions):
-    """The narrow permission behind "Allow for this chat": (updates, label) or None.
+def for_this_chat(tool, suggestions, mine=False):
+    """The narrow permission behind "Allow in this chat": (updates, label) or None. It ends with the chat.
 
-    Only what Claude Code itself suggests, only until the chat ends, and never a mode that skips approvals.
+    File changes: only in me/. Never the "accept edits" mode: it covers the scripts and hooks that Daedalus runs,
+    so changing one of those would be a way to run a command without asking. Other tools: only the ones listed
+    here, only a rule that Claude Code suggests, and only if the whole rule fits on the button.
     """
-    for s in suggestions if isinstance(suggestions, list) else []:
-        if not isinstance(s, dict):
-            continue
-        if s.get("type") == "setMode" and s.get("mode") == "acceptEdits" and tool in ("Write", "Edit", "MultiEdit"):
-            return [{"type": "setMode", "mode": "acceptEdits", "destination": "session"}], "Allow all file changes in this chat"
+    def grant(rule):
+        return [{"type": "addRules", "rules": [rule], "behavior": "allow", "destination": "session"}]
+    if tool in ("Write", "Edit"):
+        return (grant({"toolName": "Edit", "ruleContent": "/me/**"}), "Allow changes in me/ in this chat") if mine else None
+    if tool not in ("Bash", "WebFetch", "WebSearch"):
+        return None
     for s in suggestions if isinstance(suggestions, list) else []:
         if not isinstance(s, dict) or s.get("type") != "addRules" or s.get("behavior") != "allow":
             continue
@@ -153,13 +175,22 @@ def for_this_chat(tool, suggestions):
         if not isinstance(rules, list) or len(rules) != 1 or not isinstance(rules[0], dict) or rules[0].get("toolName") != tool:
             continue
         content = rules[0].get("ruleContent")
-        if tool == "Bash" and (not content or "\n" in content or content.strip() in ("*", ":*")):
+        if tool == "WebSearch" and not content:
+            return grant({"toolName": tool}), "Allow web searches in this chat"
+        if not isinstance(content, str) or "\n" in content or not re.search(r"\w", content) or len(visible(content)) > LABEL_MAX:
             continue
-        rule = {"toolName": tool}
-        if content:
-            rule["ruleContent"] = content
-        return ([{"type": "addRules", "rules": [rule], "behavior": "allow", "destination": "session"}],
-                "Allow in this chat: " + visible(content or tool)[:100])
+        if tool == "WebFetch":
+            if not re.fullmatch(r"domain:[A-Za-z0-9.-]+", content):
+                continue
+            label = "Allow %s in this chat" % content[7:]
+        elif "*" in content:
+            start = re.fullmatch(r"([^*]*\w)(?::| )\*", content)
+            if not start:
+                continue
+            label = "Allow commands starting with “%s” in this chat" % visible(start.group(1))
+        else:
+            label = "Allow “%s” in this chat" % visible(content)
+        return grant({"toolName": tool, "ruleContent": content}), label
     return None
 
 
@@ -173,7 +204,7 @@ class Chat:
         self.events, self.count = [], 0
         self.proc, self.started, self.busy, self.closed, self.stopping = None, False, False, False, False
         self.waiting, self.agents, self.block, self.blocks = {}, {}, None, 0
-        self.errors = ""
+        self.errors, self.outbox = "", None
 
     # ---- events
     def emit(self, kind, **more):
@@ -250,9 +281,10 @@ class Chat:
         return True
 
     def close(self):
+        self.closed = True
+        self._kill(self.proc)       # first, and without the lock, so nothing can hold it up
         with self.cond:
-            self.closed = True
-            self._kill(self.proc)
+            self._kill(self.proc)   # again, in case one was starting
             self.cond.notify_all()
 
     # ---- the process
@@ -267,18 +299,26 @@ class Chat:
         self.errors, self.stopping = "", False
         self.proc = p = subprocess.Popen(cmd, cwd=self.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                          encoding="utf-8", errors="replace", **new)
-        for f in (self._read, self._drain):
-            threading.Thread(target=f, args=(p,), daemon=True).start()
+        self.outbox = queue.Queue()
+        for f, more in ((self._read, ()), (self._drain, ()), (self._post, (self.outbox,))):
+            threading.Thread(target=f, args=(p,) + more, daemon=True).start()
 
     def _write(self, message):
-        try:
-            self.proc.stdin.write(json.dumps(message) + "\n")
-            self.proc.stdin.flush()
-        except (OSError, ValueError):
-            pass        # it has ended: the reader reports that
+        if self.outbox:
+            self.outbox.put(json.dumps(message) + "\n")
+
+    @staticmethod
+    def _post(p, box):
+        """Send messages one by one. Its own thread, so a full pipe never blocks the rest of the app."""
+        for line in iter(box.get, None):
+            try:
+                p.stdin.write(line)
+                p.stdin.flush()
+            except (OSError, ValueError):
+                return      # it has ended: the reader reports that
 
     def _kill(self, p):
-        if not p:
+        if not p or p.poll() is not None:
             return
         try:
             if os.name == "nt":
@@ -324,6 +364,7 @@ class Chat:
                         except (KeyError, TypeError, AttributeError, ValueError):
                             self._refuse(message)
         p.wait()
+        self.outbox.put(None) if self.proc is p else None
         for pipe in (p.stdout, p.stdin):
             try:
                 pipe.close()
@@ -352,6 +393,9 @@ class Chat:
     def _withdraw(self, only=None):
         for i in [only] if only else list(self.waiting):
             if self.waiting.pop(i, None):
+                if not only:        # we are dropping it ourselves, so say no rather than leave it waiting
+                    self._write({"type": "control_response", "response": {"subtype": "success", "request_id": i,
+                                                                          "response": {"behavior": "deny", "message": "No longer needed."}}})
                 self.emit("answered", id=i, ok=False, how="No longer needed")
 
     # ---- messages from claude
@@ -409,6 +453,7 @@ class Chat:
             self.emit("question", id=ask_id, questions=shown)
             return
         card = self.words.ask(tool, given)
-        extra = None if card["outside"] or card["cut"] else for_this_chat(tool, r.get("permission_suggestions"))
+        extra = None if card["outside"] or card["cut"] else for_this_chat(
+            tool, r.get("permission_suggestions"), self.words.mine(given.get("file_path") or "/"))
         self.waiting[ask_id] = {"input": given, "questions": None, "chat": extra}
         self.emit("approve", id=ask_id, chat=extra[1] if extra else "", **{k: v for k, v in card.items() if k != "cut"})

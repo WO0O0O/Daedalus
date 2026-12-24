@@ -100,10 +100,10 @@ code{font:.88em/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:v
 pre{font:13.5px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:var(--bubble);border-radius:12px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto}
 pre code{background:none;padding:0;font:inherit}
 .a .scroll{overflow-x:auto}.a td:not(:first-child),.a th:not(:first-child){text-align:left;padding:9px 0 9px 18px;white-space:normal}
-.ask details,.ask .t+pre{margin:0 12px 12px}.ask pre{margin-top:0}[data-theme=dark] .ask pre{background:#323232}
+.ask details,.ask .t~pre{margin:0 12px 12px}.ask pre{margin-top:0}[data-theme=dark] .ask pre{background:#323232}
 .ask summary{cursor:pointer;font-size:14px;color:var(--soft);padding:0 6px 8px;width:fit-content}.ask summary:hover{color:var(--text)}
 .ask .warn{color:var(--dot);font-size:14px;margin-top:6px}
-.ask .go{padding-top:2px}.ask .b{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ask .go{padding-top:2px}.ask .b{max-width:100%;height:auto;min-height:36px;padding:7px 16px;white-space:normal;overflow-wrap:anywhere}.many{color:var(--soft);font-size:14px;padding:0 18px 8px}
 .q+.q{border-top:1px solid var(--line)}.q .t+.opt{border-top:0}
 .b:disabled{opacity:.35;cursor:default}
 .opt{cursor:pointer}.opt input{accent-color:var(--strong);margin:0;flex:none;align-self:center;width:16px;height:16px}.opt span{flex:1;min-width:0}

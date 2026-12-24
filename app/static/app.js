@@ -96,9 +96,11 @@ function send(card, body) {
 function approval(e) {
   const pre = el("pre", "", e.detail);
   pre.tabIndex = 0;
+  const lines = e.detail.split("\n").length;
   const card = el("div", "ask", el("div", "t", el("h2", "", e.title), e.note ? el("p", "", e.note) : null,
     e.says ? el("p", "", "Claude describes it as: " + e.says) : null,
     e.outside ? el("p", "warn", "This is outside your Daedalus folder.") : null),
+  lines > 12 && e.open ? el("p", "many", lines + " lines. Scroll to read them all.") : null,
   e.open ? pre : el("details", "", el("summary", "", "See exactly what"), pre),
   el("div", "go", button("b", "No", () => send(card, { id: e.id, choice: "deny" })),
     e.chat ? button("b", e.chat, () => send(card, { id: e.id, choice: "chat" })) : null,
