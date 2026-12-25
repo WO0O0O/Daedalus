@@ -12,7 +12,7 @@ export async function able(lang = navigator.language) {
 
 /** Fill `box` with what is said. tell(text, on) reports how it goes. Returns a function that stops it. */
 export async function listen(box, tell, lang = navigator.language) {
-  let stopped = false, r = null;
+  let stopped = false, failed = false, r = null;
   const typed = () => stop();      // someone who starts to type wants the keyboard
   const stop = () => { stopped = true; box.removeEventListener("input", typed); r?.stop(); };
   box.addEventListener("input", typed);
@@ -25,9 +25,9 @@ export async function listen(box, tell, lang = navigator.language) {
     if (stopped) return tell("", false);
     r = new Speech(); r.lang = lang; r.continuous = true; r.interimResults = true; r.processLocally = true;
     const before = box.value && !/\s$/.test(box.value) ? box.value + " " : box.value;
-    r.onresult = (e) => { box.value = (before + [...e.results].map((x) => x[0].transcript).join("")).slice(0, box.maxLength > 0 ? box.maxLength : undefined); box.oninput?.(); };
-    r.onerror = (e) => { stopped = true; tell(e.error === "not-allowed" ? "Your browser did not allow the microphone. " + TIP : e.error === "no-speech" ? "I did not hear anything." : "That did not work. " + TIP, false); };
-    r.onend = () => { if (!stopped) tell("", false); else if (r) tell(null, false); };
+    r.onresult = (e) => { if (stopped) return; box.value = (before + [...e.results].map((x) => x[0].transcript).join("")).slice(0, box.maxLength > 0 ? box.maxLength : undefined); box.oninput?.(); };
+    r.onerror = (e) => { if (stopped) return; stopped = failed = true; tell(e.error === "not-allowed" ? "Your browser did not allow the microphone. " + TIP : e.error === "no-speech" ? "I did not hear anything." : "That did not work. " + TIP, false); };
+    r.onend = () => tell(failed ? null : "", false);        // a reason stays on the page, "Listening" does not
     try { r.start(); tell("Listening. Press the button again to stop.", true); } catch { tell("That did not work. " + TIP, false); }
   })();
   return stop;

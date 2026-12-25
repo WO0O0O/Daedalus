@@ -29,7 +29,7 @@ function show(id) {     // go to another chat. The one you leave carries on by i
   typed.set(chat, $("msg").value); follow(id);
   $("msg").value = typed.get(id) || ""; stream?.abort();
 }
-function follow(id) { chat = id; sessionStorage.setItem("chat", id); clear(); document.querySelector(".gate")?.remove(); $("chat").hidden = false; start(); drawList(); }
+function follow(id) { hush(); chat = id; sessionStorage.setItem("chat", id); clear(); document.querySelector(".gate")?.remove(); $("chat").hidden = false; start(); drawList(); }
 
 // ---- the sidebar
 const AGO = [["Today", 0], ["Yesterday", 1], ["Last 7 days", 7], ["Older", Infinity]];
@@ -249,7 +249,7 @@ async function talk(a) {
   await arrive(r); if (a !== GUIDE) $("msg").value = "Ask the " + a.name + " to " + $("msg").value; refresh();      // never lose what was typed $("msg").focus();
 }
 async function visit() {
-  shutMenu(); shutSure(false);
+  shutMenu(); shutSure(false); hush();
   let got; try { got = await (await fetch("/api/team", { headers })).json(); } catch { return tell("Daedalus is not answering."); }
   crew = got; if (!WORLDS[crew.world]) crew.world = "myth";
   document.body.classList.add("away"); if (small()) document.body.classList.add("shut");
@@ -261,11 +261,12 @@ function leave() { if ($("world").hidden) return; $("world").hidden = true; docu
 
 // ---- speaking instead of typing
 let quiet = null;       // stops the microphone that is on
+function hush() { const q = quiet; quiet = null; q?.(); }       // forgotten at once, so the next press starts a new one
 function micFor(box, tell) {
   const b = button("ib mic", icon("mic"), async () => {
-    if (quiet) return void quiet();
+    if (quiet) return void hush();
     b.setAttribute("aria-pressed", "true");
-    quiet = await hearing(box, (text, on) => { if (text !== null) tell(text); if (!on) { quiet = null; b.setAttribute("aria-pressed", "false"); } });
+    const mine = quiet = await hearing(box, (text, on) => { if (text !== null) tell(text); if (!on) { if (quiet === mine) quiet = null; b.setAttribute("aria-pressed", "false"); } });
   });
   b.setAttribute("aria-label", "Speak instead of typing"); b.setAttribute("aria-pressed", "false"); return b;
 }
@@ -280,8 +281,8 @@ let greeting = false, later = false;
 async function greet() {
   if (greeting) return; greeting = true; leave(); shutMenu();
   document.querySelector(".gate")?.remove(); document.body.classList.add("new"); $("chat").hidden = true; $("welcome").hidden = false;
-  const end = async () => { quiet?.(); greeting = false; document.body.classList.remove("new"); $("welcome").hidden = true; $("welcome").replaceChildren(); $("chat").hidden = false; await start(); };
-  await welcome($("welcome"), { el, button, dress, figure, COSTUMES, mic, post, help: (e, then) => help(e, then),
+  const end = async () => { hush(); greeting = false; document.body.classList.remove("new"); $("welcome").hidden = true; $("welcome").replaceChildren(); $("chat").hidden = false; await start(); };
+  await welcome($("welcome"), { el, button, dress, figure, COSTUMES, mic, post, hush, help: (e, then) => help(e, then),
     get: async (path) => (await fetch("/api/" + path, { headers })).json(),
     use: async (id) => { const r = await post("choose", { engine: id, model: null }); if (r.ok) await arrive(r); },
     skip: () => { later = true; end(); },
@@ -443,7 +444,7 @@ $("box").onsubmit = async (e) => {
   if (busy) return void post("stop", {});
   const text = $("msg").value.trim();
   if (!text || !ready) return;
-  quiet?.();
+  hush();
   $("msg").value = ""; refresh();
   const from = chat, r = await post("send", { text });
   if (!r.ok && from !== chat) return void typed.set(from, text);        // you have moved on: keep it in the chat it belongs to

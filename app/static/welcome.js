@@ -2,7 +2,7 @@
 const SITUATIONS = ["Working", "Retired", "Student", "At home", "Looking for work", "My own business"];
 const STEPS = 5;
 
-/** kit: { el, button, icon, dress, figure, COSTUMES, post, get, use, help, mic, done, skip } from app.js. */
+/** kit: { el, button, icon, dress, figure, COSTUMES, post, get, use, help, mic, hush, done, skip } from app.js. */
 export async function welcome(root, kit) {
   const { el, button } = kit, a = { name: "", situation: "", help: [], words: "", replies: "short", agents: null, off_limits: "" };
   let info = await kit.get("welcome"), step = 0, every = false, kept = [];
@@ -17,6 +17,7 @@ export async function welcome(root, kit) {
   const suggested = () => { const got = [...new Set(info.choices.filter((c) => a.help.includes(c.id)).flatMap((c) => c.agents))]; return got.length ? got : ["chief-of-staff"]; };
 
   function page(title, lead, body, { next = "Next", go, back = true, extra } = {}) {
+    kit.hush();     // a microphone never outlives the page it belongs to
     const on = button("b k", next, async () => { on.disabled = true; try { if (go) await go(); else move(1); } finally { on.disabled = false; } });
     root.replaceChildren(el("div", "welcome", step > 0 && step <= STEPS ? el("p", "sm soft", `Step ${step} of ${STEPS}`) : null, el("h2", "", title), lead ? el("p", "lead", lead) : null, ...body,
       el("div", "go", back && step > 0 ? button("b", "Back", () => move(-1)) : null, extra || null, on)));
