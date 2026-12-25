@@ -4,7 +4,6 @@ import json
 import os
 import re
 import signal
-import socket
 import stat
 import subprocess
 import sys
@@ -880,14 +879,25 @@ class ServerTests(Base):
             self.assertEqual(self.call("GET", path)[0], 404, path)
 
     def test_a_browser_may_ask_for_every_file_at_once(self):
-        busy = server.Server(self.app)        # it is not answering yet, so every caller has to wait in the queue
+        busy, callers, answered = server.Server(self.app), [], 0
         self.addCleanup(busy.server_close)
-        for n in range(40):
+        for _ in range(40):        # nobody answers yet, so they all have to wait in the queue
+            callers.append(http.client.HTTPConnection(*busy.server_address, timeout=3))
+            self.addCleanup(callers[-1].close)
             try:
-                caller = socket.create_connection(busy.server_address, timeout=1)
-            except OSError as e:
-                self.fail("caller %d was refused: %s" % (n + 1, e))
-            self.addCleanup(caller.close)
+                callers[-1].request("GET", "/app.js")
+            except OSError:
+                pass        # refused: it is counted below
+        threading.Thread(target=busy.serve_forever, daemon=True).start()
+        self.addCleanup(busy.shutdown)
+        for c in callers:
+            try:
+                r = c.getresponse()
+                r.read()
+                answered += r.status == 200
+            except (OSError, http.client.HTTPException):
+                break        # one is enough to fail
+        self.assertEqual(answered, 40)
 
     def test_page_never_opens_a_browser_pop_up(self):
         for p in (HERE.parent / "static").glob("*.js"):
