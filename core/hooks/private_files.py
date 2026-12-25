@@ -46,16 +46,18 @@ def at(path, *bases):
 
 
 def mine(root):
-    """The user's own list, as [(full path, how they wrote it, why)]. If it is there but cannot be read, all of me/ is closed."""
+    """What is closed by place, as [(full path, name, why)]: the saved chats and the user's own list. If the list cannot be read, all of me/ is closed."""
+    chats = os.path.join(root, CHATS)
+    saved = [(same(os.path.realpath(chats)), CHATS, "It holds your saved chats")] if os.path.isdir(chats) else []
     try:
         with open(os.path.join(root, LIST), encoding="utf-8-sig", errors="replace") as f:
             text = f.read()
         if "\0" in text:
             raise ValueError("not plain text")
         lines = [x.strip().rstrip("/") for x in text.splitlines()]
-        return [(same(os.path.realpath(p)), x, LISTED) for x in lines if x and not x.startswith("#") for p in at(x, root)]
+        return saved + [(same(os.path.realpath(p)), x, LISTED) for x in lines if x and not x.startswith("#") for p in at(x, root)]
     except FileNotFoundError:
-        return []
+        return saved
     except (OSError, ValueError):       # ValueError: not plain text, such as UTF-16
         return [(same(os.path.realpath(os.path.join(root, "me"))), "me", BROKEN)]
 
@@ -88,8 +90,6 @@ def why(path, root, listed=None, cwd=None):
                 name = parts[-1]
                 if NAMES.fullmatch(name) and not FINE.fullmatch(name) or name.lower().endswith(".key") and is_key(p) or FOLDERS & {x.lower() for x in parts}:
                     return READS
-                if inside(same(p), same(os.path.realpath(os.path.join(root, CHATS)))):
-                    return "It is one of your saved chats"
                 for off, _, reason in listed:
                     if inside(same(p), off):
                         return reason
@@ -117,7 +117,7 @@ def in_command(command, root, cwd=None):
                 return w, said
         if re.search(r"[*?\[]", w):      # what the wildcard stands for right now
             if "**" in w and covers(at(w.split("**")[0] or ".", root, cwd, *moves), listed):
-                return w, LISTED + ", and this covers it"
+                return w, "It covers something that is closed"
             hits = [h for p in at(w, root, cwd, *moves) for h in itertools.islice(glob.iglob(p), WORDS)]
             if len(hits) >= WORDS:
                 return w, "It names too many files to check"

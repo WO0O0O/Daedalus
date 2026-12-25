@@ -71,6 +71,9 @@ with tempfile.TemporaryDirectory() as t:
     for glob, want in (("*.pem", "deny"), ("**/*.{md,key}", "deny"), ("**/.env*", "deny"), ("me/health/**", "deny"), ("*.py", "ask"), ("app/*.py", "")):
         case("search glob: " + glob, claude("Grep", pattern="x", glob=glob), want)
     case("search of a folder that holds a listed one", (claude("Grep", pattern="x"), claude("Grep", pattern="x", path="me"), claude("Grep", pattern="x", path="app"), claude("Glob", pattern="*")), ("ask", "ask", "", ""))
+    (root / "me" / "chats").mkdir()
+    case("saved chats", (claude("Read", file_path="me/chats/x.json"), claude("Bash", command="grep -r flu me"), claude("Bash", command="find me -name x -exec cat {} +"), claude("Bash", command="cat me/chats/*"), claude("Bash", command="rg flu app")), ("deny", "ask", "ask", "ask", ""))
+    (root / "me" / "chats").rmdir()
     os.mkfifo(str(root / "pipe.key"))
     case("a pipe does not hang it", claude("Read", file_path="pipe.key"), "deny")
     listed = root / "me" / "config" / "off-limits.txt"

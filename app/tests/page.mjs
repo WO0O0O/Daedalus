@@ -10,8 +10,12 @@ const here = dirname(fileURLToPath(import.meta.url)), app = dirname(here), pictu
 const tmp = mkdtempSync(join(tmpdir(), "daedalus-page-"));
 mkdirSync(join(tmp, "d", "me"), { recursive: true });
 const py = `import sys; sys.path.insert(0, sys.argv[1]); import server; w = server.Server(server.App(sys.argv[2], {"claude": sys.argv[3], "chatgpt": None, "gemini": sys.argv[4]})); print(w.link, flush=True); w.serve_forever()`;
-const web = spawn("python3", ["-c", py, app, join(tmp, "d"), join(here, "fake_claude.py"), join(here, "fake_gemini.py")], { env: { ...process.env, FAKE_LOG: join(tmp, "log") }, stdio: ["ignore", "pipe", "inherit"] });
-const link = await new Promise((r) => web.stdout.once("data", (d) => r(String(d).trim())));
+let web;
+async function serve() {
+  web = spawn("python3", ["-c", py, app, join(tmp, "d"), join(here, "fake_claude.py"), join(here, "fake_gemini.py")], { env: { ...process.env, FAKE_LOG: join(tmp, "log") }, stdio: ["ignore", "pipe", "inherit"] });
+  return new Promise((r) => web.stdout.once("data", (d) => r(String(d).trim())));
+}
+const link = await serve();
 const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + join(tmp, "profile"), "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const host = await new Promise((r) => { let l = ""; chrome.stderr.on("data", (d) => { l += d; const m = /ws:\/\/([^/\s]+)\//.exec(l); if (m) r(m[1]); }); });
 const tab = (await (await fetch(`http://${host}/json`)).json()).find((x) => x.type === "page");
@@ -101,6 +105,10 @@ try {
   await click("Use your own Google key"); await until(`document.querySelector("#dlg input")`); await ev(`document.querySelector("#dlg input").value="gm-test-0123456789abcdef"`); await click("Use this key");
   await until(`!document.querySelector(".gate")&&document.getElementById("pick").offsetParent&&document.getElementById("pick").textContent==="Gemini"`); await say("files"); await until(card);
   await ok("Gemini asks in the same way", `${card}.textContent.includes("Create me/a.md?")&&${card}.textContent.includes("Allow changes in me/ in this chat")`); await click("No"); await until(card); await click("No"); await until(card + `?.textContent.includes("app/x.py")`); await click("No"); await until(idle); await ok("and hears the same no", has("cancel cancel cancel"));
+  // stop the app, start it again, and carry on an old chat
+  web.kill(); await sleep(400); problems.length = 0; await cmd("Page.navigate", { url: "about:blank" }); await cmd("Page.navigate", { url: await serve() }); await until(`${rows}.length>0`);
+  await row("rich text"); await until(`document.querySelector(".a table")&&document.getElementById("pick").offsetParent`); const before = await ev(`document.querySelectorAll("#thread>*").length`);
+  await say("after the restart"); await until(has("You said: after the restart") + "&&" + idle); await ok("an old chat carries on, and keeps every old reply", `document.querySelector(".a table")&&document.querySelectorAll("#thread>*").length===${before + 2}&&document.querySelector("#thread").lastElementChild.textContent==="You said: after the restart"`);
   await click("Dark"); await ok("dark", `document.documentElement.dataset.theme==="dark"`); await shot("dark");
   await ok("no errors on the page " + problems.join(" | "), !problems.length);
 } catch (e) { failed++; console.log("FAIL  " + e.message); await shot("failed"); }

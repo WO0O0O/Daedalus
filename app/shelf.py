@@ -4,6 +4,7 @@ A saved chat is one file: a line about the chat, then one line for each thing th
 Git never takes it, not even into a private backup, and AI tools may not open it (core/hooks/private_files.py).
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -13,6 +14,9 @@ from pathlib import Path
 
 ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 KINDS = {"user", "text", "step", "approve", "question", "answered", "done", "notice", "error"}
+# what the page counts on, for each kind of line
+NEEDS = {"user": {"text": str}, "text": {"text": str, "block": int}, "step": {"text": str}, "approve": {"id": str, "title": str, "detail": str}, "question": {"id": str, "questions": list},
+         "answered": {"id": str, "how": str}, "notice": {"text": str}, "error": {"text": str}}
 SHOWN, FILE_MAX = 300, 50_000_000
 WARM = 4            # how many quiet chats keep their program running, so the next reply starts fast
 BUSY_MAX = 6        # how many chats may work at the same time
@@ -21,9 +25,11 @@ BUSY_MAX = 6        # how many chats may work at the same time
 class Shelf:
     def __init__(self, root, engines):
         self.folder, self.engines = Path(root) / "me" / "chats", engines
-        self.open, self.info, self.lock = {}, {}, threading.RLock()
+        self.open, self.info, self.gone, self.lock = {}, {}, set(), threading.RLock()       # gone: deleted, and never to be written again
         try:
             files = [p for p in self.folder.glob("*.json") if ID.fullmatch(p.stem) and not p.is_symlink()]
+            for p in self.folder.glob("*.new"):     # left by a crash in the middle of a save
+                p.unlink()
         except OSError:
             files = []
         for p in files:
@@ -32,11 +38,11 @@ class Shelf:
                     about = self._about(json.loads(f.readline(100000)))
                 if about:
                     self.info[p.stem] = about
-            except (OSError, ValueError):
+            except (OSError, ValueError, RecursionError):
                 pass        # not one of ours, or damaged: leave it alone
 
     def _about(self, d):
-        ok = isinstance(d, dict) and d.get("engine") in self.engines.ORDER and all(isinstance(d.get(k), str) for k in ("title", "session")) and isinstance(d.get("at"), (int, float))
+        ok = isinstance(d, dict) and d.get("engine") in self.engines.ORDER and all(isinstance(d.get(k), str) for k in ("title", "session")) and type(d.get("at")) in (int, float) and math.isfinite(d["at"])
         return {"engine": d["engine"], "model": self.engines.model_name(d.get("model")), "title": d["title"][:80], "session": d["session"][:200], "at": d["at"]} if ok else None
 
     # ---- chats
@@ -58,7 +64,7 @@ class Shelf:
         """An open chat, or a saved one, opened again. None if there is no such chat."""
         with self.lock:
             c = self.open.get(chat_id)
-            if c or chat_id not in self.info:
+            if c or chat_id not in self.info or chat_id in self.gone:
                 return c
             about, events = self.info[chat_id], []
             try:
@@ -67,11 +73,10 @@ class Shelf:
                     return None
                 for line in p.read_text(encoding="utf-8").splitlines()[1:]:
                     e = json.loads(line)
-                    if isinstance(e, dict) and e.get("type") in KINDS:
+                    if isinstance(e, dict) and e.get("type") in KINDS and all(type(e.get(k)) is t for k, t in NEEDS.get(e["type"], {}).items()):
                         events.append(dict(e, n=len(events) + 1))
-            except (OSError, ValueError):
-                self.info.pop(chat_id)
-                return None
+            except (OSError, ValueError, RecursionError):
+                return None     # it stays in the list, so it can be deleted
             c = self.engines.chat((about["engine"], about["model"]))
             c.restore(chat_id, about, events)
             c.keep = self.save
@@ -105,24 +110,29 @@ class Shelf:
     def delete(self, chat_id):
         with self.lock:
             c, known = self.open.pop(chat_id, None), self.info.pop(chat_id, None)
+            if c or known:
+                self.gone.add(chat_id)
         if c:
             c.keep = None
             c.close()
         if not c and not known:
             return False
         with c.cond if c else self.lock:        # after any save that was under way
-            try:
-                (self.folder / (chat_id + ".json")).unlink()
-            except FileNotFoundError:
-                pass
-            except OSError:
-                return False
+            for end in (".json", ".new"):
+                try:
+                    (self.folder / (chat_id + end)).unlink()
+                except FileNotFoundError:
+                    pass
+                except OSError:
+                    return False
             self.info.pop(chat_id, None)
         return True
 
     # ---- files
     def save(self, chat):
         """Called by the chat, which holds its own lock. Never takes ours, so the two cannot wait for each other."""
+        if chat.id in self.gone:
+            return
         about = chat.about()
         lines = [json.dumps(about)] + [json.dumps(e) for e in chat.events if e["type"] in KINDS]
         try:
@@ -136,8 +146,11 @@ class Shelf:
                 f.write("\n".join(lines) + "\n")
             os.replace(str(new), str(self.folder / (chat.id + ".json")))
             self.info[chat.id] = about
-        except OSError:
-            pass        # a full or locked disk must not stop the chat
+        except OSError:     # a full or locked disk must not stop the chat
+            try:
+                (self.folder / (chat.id + ".new")).unlink()
+            except OSError:
+                pass
 
     def shut(self):
         with self.lock:

@@ -23,11 +23,11 @@ New here? Choose **Set up my team**. It asks a few questions and builds nothing 
 
 ## What it does
 
-- Several chats at once, up to six working at the same time. Leave one and it carries on. Chats that wait for your answer move to the top, under **Needs you**.
+- Several chats at once, up to six working at the same time. Leave one and it carries on. When many chats are quiet, the app ends the AI tool behind the oldest ones, with anything it left running, and starts it again at your next message. Chats that wait for your answer move to the top, under **Needs you**.
 - Old chats can be opened again and carried on, also after a restart. To delete one, use the cross next to its name.
 - Choose the AI and the model from the menu in the message box. The models come from your own account. A new model carries on the same chat. Another AI starts a new one.
 - Questions and approvals appear as cards. Nothing on a card happens until you choose.
-- Some cards also offer to allow the same thing for the rest of the chat. That ends with the chat and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
+- Some cards also offer to allow the same thing for the rest of the chat. It lasts until you stop the app at most, and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
 - Light, dark or the same as your computer.
 
@@ -38,7 +38,7 @@ Not here yet: adding files, and pages for your team and files.
 - The page is only served to this computer. The link holds a private key that changes at every start. Anyone with the link who is using this computer could use your AI tools as you, so do not share it.
 - The app sends nothing anywhere itself. The AI tool you choose sends your messages, and the files it reads, to its maker.
 - It never sees your password or sign-in. If you are signed out, it tells you what to type in a terminal.
-- **Your own key** is kept in memory until you stop the app. The app does not save it or put it in a file, and takes it out of what the tool prints. It is handed to the one tool it belongs to. With Claude and Gemini, commands that the tool runs could read it. A typed key takes the place of the usual key variables for that AI, if any are set on this computer. In tests with a wrong key or a pretend model, we did not find the key in any of the three tools' own files. Its maker charges your account.
+- **Your own key** is kept in memory until you stop the app. The app does not save it or put it in a file, and takes it out of what the tool prints. It is handed to the one tool it belongs to. With Claude and Gemini, commands that the tool runs could read it. A typed key takes the place of the usual key variables for that AI, if any are set on this computer. In tests with a wrong key or a pretend model, we did not find the key in any of the three tools' own files. Its maker charges your account. A chat that is open keeps the key it started with until you stop the app, also if you remove the key.
 - The app never turns approvals off. Each tool decides what needs your yes. Reading files usually does not. ChatGPT runs in its read-only sandbox and asks before it changes a file or runs anything but simple reading commands. If a command fails in the sandbox, it may ask again, and that second yes runs it outside the sandbox. Gemini must confirm that it is in the mode that asks, or the app will not use it.
 - Files that usually hold passwords or keys are off limits, and so is anything in `me/config/off-limits.txt`. The app says no to a request to open or change one, and puts a warning on a command that names one. It goes by name, so it is a safety net and not a lock. See [privacy](../docs/privacy.md).
 - Chats are saved in `me/chats/`, where only your user account can read them. Git never takes that folder, not even into a private backup, and AI tools may not open it. What you allowed in a chat is not saved, so an old chat asks again. A chat used with your own ChatGPT or Gemini CLI key can be read after a restart, but not carried on.

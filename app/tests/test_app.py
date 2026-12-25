@@ -956,6 +956,8 @@ class ShelfTests(Base):
             self.assertIsNone(again.proc)       # reading costs nothing
             self.run_(again, "more")
             self.assertEqual(again.events[-1]["type"], "done", again.events)
+            blocks = [e["block"] for e in again.events if e["type"] == "text"]
+            self.assertEqual((len(blocks), len(set(blocks))), (2, 2))       # the new reply does not take the old one's place
         self.assertIn("--resume", self.logged("args")[1])
         self.assertIn("thread/resume", [m.get("method") for m in self.logged("in")])
         self.assertIn("session/load", [m.get("method") for m in self.logged("in")])
@@ -968,6 +970,26 @@ class ShelfTests(Base):
         self.assertEqual([e["type"] for e in again.events][-3:], ["approve", "answered", "error"])
         self.assertEqual((again.waiting, again.busy, again.answer(again.events[-2]["id"], "allow")), ({}, False, False))
 
+    def test_a_card_number_used_twice(self):
+        c = self.run_(self.box.draft(), "hello")
+        c.emit("approve", id="a6", title="x", detail="")
+        c.emit("answered", id="a6", ok=True, how="Allowed")
+        c.emit("approve", id="a6", title="y", detail="")
+        self.new()
+        self.assertEqual([(e["type"], e.get("how")) for e in self.box.get(c.id).events][-2:], [("answered", "No longer needed"), ("error", None)])
+
+    def test_a_save_that_is_late_does_not_bring_a_chat_back(self):
+        c = self.run_(self.box.draft(), "hello")
+        folder, keep = self.root / "me" / "chats", c.keep
+        (folder / (c.id + ".new")).write_text("half a save")
+        self.assertTrue(self.box.delete(c.id))
+        keep(c)
+        self.assertEqual((sorted(p.name for p in folder.iterdir()), self.box.list(), self.box.get(c.id)), ([".gitignore"], [], None))
+        d = self.run_(self.box.draft(), "hello")
+        (folder / (d.id + ".new")).write_text("left by a crash")
+        self.new()
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), [".gitignore", d.id + ".json"])
+
     def test_files_are_private_and_hold_no_key(self):
         self.app.engines.set_key("claude", KEY)
         c = self.run_(self.box.draft(), "my key is " + KEY)
@@ -976,6 +998,7 @@ class ShelfTests(Base):
         self.assertEqual((stat.S_IMODE(f.stat().st_mode), stat.S_IMODE(f.parent.stat().st_mode)), (0o600, 0o700))
         self.assertIn("*", (f.parent / ".gitignore").read_text().splitlines())
         self.assertIn("saved chats", Describer(self.root).off_limits(str(f)))
+        self.assertIn("saved chats", Describer(self.root).warn("grep -r flu me"))
 
     def test_delete(self):
         a, b = self.run_(self.box.draft(), "hello"), self.run_(self.box.draft(), "slow", False)
@@ -990,17 +1013,20 @@ class ShelfTests(Base):
         folder = self.root / "me" / "chats"
         good, one = folder / (c.id + ".json"), "%08d-0000-4000-8000-000000000000"
         about = good.read_text().splitlines()[0]
-        for n, text in enumerate(("", "{", "[]", '{"engine": "x"}', about.replace('"claude"', '"../x"'), about + "\n{", about + '\n{"type": "html", "text": "<b>"}\n5')):
+        for n, text in enumerate(("", "{", "[]", '{"engine": "x"}', about.replace('"claude"', '"../x"'), about + "\n{", about + '\n{"type": "html", "text": "<b>"}\n5\n{"type": "answered", "id": [], "how": ""}\n{"type": "text", "text": "x", "block": "1"}',
+                                 re.sub(r'"at": [0-9.]+', '"at": NaN', about), re.sub(r'"at": [0-9.]+', '"at": Infinity', about), "[" * 99000)):
             (folder / (one % n + ".json")).write_text(text)
         (folder / "notes.json").write_text(about)
-        (folder / (one % 9 + ".json")).symlink_to(good)
+        (folder / (one % 90 + ".json")).symlink_to(good)
         self.new()
         self.assertEqual({x["id"] for x in self.box.list()}, {c.id, one % 5, one % 6})
         self.assertIsNone(self.box.get(one % 5))
         self.assertEqual([e["type"] for e in self.box.get(one % 6).events], [])
-        for bad in ("../../x", "", one % 9, None):
+        self.assertIn(one % 5, {x["id"] for x in self.box.list()})
+        for bad in ("../../x", "", one % 90, None):
             self.assertIsNone(self.box.get(bad))
-        self.assertEqual(len(list(folder.glob("*.json"))), 10)
+        self.assertEqual(len(list(folder.glob("*.json"))), 13)
+        self.assertTrue(self.box.delete(one % 5))       # one that cannot be opened can still be deleted
 
     def test_a_chat_the_tool_has_lost(self):
         c = self.run_(self.box.draft(), "hello")

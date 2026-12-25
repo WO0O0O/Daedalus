@@ -95,9 +95,15 @@ class Chat:
         """Become a saved chat. What was allowed in it is not remembered, so it asks again."""
         self.id, self.title, self.at, self.session, self.used = chat_id, about["title"], about["at"], about["session"] or None, True
         self.events, self.count = events, len(events)
-        answered = {e.get("id") for e in events if e["type"] == "answered"}
-        for e in [e for e in events if e["type"] in ("approve", "question") and e.get("id") not in answered]:
-            self.emit("answered", id=e.get("id"), ok=False, how="No longer needed")
+        self.blocks = max([e["block"] for e in events if e["type"] == "text"] or [0])      # new text must not take the place of old text
+        left = {}       # in order, because a number can be used again after a restart
+        for e in events:
+            if e["type"] in ("approve", "question"):
+                left[e["id"]] = True
+            elif e["type"] == "answered":
+                left.pop(e["id"], None)
+        for i in left:
+            self.emit("answered", id=i, ok=False, how="No longer needed")
         if events and self.events[-1]["type"] not in ("done", "error", "notice"):
             self.emit("error", text="Daedalus closed before this finished. Send a message to carry on.", detail="")
 

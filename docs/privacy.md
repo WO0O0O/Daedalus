@@ -29,7 +29,7 @@ This is how the browser app works with Claude, and with Gemini through Antigravi
 - **The older Gemini CLI** has no block on reading. Do not use it with private files in this folder.
 - **In a terminal,** your tool's own settings decide what asks. The block works in Claude Code and Antigravity CLI. In Codex and OpenCode it is only a written rule.
 
-Your saved chats are blocked in the same way as the off-limits list.
+Your saved chats are treated as if they were on the off-limits list.
 
 **Files that usually hold passwords or keys:** `.env`, key files (`.pem`, `.key`, `.p12`, `id_rsa` and similar), password stores (`.kdbx`, keychains), `credentials.json`, `.netrc`, and anything in `.ssh`, `.aws`, `.gnupg`, `.kube` or `.azure`.
 
@@ -48,7 +48,7 @@ Setup asks about this too. Agents can read the list itself, so they see the name
 ## Where it can fail
 
 - It goes by name and place. A password in a file called `notes.md` is not noticed.
-- If your list has anything on it, a search through a whole folder asks first. It may ask once too often. An unusual command can still get past it. Searches do not ask about key files, and can show lines from one.
+- If your list has anything on it, or you have saved chats, a search through a whole folder asks first. It may ask once too often. An unusual command can still get past it. Searches do not ask about key files, and can show lines from one.
 - A script can open any file without naming it. If you allow a command, it runs as you and can do what you can do.
 - Tools that you add yourself (MCP) are not checked.
 - If Python 3 is missing, or the check fails or takes more than 10 seconds, nothing is blocked and you may not be told.

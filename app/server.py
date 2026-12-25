@@ -158,12 +158,12 @@ class Handler(BaseHTTPRequestHandler):
         app, path = self.server.app, self.path
         if path == "/api/new":
             return self._reply(200, {"ok": True, "chat": app.shelf.draft().id})
+        if path == "/api/delete":       # by its name, so a chat that cannot be opened can still be deleted
+            ok = isinstance(body.get("chat"), str) and app.shelf.delete(body["chat"])
+            return self._reply(200 if ok else 409, {"ok": bool(ok)})
         chat = app.shelf.get(body["chat"]) if isinstance(body.get("chat"), str) else None
         if not chat:
             return self._reply(409, {"error": "that chat has ended"})
-        if path == "/api/delete":
-            ok = app.shelf.delete(chat.id)
-            return self._reply(200 if ok else 409, {"ok": ok})
         if path in ("/api/choose", "/api/key"):
             engine, model = body.get("engine"), body.get("model")
             to = isinstance(engine, str) and (app.set_key(chat, engine, body.get("key")) if path == "/api/key" else (model is None or isinstance(model, str)) and app.choose(chat, engine, model))

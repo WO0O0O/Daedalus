@@ -264,7 +264,7 @@ function keyForm(e) {
   };
   input.onkeydown = (k) => { if (k.key === "Enter") save(input.value.trim()); };
   dialog(el("h2", "", "Your own " + e.maker + " key"), el("p", "soft", e.maker + " charges your account for what you use. The key goes only to " + e.tool + " on this computer. It is kept until you stop Daedalus, and never saved."),
-    el("p", "soft", thread.childElementCount ? "It is used from your next chat." : ""), input, wrong,
+    el("p", "soft", thread.childElementCount ? "It is used from your next chat." + (e.key ? " Chats that are open now keep the key they started with until you stop Daedalus, also if you remove it." : "") : ""), input, wrong,
     el("div", "go", e.key ? button("b", "Remove key", () => save("")) : null, button("b k", "Use this key", () => save(input.value.trim()))));
   input.focus();
 }
@@ -350,7 +350,8 @@ $("box").onsubmit = async (e) => {
   const text = $("msg").value.trim();
   if (!text || !ready) return;
   $("msg").value = ""; refresh();
-  const r = await post("send", { text });
+  const from = chat, r = await post("send", { text });
+  if (!r.ok && from !== chat) return void typed.set(from, text);        // you have moved on: keep it in the chat it belongs to
   if (!r.ok) { if (!$("msg").value) $("msg").value = text; say(r.status === 429 ? (await r.json()).error : "That was not sent. Try again."); refresh(); }
 };
 $("pick").onclick = openMenu;
