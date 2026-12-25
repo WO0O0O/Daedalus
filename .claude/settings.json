@@ -34,6 +34,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/core/hooks/private_files.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

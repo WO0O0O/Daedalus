@@ -125,7 +125,7 @@ function approval(e) {
   requestAnimationFrame(() => { many.hidden = pre.scrollHeight <= pre.clientHeight + 4; });
   const card = el("div", "ask", el("div", "t", el("h2", "", e.title), e.note ? el("p", "", e.note) : null,
     e.says ? el("p", "", ai.name + " describes it as: " + e.says) : null,
-    e.outside ? el("p", "warn", "This is outside your Daedalus folder.") : null),
+    e.outside ? el("p", "warn", "This is outside your Daedalus folder.") : null, e.warn ? el("p", "warn", e.warn) : null),
   e.open ? many : null,
   e.open ? pre : el("details", "", el("summary", "", "See exactly what"), pre),
   el("div", "go", button("b", "No", () => send(card, { id: e.id, choice: "deny" })),

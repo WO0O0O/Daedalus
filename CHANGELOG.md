@@ -4,6 +4,7 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 
 ## Unreleased
 
+- New: files that are off limits. Claude Code, Antigravity CLI and the app refuse to open files that usually hold passwords or keys, and anything you list in `me/config/off-limits.txt`. See `docs/privacy.md`.
 - New: the Daedalus app, a chat page in your browser that runs on your own computer (`python3 app`). First version: one chat, setup, approvals and questions as cards. Works with Claude, ChatGPT (through Codex) and Gemini (through Antigravity CLI), has a model menu, and takes your own key for Claude and ChatGPT. See `app/README.md` for what has been tested.
 - `GEMINI.md` points Gemini's tools at `AGENTS.md`.
 - **Action required if you update by hand from 0.1.0:** in the restore step, use only `git checkout -- .claude/agents .claude/skills`. The other folders are new, and git stops on a path it does not know.

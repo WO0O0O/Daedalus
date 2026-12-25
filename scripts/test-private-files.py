@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Behaviour tests for core/hooks/private_files.py, run as the tools run it."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HOOK = Path(__file__).resolve().parent.parent / "core" / "hooks" / "private_files.py"
+fails = 0
+
+
+def case(name, got, want):
+    global fails
+    fails += got != want
+    print("%s  %s%s" % ("ok  " if got == want else "FAIL", name, "" if got == want else " (got %s, want %s)" % (got, want)))
+
+
+def run(text):
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    p = subprocess.run([sys.executable, str(HOOK)], input=text, capture_output=True, text=True, env=env)
+    return (p.returncode, json.loads(p.stdout or "{}"))
+
+
+with tempfile.TemporaryDirectory() as t:
+    root = Path(t).resolve() / "d"
+    (root / "me" / "config").mkdir(parents=True)
+    (root / "me" / "health").mkdir()
+    (root / "me" / "config" / "off-limits.txt").write_text("# mine\n\nme/health\n%s/away.txt\n" % root.parent)
+    (root / "talk.key").write_bytes(b"PK\x03\x04")
+    (root / "notes.md").symlink_to(root / ".env")
+
+    def claude(tool, **given):
+        code, out = run(json.dumps({"tool_name": tool, "tool_input": given, "cwd": str(root)}))
+        return out.get("hookSpecificOutput", {}).get("permissionDecision", "") if code == 0 else code
+
+    def agy(name, **args):
+        code, out = run(json.dumps({"toolCall": {"name": name, "args": args}, "workspacePaths": [str(root)], "cwd": "/"}))
+        return out.get("decision", "") if code == 0 else code
+
+    for f in (".env", ".env.local", "prod.env", "a/server.pem", "A/SERVER.PEM", "real.key", "id_ed25519", "x/.ssh/config", "credentials.json", "client_secret_1.json",
+              "vault.kdbx", "me/health", "me/health/a.md", "me/x/../health/a.md", "../away.txt", "notes.md"):
+        case("no: " + f, (claude("Read", file_path=f), agy("read_file", Path=str(root / f))), ("deny", "deny"))
+    for f in ("README.md", ".env.example", "talk.key", "id_rsa.pub", "me/healthy.md", "me/config/off-limits.txt", "environment.md", "monkey.txt"):
+        case("yes: " + f, (claude("Read", file_path=f), agy("read_file", Path=str(root / f))), ("", ""))
+    for c, want in (("cat .env", "ask"), ("cp me/health/a.md x", "ask"), ("cat<.env", "ask"), ("X=.env; cat $X", "ask"), ("ls -la", ""), ("git add .", ""), ("cat .env.example", "")):
+        case("command: " + c, (claude("Bash", command=c), agy("run_command", CommandLine=c)), (want, "force_ask" if want else ""))
+    case("change", (claude("Write", file_path=".env", content="x"), claude("Grep", pattern="x", path="me/health"), agy("write_file", Path=".env")), ("deny",) * 3)
+    case("a request it cannot read does not lock you out", [run(x)[0] for x in ("", "{", "[]", "null", '{"tool_input": 5}')], [0] * 5)
+print("FAILED: %d" % fails if fails else "all passed")
+sys.exit(1 if fails else 0)

@@ -96,6 +96,8 @@ class RpcChat(Chat):
             raise ValueError("no files named")
         mine = all(self.words.mine(p) for _, p, _ in changes)
         asked = dict(more, rid=rid, questions=None, chat=mine)
+        if self._guard(asked, [p for _, p, _ in changes]):
+            return
         names = [self.words.where(p) for _, p, _ in changes]
         head = "%s %s?" % (changes[0][0], names[0][0]) if len(changes) == 1 else "Change %d files?" % len(changes)
         if mine and self.free:

@@ -56,7 +56,7 @@ These apply to every agent. They are on by default.
 
 1. **Approval before outward or irreversible actions.** Ask the user, and wait for a yes, before: sending a message or email, publishing, deploying, spending money, deleting data, `git push`, or touching credentials.
 2. **Independent review.** The Reviewer is read-only (read, search and list tools only). A producer never grades its own work. Completion needs the check run and its output shown. Unrunnable is not passed: say NEEDS EVIDENCE.
-3. **Secrets.** Never write keys, tokens or passwords into any file. `.env` stays out of git. A hook blocks common key formats.
+3. **Secrets and private files.** Never write keys, tokens or passwords into any file. `.env` stays out of git. A hook blocks common key formats. Never open or search files that hold them (`.env`, key files, password stores, `.ssh`), or anything listed in `me/config/off-limits.txt`. Never go outside this folder unless the user names the file or folder. If one of these is in the way, say so and go on without it.
 4. **Finance and trading.** Research and analysis only. No live trading, no orders, no broker login, unless the user sets it up with the Architect and accepts the written risk warning.
 5. **Backup check.** If a private backup repo exists, a pre-push check warns on secrets in `me/` and blocks the push.
 

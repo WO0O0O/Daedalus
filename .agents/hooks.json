@@ -1,0 +1,12 @@
+{
+  "off-limits": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "python3 ../core/hooks/private_files.py", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

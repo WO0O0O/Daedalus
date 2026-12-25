@@ -214,6 +214,8 @@ class AcpChat(RpcChat):
             return
         said = [str(act.get("title") or "")] + [c["content"]["text"] if (c.get("content") or {}).get("type") == "text" else json.dumps(c, ensure_ascii=False) for c in parts]
         places = [str(x.get("path")) for x in act.get("locations") or []]
+        if self._guard({"rid": rid, "questions": None, "chat": None, "ids": ids}, places):
+            return
         raw = act.get("rawInput")
         run, name = act.get("kind") == "execute", act.get("title")
         plain = run and isinstance(raw, dict) and isinstance(name, str) and name.strip() and raw.get("CommandLine") == name and \

@@ -216,6 +216,16 @@ class Chat:
         self.waiting[ask_id] = asked
         self.emit(kind, id=ask_id, **card)
 
+    def _guard(self, asked, paths):
+        """Say no by ourselves when a request names a file that is off limits."""
+        for p in paths:
+            why = self.words.off_limits(p)
+            if why:
+                self._reply(asked, "deny", None)
+                self.emit("notice", text="The app said no to %s. %s." % (self.words.where(p)[0], why))
+                return True
+        return False
+
     def _changed(self, item):
         """What a card shows is no longer what would happen, so the answer is no."""
         for k, asked in list(self.waiting.items()):

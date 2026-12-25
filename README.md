@@ -181,6 +181,8 @@ Everything personal lives in `me/`. The files are stored on your computer, and g
 > [!IMPORTANT]
 > When an agent reads a file, its text goes to the AI provider you use, unless you run a local model. Do not put anything in `me/` that you would not send to that provider.
 
+Some files are off limits to agents, and you can add your own. [Privacy in plain words](docs/privacy.md) says what stays, what leaves and what is blocked.
+
 The Architect will recommend a private backup repo on your own GitHub account and set it up if you say yes.
 
 ## Updating
@@ -209,6 +211,7 @@ See the [changelog](CHANGELOG.md) for what changed.
 
 | Doc | Read it for |
 |---|---|
+| [Privacy](docs/privacy.md) | what stays on your computer, what leaves it, what is off limits |
 | [How it works](docs/how-it-works.md) | pipeline, ownership, routing, gates |
 | [Adding agents and skills](docs/adding-agents-and-skills.md) | growing the system |
 | [Runtimes](docs/runtimes.md) | Claude Code, Codex CLI, OpenCode, local models |

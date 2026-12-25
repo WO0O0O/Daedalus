@@ -159,6 +159,8 @@ class ClaudeChat(Chat):
             if not names or len(set(names)) != len(names) or not all(isinstance(n, str) for n in names):
                 raise ValueError("unreadable question")
             return self._ask(rid, {"rid": rid, "input": given, "questions": names, "chat": None}, "question", questions=shown)
+        if self._guard({"rid": rid, "input": given, "questions": None}, [given[k] for k in ("file_path", "notebook_path", "path") if isinstance(given.get(k), str)]):
+            return
         card = self.words.ask(tool, given)
         extra = None if card["outside"] or card["cut"] else for_this_chat(
             tool, r.get("permission_suggestions"), self.words.mine(given.get("file_path") or "/"))

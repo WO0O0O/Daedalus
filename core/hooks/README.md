@@ -5,13 +5,18 @@ A hook is code the tool runs for you, so a rule holds even when the model forget
 | File | Runtime | What it does |
 |---|---|---|
 | `secrets-guard.py` | Claude Code (PreToolUse) and any runtime (`--scan`) | Blocks writes that contain keys, tokens or private keys. Scans folders on demand. |
+| `private_files.py` | Claude Code and Antigravity CLI (PreToolUse), and the browser app | Refuses to open or change files that usually hold passwords or keys (by name), and anything in `me/config/off-limits.txt`. A command that names one always asks. |
 | `git-secrets-check.sh` | Any runtime that uses git | Runs the same scan on `me/`, staged files or the whole tree. Used as the pre-push check for a private backup. |
 
 ## Claude Code
 
-`.claude/settings.json` registers `secrets-guard.py` on `Write`, `Edit`, `MultiEdit` and `Bash`. It also denies reading `.env` and the common `.env.<name>` files (local, development, production, staging, test, prod, dev, preview, docker); `.env.example` stays readable because deny rules cannot be re-allowed, so the list is explicit. Other `.env.*` names are NOT covered by the Read deny, and a Bash command such as `cat .env` bypasses Read denies. The write-side secrets guard is the backstop, and the real control is keeping secrets out of the folder. It is template-owned. Put your own hook settings in `.claude/settings.local.json`, which git ignores.
+`.claude/settings.json` registers `secrets-guard.py` on `Write`, `Edit`, `MultiEdit` and `Bash`. It also denies reading `.env` and the common `.env.<name>` files (local, development, production, staging, test, prod, dev, preview, docker); `.env.example` stays readable because deny rules cannot be re-allowed, so the list is explicit. `private_files.py` covers the other `.env.*` names, key files and your own list, and asks before a command such as `cat .env`. The real control is still keeping secrets out of the folder. It is template-owned. Put your own hook settings in `.claude/settings.local.json`, which git ignores.
 
-Test it: `python3 scripts/test-secrets-guard.py`.
+Test them: `python3 scripts/test-secrets-guard.py` and `python3 scripts/test-private-files.py`.
+
+## Antigravity CLI
+
+`.agents/hooks.json` registers `private_files.py` on every tool. Checked with version 1.6.3 on a Mac. It needs `python3`.
 
 Override for one session (human only): launch the tool with `DAEDALUS_SECRETS_GUARD_OFF=1`. Text inside a command never turns the guard off.
 
@@ -26,4 +31,4 @@ These runtimes have no assumed equivalent of a pre-tool hook here (UNVERIFIED fo
 
 ## Limits
 
-The guard matches common key formats. It does not catch every secret. It fails open on a malformed payload so a bug cannot lock you out. The real control is not giving agents secrets in the first place.
+`private_files.py` goes by name and place. A search through a whole folder, or a script that opens a file, can still reach a private file. The guard matches common key formats. It does not catch every secret. It fails open on a malformed payload so a bug cannot lock you out. The real control is not giving agents secrets in the first place.

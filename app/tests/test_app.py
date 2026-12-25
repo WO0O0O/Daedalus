@@ -569,6 +569,51 @@ class GeminiTests(ChatBase):
         self.assertTrue(none.can_key("chatgpt"))
 
 
+class OffLimitsTests(Base):
+    """A request that names a private file gets a no from the app, and no card."""
+    def setUp(self):
+        super().setUp()
+        (self.root / "me" / "config").mkdir()
+        (self.root / "me" / "config" / "off-limits.txt").write_text("me/health\n")
+        self.sent = []
+
+    def ready(self, chat):
+        chat.session, chat.free, chat._write = "s", True, self.sent.append
+        return chat
+
+    def test_claude(self):
+        c = self.ready(claude.ClaudeChat(self.root, FAKE))
+        for tool, given in (("Read", {"file_path": "/x/.ssh/config"}), ("Write", {"file_path": "me/health/a.md", "content": "x"}), ("Edit", {"file_path": str(self.root / ".env"), "old_string": "a", "new_string": "b"})):
+            c._permission("r", {"tool_name": tool, "input": given})
+        self.assertEqual([m["response"]["response"]["behavior"] for m in self.sent], ["deny"] * 3)
+        self.assertEqual(([e["type"] for e in c.events], c.waiting), (["notice"] * 3, {}))
+        self.assertIn("off-limits list", c.events[1]["text"])
+        c._permission("r", {"tool_name": "Bash", "input": {"command": "cat .env"}})
+        c._permission("r", {"tool_name": "Bash", "input": {"command": "ls"}})
+        self.assertEqual([e["warn"] for e in c.events[3:]], ["It names .env. It may hold passwords or keys.", ""])
+
+    def test_chatgpt(self):
+        c = self.ready(codex.CodexChat(self.root, CODEX))
+        c.items["i"] = {"changes": [{"path": str(self.root / "me" / p), "kind": {"type": "add"}, "diff": "x"} for p in ("ok.md", "health/a.md")]}
+        c._request(1, "item/fileChange/requestApproval", {"threadId": "s", "itemId": "i"})
+        self.assertEqual((self.sent[0]["result"], c.events[0]["type"], c.waiting), ({"decision": "decline"}, "notice", {}))
+        c._request(2, "item/commandExecution/requestApproval", {"threadId": "s", "itemId": "j", "command": "/bin/zsh -lc 'cat me/health/a.md'", "cwd": str(self.root)})
+        self.assertIn("It names me/health/a.md", c.events[1]["warn"])
+
+    def test_gemini(self):
+        c = self.ready(acp.AcpChat(self.root, GEMINI))
+        options = [{"optionId": "yes", "kind": "allow_once"}, {"optionId": "no", "kind": "reject_once"}]
+        env = str(self.root / ".env")
+        for kind, more in (("read", {}), ("edit", {"content": [{"type": "diff", "path": env, "newText": "x"}]})):
+            c._request(1, "session/request_permission", {"sessionId": "s", "options": options, "toolCall": dict(more, toolCallId=kind, title="File", kind=kind, locations=[{"path": env}])})
+        self.assertEqual([m["result"]["outcome"]["optionId"] for m in self.sent], ["no", "no"])
+        self.assertEqual(([e["type"] for e in c.events], c.waiting), (["notice"] * 2, {}))
+
+    def test_the_list_itself_always_asks(self):
+        self.assertFalse(Describer(self.root).mine("me/config/off-limits.txt"))
+        self.assertTrue(Describer(self.root).mine("me/config/models.conf"))
+
+
 class EnginesTests(Base):
     def test_models_come_from_each_tool(self):
         e = engines.Engines(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})

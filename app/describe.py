@@ -2,7 +2,11 @@
 import json
 import os
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core" / "hooks"))
+import private_files  # noqa: E402  (the same list that the tools' own hooks use)
 
 DETAIL_MAX = 200000
 HIDDEN = re.compile("[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f"
@@ -41,10 +45,19 @@ class Describer:
         full = os.path.realpath(p)
         return visible(full) if full != os.path.normpath(p) else ""
 
+    def off_limits(self, raw):
+        """Why a file is off limits (passwords, keys, or the user's own list), or ""."""
+        return private_files.why(raw, str(self.root))
+
+    def warn(self, command):
+        """A command can reach a file in ways we cannot see, so it is shown with a warning, not refused."""
+        word = private_files.in_command(command, str(self.root))
+        return "It names %s. %s." % (visible(word), self.off_limits(word)) if word else ""
+
     def mine(self, raw):
-        """Is this file inside me/, after following links? Not hidden files, such as settings in a .claude folder."""
+        """Is this file inside me/, after following links? Not hidden files, such as settings in a .claude folder, or the off-limits list."""
         p = os.path.realpath(os.path.join(str(self.root), os.path.expanduser(str(raw))))
-        if any(part.startswith(".") for part in p[len(str(self.root)):].split(os.sep)):
+        if any(part.startswith(".") for part in p[len(str(self.root)):].split(os.sep)) or p == os.path.realpath(str(self.root / private_files.LIST)):
             return False
         return p.startswith(os.path.join(str(self.root), "me") + os.sep) and os.path.realpath(str(self.root / "me")) == str(self.root / "me")
 
@@ -115,7 +128,7 @@ class Describer:
         if detail is None or (tool in known and set(g) - known[tool]):
             detail = visible(json.dumps(given, indent=2, ensure_ascii=False))
         detail, cut = self.exact(detail)
-        return {"title": head, "short": self.step(tool, g), "note": note, "says": says, "outside": outside, "open": tool not in FILE_TOOLS,
+        return {"title": head, "short": self.step(tool, g), "note": note, "says": says, "outside": outside, "open": tool not in FILE_TOOLS, "warn": self.warn(g.get("command", "")) if tool == "Bash" else "",
                 "detail": detail, "cut": cut}
 
     def exact(self, text):
@@ -126,4 +139,4 @@ class Describer:
 
     def card(self, head, short, detail, note=""):
         """An open approval card for a tool that has already put its request into words."""
-        return {"title": head, "short": short, "note": note, "open": True, "detail": self.exact(detail)[0], "chat": ""}
+        return {"title": head, "short": short, "note": note, "open": True, "detail": self.exact(detail)[0], "chat": "", "warn": self.warn(detail) if head.startswith("Run") else ""}

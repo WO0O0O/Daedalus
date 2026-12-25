@@ -79,7 +79,7 @@ Tool names in `core/` and `me/` are neutral (`read`, `search`, `list`, `write`, 
 
 1. Approval before outward or irreversible actions (send, publish, deploy, spend, delete, `git push`, credentials).
 2. Independent review: the Reviewer is read-only; no self-grading; completion needs the check run and its output shown.
-3. Secrets: a hook blocks keys and tokens in files; `.env` stays out of git.
+3. Secrets and private files: hooks block keys and tokens in files, and stop agents opening key files and your own off-limits list. See [privacy](privacy.md).
 4. Finance and trading: research only; no live trading or broker login unless set up with the Architect.
 5. Private backup: a pre-push check warns on secrets in `me/`.
 
