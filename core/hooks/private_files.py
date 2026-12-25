@@ -2,39 +2,60 @@
 """Keep AI tools away from files that usually hold passwords or keys, and from anything the user lists.
 
 It runs before a tool call, as a hook in Claude Code (.claude/settings.json) and in Antigravity CLI (.agents/hooks.json).
-The browser app uses `why` too. Opening or changing such a file is refused. A command that names one always asks.
-The user's own list: me/config/off-limits.txt, one file or folder a line. Lines that start with # are notes.
+The browser app uses it too. Opening or changing such a file is refused. A command asks, when the check can see the name.
+The user's own list: me/config/off-limits.txt, one file or folder a line (* and ? work). Lines that start with # are notes.
 
-Limits: it goes by name and place, not by content. A search through a whole folder, or a script that opens a file, can
-still reach one. If this hook cannot run, the tool carries on without it. Standard library only (Python 3.8+).
+Limits: it goes by name and place, not by content. A script that opens a file can still reach one, and a search through
+a whole folder can show lines from a key file. If this hook cannot run, or takes too long, the tool carries on without it.
+Standard library only (Python 3.8+).
 """
+import fnmatch
 import json
 import os
 import re
 import sys
+import unicodedata
 
 LIST = os.path.join("me", "config", "off-limits.txt")
 NAMES = re.compile(r"\.env(\..+)?|.+\.env|.+\.(pem|p12|pfx|ppk|jks|keystore|kdbx?|keychain|keychain-db)|id_(rsa|dsa|ecdsa|ed25519)(_sk)?"
                    r"|\.(netrc|pgpass|npmrc|pypirc|git-credentials|htpasswd)|credentials\.json|(service[-_]?account|client[-_]secret).*\.json", re.I)
 FINE = re.compile(r".*\.(example|sample|template)", re.I)
 FOLDERS = {".ssh", ".aws", ".gnupg", ".kube", ".azure"}
-READS = "It may hold passwords or keys"
+READS, LISTED, BROKEN = "It may hold passwords or keys", "It is on your off-limits list", "Your off-limits list cannot be read, so everything in me/ is closed"
+PLACES = {"path", "file_path", "notebook_path", "absolutepath", "targetfile", "searchpath", "directorypath", "searchdirectory"}
+CHANGES = {"Write", "Edit", "MultiEdit", "NotebookEdit", "write_file", "edit_file"}
+WORDS = 4000        # more than this in one command is not checked word by word: it asks
+
+
+def same(path):
+    """One spelling for a path. Macs ignore capitals, and can store an accent in two ways."""
+    return unicodedata.normalize("NFC", str(path)).lower()
+
+
+def at(path, *bases):
+    """The full path, seen from each folder it could start in."""
+    path = os.path.expanduser(os.path.expandvars(str(path)))
+    return [os.path.normpath(os.path.join(b, path)) for b in dict.fromkeys(bases) if b]
 
 
 def mine(root):
-    """The user's own list, as full paths."""
+    """The user's own list, as [(full path, how they wrote it, why)]. If it is there but cannot be read, all of me/ is closed."""
     try:
-        with open(os.path.join(root, LIST), encoding="utf-8") as f:
-            lines = [x.strip() for x in f]
-    except (OSError, UnicodeDecodeError):
+        with open(os.path.join(root, LIST), encoding="utf-8-sig", errors="replace") as f:
+            lines = [x.strip().rstrip("/") for x in f]
+    except FileNotFoundError:
         return []
-    return [os.path.realpath(os.path.join(root, os.path.expanduser(x))) for x in lines if x and not x.startswith("#")]
+    except OSError:
+        return [(same(os.path.realpath(os.path.join(root, "me"))), "me", BROKEN)]
+    return [(same(os.path.realpath(p)), x, LISTED) for x in lines if x and not x.startswith("#") for p in at(x, root)]
 
 
 def is_key(path):
     """A .key file is a secret, unless it is a Keynote presentation (a zip file or a folder)."""
     if os.path.isdir(path):
         return False
+    if not os.path.isfile(path):        # not there yet, or a pipe that would never answer
+        return True
     try:
         with open(path, "rb") as f:
             return f.read(2) != b"PK"
@@ -42,56 +63,133 @@ def is_key(path):
         return True
 
 
-def why(path, root, listed=None):
+def inside(path, off):
+    return fnmatch.fnmatchcase(path, off) or fnmatch.fnmatchcase(path, off + "/*") if re.search(r"[*?]", off) else (path + os.sep).startswith(off + os.sep)
+
+
+def why(path, root, listed=None, cwd=None):
     """Why this path is off limits, or "". Links are followed."""
-    full = os.path.normpath(os.path.join(root, os.path.expanduser(str(path))))
+    listed = mine(root) if listed is None else listed
     try:
-        real = os.path.realpath(full)
+        for full in at(path, root, cwd):
+            real = os.path.realpath(full)
+            for p in {full, real}:
+                parts = re.split(r"[/\\]", p)
+                name = parts[-1]
+                if NAMES.fullmatch(name) and not FINE.fullmatch(name) or name.lower().endswith(".key") and is_key(p) or FOLDERS & {x.lower() for x in parts}:
+                    return READS
+                for off, _, reason in listed:
+                    if inside(same(p), off):
+                        return reason
     except (OSError, ValueError):
         return "It cannot be checked"
-    for p in {full, real}:
-        parts = re.split(r"[/\\]", p)
-        name = parts[-1]
-        if NAMES.fullmatch(name) and not FINE.fullmatch(name) or name.lower().endswith(".key") and is_key(p) or FOLDERS & {x.lower() for x in parts}:
-            return READS
-    for off in mine(root) if listed is None else listed:
-        if (real + os.sep).lower().startswith((off + os.sep).lower()):
-            return "It is on your off-limits list"
     return ""
 
 
-def in_command(command, root):
-    """The first thing in a command that looks like an off-limits file, or ""."""
-    listed = mine(root)
-    for word in dict.fromkeys(re.split(r"[\s'\"`;|&<>()={},]+", str(command))):
-        if word and word not in (".", "..", "/") and why(word, root, listed):
-            return word
-    return ""
+def in_command(command, root, cwd=None):
+    """(the first thing in a command that looks off limits, why), or ("", "")."""
+    command, listed = str(command), mine(root)
+    words = [w for w in dict.fromkeys(re.split(r"[\\\s'\"`;|&<>()={},]+", command)) if w.strip("@./")]
+    if len(words) > WORDS:
+        return "a very long command", "It is too long to check"
+    said = why(cwd, root, listed) if cwd else ""
+    if said:
+        return cwd, said
+    # "cd me" and then "cat diary/a.md": look from every folder the command moves to
+    moves = [p for w in re.findall(r"(?:\bcd|\bpushd|-C)\s+['\"]?([^\s'\";|&]+)", command)[:20] for p in at(w, root, cwd)]
+    for w in words:
+        w = w.lstrip("@")
+        for place in [cwd] + moves:
+            said = why(w, root, listed, place)
+            if said:
+                return w, said
+        if any(same(p) == same(os.path.join(root, LIST)) for p in at(w, root, cwd, *moves)):
+            return w, "It is the off-limits list itself"
+    bare = same(re.sub(r"[\\'\"]", "", os.path.expandvars(command)))        # names with spaces in them
+    for off, wrote, reason in listed:
+        if " " in wrote and (same(wrote) in bare or off in bare or " " in os.path.basename(off) and os.path.basename(off) in bare):
+            return wrote, reason
+    if listed and re.search(r"\b(rg|grep|ag|ack|tar|zip|cp|rsync)\b", command):        # these can go through a whole folder
+        named = [p for w in words for p in at(w, root, cwd, *moves) if os.path.exists(p)]
+        found = covers(named or moves or [cwd or root], listed)
+        if found:
+            return found
+    return "", ""
+
+
+def covers(folders, listed):
+    """Is something on the list inside one of these folders?"""
+    real = [same(os.path.realpath(b)) for b in folders]
+    for off, wrote, reason in listed:
+        if any(re.split(r"[*?]", off)[0].startswith(b.rstrip(os.sep) + os.sep) for b in real):
+            return wrote, reason + ", and this covers it"
+    return None
+
+
+def spread(pattern):
+    """a.{pem,key} as a.pem and a.key."""
+    out, done = [pattern], []
+    while out and len(done) < 200:
+        p = out.pop()
+        m = re.search(r"\{([^{}]*)\}", p)
+        if m:
+            out += [p[:m.start()] + x + p[m.end():] for x in m.group(1).split(",")[:50]]
+        else:
+            done.append(p)
+    return done
+
+
+def in_search(place, pattern, root, cwd=None):
+    """What a search through files would open: (what, why, "deny" or "ask"), or None."""
+    listed, bases, starts = mine(root), at(place or ".", cwd or root), []
+    for p in [x for y in re.split(r"[\s,](?![^{]*\})", pattern or "") for x in spread(y) if x and not x.startswith("!")]:
+        name = os.path.basename(p)
+        if any(NAMES.fullmatch(n) and not FINE.fullmatch(n) or n.lower().endswith(".key") for n in {re.sub(r"\*+|\?", put, name) for put in ("", "x", ".x")}):
+            return p, READS, "deny"
+        start = re.split(r"[*?\[]", p)[0].rpartition("/")[0]
+        said = why(start, root, listed, bases[0]) if start else ""
+        if said:
+            return p, said, "deny"
+        starts += at(start or ".", bases[0])
+    found = covers(starts or bases, listed)
+    return found + ("ask",) if found else None
+
+
+def places(given):
+    """Every path that a tool request names."""
+    return [v for k, v in given.items() if isinstance(v, str) and v and k.lower() in PLACES]
+
+
+def judge(tool, given, root, cwd=None):
+    """(what, why, "deny" or "ask") for a tool request, or None."""
+    for p in places(given):
+        said = why(p, root, None, cwd)
+        if said:
+            return p, said, "deny"
+        if tool in CHANGES and any(same(os.path.realpath(x)) == same(os.path.realpath(os.path.join(root, LIST))) for x in at(p, root, cwd)):
+            return p, "It is the off-limits list itself", "ask"
+    command = given.get("CommandLine") or given.get("command")
+    if command:
+        word, said = in_command(command, root, given.get("Cwd") or cwd)
+        return (word, said, "ask") if said else None
+    if tool in ("Grep", "grep_search", "codebase_search"):
+        return in_search((places(given) or [""])[0], str(given.get("glob") or given.get("Includes") or ""), root, cwd)
+    return None
 
 
 def hook():
     try:
         d = json.load(sys.stdin)
         agy = d.get("toolCall")
-        given = (agy.get("args") if agy else d.get("tool_input")) or {}
+        tool, given = (agy.get("name"), agy.get("args")) if agy else (d.get("tool_name"), d.get("tool_input"))
         root = os.environ.get("CLAUDE_PROJECT_DIR") or (d.get("workspacePaths") or [""])[0] or d.get("cwd") or os.getcwd()
-        command = given.get("CommandLine") or given.get("command")
-        paths = [v for k, v in given.items() if isinstance(v, str) and k.lower() in ("path", "file_path", "notebook_path", "absolutepath", "targetfile", "searchpath", "directorypath")]
-        said, word = "", ""
-        for p in paths:
-            word = p
-            said = why(p, root)
-            if said:
-                break
-        choice = "deny"
-        if not said and command:
-            word = in_command(command, root)
-            said, choice = why(word, root) if word else "", "ask"
+        found = judge(tool, given or {}, root, d.get("cwd"))
     except Exception as e:      # say so and carry on: a mistake here must not lock the user out
         sys.stderr.write("private-files: could not read the request (%s); not blocking.\n" % e)
         return 0
-    if said:
-        text = "Off limits: %s. %s. Do not look for another way to read it. Tell the user, and go on without it." % (word, said)
+    if found:
+        what, said, choice = found
+        text = "Off limits: %s. %s." % (what, said) + (" Do not look for another way to read it. Tell the user, and go on without it." if choice == "deny" else "")
         if agy:
             print(json.dumps({"decision": "force_ask" if choice == "ask" else "deny", "reason": text}))
         else:

@@ -6,7 +6,7 @@ The chat only starts if the tool confirms that it is in its "default" mode, the 
 import json
 import os
 
-from describe import visible
+from describe import private_files, visible
 from rpc import RpcChat
 
 ASKING = "default"
@@ -214,15 +214,17 @@ class AcpChat(RpcChat):
             return
         said = [str(act.get("title") or "")] + [c["content"]["text"] if (c.get("content") or {}).get("type") == "text" else json.dumps(c, ensure_ascii=False) for c in parts]
         places = [str(x.get("path")) for x in act.get("locations") or []]
-        if self._guard({"rid": rid, "questions": None, "chat": None, "ids": ids}, places):
-            return
         raw = act.get("rawInput")
+        given = raw if isinstance(raw, dict) else {}
+        if self._guard({"rid": rid, "questions": None, "chat": None, "ids": ids}, places + private_files.places(given)):
+            return
         run, name = act.get("kind") == "execute", act.get("title")
         plain = run and isinstance(raw, dict) and isinstance(name, str) and name.strip() and raw.get("CommandLine") == name and \
             set(raw) <= {"CommandLine", "WaitMsBeforeAsync", "toolSummary"}
         if raw is not None and not plain:       # plain: the command again, and how long to wait for it
             said.append(json.dumps(act["rawInput"], indent=2, ensure_ascii=False))
-        card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), ("It runs on this computer, as you." if run else "") + (" This is all that %s says about it." % self.tool if len(said) == 1 and not places and raw is None else ""))
+        card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), ("It runs on this computer, as you." if run else "") + (" This is all that %s says about it." % self.tool if len(said) == 1 and not places and raw is None else ""),
+                               str(given.get("CommandLine") or act.get("title") or "") if run else "", given.get("Cwd") if isinstance(given.get("Cwd"), str) else None)
         self._ask("a%s" % self._next(), {"rid": rid, "questions": None, "chat": None, "ids": ids, "item": now["toolCallId"]}, "approve", **dict(card, outside=any(self.words.where(x)[1] for x in places)))
 
     def _reply(self, asked, choice, answers):

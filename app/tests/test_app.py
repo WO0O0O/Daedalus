@@ -599,6 +599,8 @@ class OffLimitsTests(Base):
         self.assertEqual((self.sent[0]["result"], c.events[0]["type"], c.waiting), ({"decision": "decline"}, "notice", {}))
         c._request(2, "item/commandExecution/requestApproval", {"threadId": "s", "itemId": "j", "command": "/bin/zsh -lc 'cat me/health/a.md'", "cwd": str(self.root)})
         self.assertIn("It names me/health/a.md", c.events[1]["warn"])
+        c._request(3, "item/commandExecution/requestApproval", {"threadId": "s", "itemId": "k", "command": "/bin/zsh -lc 'cat a.md'", "cwd": str(self.root / "me" / "health")})
+        self.assertIn("off-limits list", c.events[2]["warn"])
 
     def test_gemini(self):
         c = self.ready(acp.AcpChat(self.root, GEMINI))
@@ -606,8 +608,11 @@ class OffLimitsTests(Base):
         env = str(self.root / ".env")
         for kind, more in (("read", {}), ("edit", {"content": [{"type": "diff", "path": env, "newText": "x"}]})):
             c._request(1, "session/request_permission", {"sessionId": "s", "options": options, "toolCall": dict(more, toolCallId=kind, title="File", kind=kind, locations=[{"path": env}])})
-        self.assertEqual([m["result"]["outcome"]["optionId"] for m in self.sent], ["no", "no"])
-        self.assertEqual(([e["type"] for e in c.events], c.waiting), (["notice"] * 2, {}))
+        c._request(1, "session/request_permission", {"sessionId": "s", "options": options, "toolCall": {"toolCallId": "z", "title": "File", "kind": "read", "rawInput": {"Path": env}}})
+        self.assertEqual([m["result"]["outcome"]["optionId"] for m in self.sent], ["no"] * 3)
+        self.assertEqual(([e["type"] for e in c.events], c.waiting), (["notice"] * 3, {}))
+        c._request(1, "session/request_permission", {"sessionId": "s", "options": options, "toolCall": {"toolCallId": "y", "title": "cat a.md", "kind": "execute", "rawInput": {"CommandLine": "cat a.md", "Cwd": str(self.root / "me" / "health")}}})
+        self.assertIn("off-limits list", c.events[3]["warn"])
 
     def test_the_list_itself_always_asks(self):
         self.assertFalse(Describer(self.root).mine("me/config/off-limits.txt"))

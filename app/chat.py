@@ -221,8 +221,9 @@ class Chat:
         for p in paths:
             why = self.words.off_limits(p)
             if why:
+                text = "The app said no to %s. %s." % (self.words.where(p)[0], why)
                 self._reply(asked, "deny", None)
-                self.emit("notice", text="The app said no to %s. %s." % (self.words.where(p)[0], why))
+                self.emit("notice", text=text)
                 return True
         return False
 

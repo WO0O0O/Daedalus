@@ -147,7 +147,7 @@ class CodexChat(RpcChat):
             if net:
                 card = self.words.card("Connect to this address?", "Connect to %s" % net["host"], json.dumps(net, indent=2) + ("\n\n" + p["command"] if p.get("command") else ""))
             elif p.get("command") and p.get("kind", "command") == "command":
-                card = self.words.card("Run this command?", self.words.step("Bash", {"command": p["command"]}), p["command"], "It runs on this computer, as you.")
+                card = self.words.card("Run this command?", self.words.step("Bash", {"command": p["command"]}), p["command"], "It runs on this computer, as you.", p["command"], p.get("cwd"))
             else:
                 card = self.words.card("Allow this step?", "Allow a step", json.dumps(p, indent=2, ensure_ascii=False))
             if place not in ("", "."):

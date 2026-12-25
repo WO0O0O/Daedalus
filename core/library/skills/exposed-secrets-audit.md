@@ -19,7 +19,7 @@ Confirm that the user owns the project. You need to read the code. Without a she
 In every search, output the file name and line number only, never the matching text. For example: `grep -rnE '<pattern>' . | cut -d: -f1,2`. For history, list the commit and file only.
 
 1. **Browser code.** Search the source and the built files for keys and tokens. Anything sent to the browser is public, including variables with prefixes such as `NEXT_PUBLIC_`, `VITE_` or `REACT_APP_`.
-2. **Repository.** Look for `.env` files, key files and passwords in settings or sample data. Check `.gitignore`.
+2. **Repository.** Look for `.env` files and key files by name, without opening them. Look for passwords in settings or sample data. Check `.gitignore`.
 3. **History.** Search past commits too. A deleted key is still in the history.
 4. **Database.** Ask what a visitor with no account should see. Then read the access rules and check that they allow only that. Look for tables with row security off, or rules that are always true.
 5. **Routes.** For each route that reads or changes data, check that it confirms who is asking and that the record is theirs.

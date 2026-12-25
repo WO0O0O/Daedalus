@@ -49,10 +49,14 @@ class Describer:
         """Why a file is off limits (passwords, keys, or the user's own list), or ""."""
         return private_files.why(raw, str(self.root))
 
-    def warn(self, command):
+    def warn(self, command, cwd=None):
         """A command can reach a file in ways we cannot see, so it is shown with a warning, not refused."""
-        word = private_files.in_command(command, str(self.root))
-        return "It names %s. %s." % (visible(word), self.off_limits(word)) if word else ""
+        word, why = private_files.in_command(command, str(self.root), cwd)
+        return "It names %s. %s." % (visible(word), why) if why else ""
+
+    def warned(self, tool, given):
+        found = private_files.judge(tool, given, str(self.root))
+        return "It names %s. %s." % (visible(found[0]), found[1]) if found else ""
 
     def mine(self, raw):
         """Is this file inside me/, after following links? Not hidden files, such as settings in a .claude folder, or the off-limits list."""
@@ -128,7 +132,7 @@ class Describer:
         if detail is None or (tool in known and set(g) - known[tool]):
             detail = visible(json.dumps(given, indent=2, ensure_ascii=False))
         detail, cut = self.exact(detail)
-        return {"title": head, "short": self.step(tool, g), "note": note, "says": says, "outside": outside, "open": tool not in FILE_TOOLS, "warn": self.warn(g.get("command", "")) if tool == "Bash" else "",
+        return {"title": head, "short": self.step(tool, g), "note": note, "says": says, "outside": outside, "open": tool not in FILE_TOOLS, "warn": self.warned(tool, g),
                 "detail": detail, "cut": cut}
 
     def exact(self, text):
@@ -137,6 +141,6 @@ class Describer:
         cut = len(text) > DETAIL_MAX
         return text[:DETAIL_MAX] + ("\n\n[Too long to show in full. Say no if you are not sure.]" if cut else ""), cut
 
-    def card(self, head, short, detail, note=""):
+    def card(self, head, short, detail, note="", command="", cwd=None):
         """An open approval card for a tool that has already put its request into words."""
-        return {"title": head, "short": short, "note": note, "open": True, "detail": self.exact(detail)[0], "chat": "", "warn": self.warn(detail) if head.startswith("Run") else ""}
+        return {"title": head, "short": short, "note": note, "open": True, "detail": self.exact(detail)[0], "chat": "", "warn": self.warn(command, cwd) if command else ""}

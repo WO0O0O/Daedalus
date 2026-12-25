@@ -19,6 +19,7 @@ Plain Markdown in `core/` and `me/` is the single source. `python3 scripts/sync-
 | `manual: true` | Only you can start it | Only you can start it (`agents/openai.yaml`) | Version 2: hidden from the model. Version 1: **no equivalent**, so the model can start it |
 | `max-turns` | Yes | Not written | Not written |
 | Pin an agent | `/name` | `$name` | Version 2: `@name`. Or ask in words |
+| Off-limits files | Yes, with a hook | A written rule. Asks in the browser app | A written rule |
 | Secrets hook | Yes | No. Use the git hook | No. Use the git hook |
 
 Manual skills still ask before they send, publish, delete or spend, because gate 1 is in `AGENTS.md`.

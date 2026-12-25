@@ -5,12 +5,12 @@ A hook is code the tool runs for you, so a rule holds even when the model forget
 | File | Runtime | What it does |
 |---|---|---|
 | `secrets-guard.py` | Claude Code (PreToolUse) and any runtime (`--scan`) | Blocks writes that contain keys, tokens or private keys. Scans folders on demand. |
-| `private_files.py` | Claude Code and Antigravity CLI (PreToolUse), and the browser app | Refuses to open or change files that usually hold passwords or keys (by name), and anything in `me/config/off-limits.txt`. A command that names one always asks. |
+| `private_files.py` | Claude Code and Antigravity CLI (PreToolUse), and the browser app | Refuses to open or change files that usually hold passwords or keys (by name), and anything in `me/config/off-limits.txt`. A command asks, when the check can see the name. |
 | `git-secrets-check.sh` | Any runtime that uses git | Runs the same scan on `me/`, staged files or the whole tree. Used as the pre-push check for a private backup. |
 
 ## Claude Code
 
-`.claude/settings.json` registers `secrets-guard.py` on `Write`, `Edit`, `MultiEdit` and `Bash`. It also denies reading `.env` and the common `.env.<name>` files (local, development, production, staging, test, prod, dev, preview, docker); `.env.example` stays readable because deny rules cannot be re-allowed, so the list is explicit. `private_files.py` covers the other `.env.*` names, key files and your own list, and asks before a command such as `cat .env`. The real control is still keeping secrets out of the folder. It is template-owned. Put your own hook settings in `.claude/settings.local.json`, which git ignores.
+`.claude/settings.json` registers `secrets-guard.py` on `Write`, `Edit`, `MultiEdit` and `Bash`. It also denies reading `.env` and the common `.env.<name>` files (local, development, production, staging, test, prod, dev, preview, docker); `.env.example` stays readable because deny rules cannot be re-allowed, so the list is explicit. `private_files.py` covers the other `.env.*` names, key files and your own list, and asks before a command such as `cat .env`. A search asks if it covers something on your list. The real control is still keeping secrets out of the folder. It is template-owned. Put your own hook settings in `.claude/settings.local.json`, which git ignores.
 
 Test them: `python3 scripts/test-secrets-guard.py` and `python3 scripts/test-private-files.py`.
 
