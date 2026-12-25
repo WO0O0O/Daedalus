@@ -120,7 +120,7 @@ class ClaudeChat(Chat):
                                for x in (r.get("response") or {}).get("models") or []]
                 self.cond.notify_all()
             elif r.get("request_id") == "model" and r.get("subtype") == "error":
-                self.emit("error", text="That model is not available. The chat carries on with the one before.")
+                self._model_refused()
         elif kind == "stream_event" and not inner:
             e = m["event"]
             if e["type"] == "content_block_start" and e["content_block"]["type"] == "text":

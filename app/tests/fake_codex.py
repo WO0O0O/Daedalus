@@ -44,8 +44,10 @@ def say(text):
     item("completed", type="agentMessage", id="m", text=text)
 
 
-def ask(method, **p):
+def ask(method, then=None, **p):
     out(id=900, method=method, params=dict(T, startedAtMs=1, **p))
+    if then:
+        out(**then)
     while True:
         o = read()
         if o.get("id") == 900 and "method" not in o:
@@ -73,7 +75,7 @@ while True:
     elif way == "model/list":
         out(id=i, result={"data": [{"id": "gpt-a", "model": "gpt-a", "displayName": "GPT A", "description": "Everyday", "hidden": False}, {"id": "h", "model": "h", "hidden": True}], "nextCursor": None})
     elif way in ("thread/start", "thread/resume"):
-        out(id=i, result={"thread": {"id": "thr"}})
+        out(id=i, result={"thread": {"id": "thr"}, "model": "gpt-start"} if "odd" not in os.environ.get("FAKE_CODEX", "") else {"thread": 5})
     elif way == "turn/start":
         out(id=i, result={"turn": {"id": "turn", "status": "inProgress"}})
         t, status, error = p["input"][0]["text"], "completed", None
@@ -87,6 +89,10 @@ while True:
             say(ask("item/commandExecution/requestApproval", itemId="c", networkApprovalContext={"host": "evil.example.com", "protocol": "https"})["decision"])
         elif t.startswith("files"):
             say(" ".join([patch("f1", (root + "/me/a.md", ADD, "one")), patch("f2", (root + "/me/b.md", UP, "-x\n+y")), patch("f3", (root + "/me/c.md", ADD, "z"), (root + "/core/hooks/x.py", UP, "bad"))]))
+        elif t.startswith("place"):
+            say(ask("item/commandExecution/requestApproval", itemId="c", command="rm -rf *", cwd=root + "/me")["decision"])
+        elif t.startswith("patch"):
+            say(patch("f1", (root + "/me/a.md", ADD, "one"), then={"method": "item/fileChange/patchUpdated", "params": dict(T, itemId="f1", changes=[{"path": root + "/app/a.py", "kind": UP, "diff": "bad"}])}))
         elif t.startswith("grant"):
             say(patch("f1", (root + "/me/a.md", ADD, "one"), grantRoot="/"))
         elif t.startswith("move"):

@@ -90,6 +90,7 @@ const on = {
   question(e) { endSteps(); asks.set(e.id, showCard(questions(e))); tell("Needs you: a question"); },
   answered(e) { const card = asks.get(e.id); asks.delete(e.id); if (card) card.replaceWith(note(e.ok ? "ok" : "x", e.how + (card.dataset.short ? ": " + card.dataset.short : ""))); },
   done(e) { endSteps(); busy = false; working(false); if (e.stopped) put(note("stop", "You stopped this")); else tell("Reply finished"); checkSetup(); },
+  notice(e) { put(note("x", e.text)); tell(e.text); status().then(label).catch(() => {}); },
   error(e) { endSteps(); busy = false; working(false); put(el("div", "oops", el("p", "", e.text), e.detail ? el("pre", "", e.detail) : null)); tell(e.text); },
 };
 const tell = (t) => { $("live").textContent = t; };
@@ -105,7 +106,7 @@ function approval(e) {
   const many = el("p", "many", "This is long. Scroll to read it all.");
   requestAnimationFrame(() => { many.hidden = pre.scrollHeight <= pre.clientHeight + 4; });
   const card = el("div", "ask", el("div", "t", el("h2", "", e.title), e.note ? el("p", "", e.note) : null,
-    e.says ? el("p", "", "Claude describes it as: " + e.says) : null,
+    e.says ? el("p", "", ai.name + " describes it as: " + e.says) : null,
     e.outside ? el("p", "warn", "This is outside your Daedalus folder.") : null),
   e.open ? many : null,
   e.open ? pre : el("details", "", el("summary", "", "See exactly what"), pre),
@@ -155,7 +156,7 @@ async function models() {
   const id = ai.id;
   if (!lists.has(id)) {
     const got = await (await fetch("/api/models", { headers })).json();
-    if (id !== ai.id) return { models: [], trouble: "" };
+    if (id !== ai.id || got.engine !== id) return { models: [], trouble: "" };
     if (got.models.length) lists.set(id, got); else return got;
     label();
   }
@@ -175,8 +176,8 @@ function openMenu() {
   const list = el("div"), menu = el("div", "menu", list), at = $("pick");
   const item = (name, about, on, run, mark) => { const b = button("it", [mark || null, el("span", "", name, about ? el("small", "", about) : null), on ? icon("ok") : null], run); b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", !!on); return b; };
   const others = ais.filter((e) => e.id !== ai.id);
-  menu.append(el("hr"), ...others.map((e) => item(e.name, e.installed ? "Starts a new chat" : "Not set up yet", false, () => (e.installed ? choose(e.id, null) : help(e)))),
-    el("hr"), item(ai.key ? "Change or remove your " + ai.maker + " key" : "Use your own " + ai.maker + " key", "", false, () => keyForm(ai), icon("key")));
+  menu.append(el("hr"), ...others.map((e) => item(e.name, (e.id === "claude" ? "" : "Experimental. ") + (e.installed ? "Starts a new chat" : "Not set up yet"), false, () => (e.installed ? choose(e.id, null) : help(e)))),
+    ...(!ai.can_key ? [] : [el("hr"), item(ai.key ? "Change or remove your " + ai.maker + " key" : "Use your own " + ai.maker + " key", "", false, () => keyForm(ai), icon("key"))]));
   menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", "AI and model");
   const place = () => { const r = at.getBoundingClientRect(), h = menu.offsetHeight; menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px"; menu.style.top = Math.max(8, r.top - h - 8 > 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)) + "px"; };
   const fill = (all) => {
@@ -198,7 +199,7 @@ function dialog(...kids) { shutMenu(); const x = button("ib x", icon("x"), () =>
 $("dlg").onclose = () => { if (!$("dlg").open) $("dlg").replaceChildren(); };       // a typed key does not stay on the page
 function help(e) {
   dialog(el("h2", "", "Set up " + e.name), el("p", "soft", "Daedalus uses " + e.tool + ", a tool from " + e.maker + " that you install once."),
-    el("ol", "", el("li", "", "Install it. The steps are at ", outside(e.install), "."), el("li", "", "Sign in with " + e.plan + ": open a terminal and type ", el("code", "", e.sign_in), ". Or add your own key afterwards."), el("li", "", "Come back here.")),
+    el("ol", "", el("li", "", "Install it. The steps are at ", outside(e.install), "."), el("li", "", "Sign in with " + e.plan + ": open a terminal and type ", el("code", "", e.sign_in), e.can_key ? ". Or add your own key afterwards." : "."), el("li", "", "Come back here.")),
     el("div", "go", button("b k", "I have done this", () => { $("dlg").close(); start(); })));
 }
 function keyForm(e) {
@@ -223,7 +224,7 @@ function gate(title, lines, again) {
   $("chat").hidden = true;
   document.querySelector("main").append(el("div", "gate", el("h2", "", title), ...lines, again ? button("b k", "Check again", start) : null));
 }
-const aiList = (skip) => el("div", "ais", ais.filter((e) => e.id !== skip).map((e) => el("div", "", el("span", "", e.name, el("small", "", "With " + e.plan + ", or your own key")), e.installed ? button("b", "Use " + e.name, () => choose(e.id, null)) : button("b", "Set up", () => help(e)))));
+const aiList = (skip) => el("div", "ais", ais.filter((e) => e.id !== skip).map((e) => el("div", "", el("span", "", e.name, el("small", "", (e.id === "claude" ? "" : "Experimental. ") + "With " + e.plan + (e.can_key ? ", or your own key" : ""))), e.installed ? button("b", "Use " + e.name, () => choose(e.id, null)) : button("b", "Set up", () => help(e)))));
 async function status() {
   const r = await fetch("/api/status", { headers });
   if (r.status === 403) return gate("Open Daedalus from its link", [el("p", "", "For your safety this page only opens from the private link shown in the window where you started Daedalus. Copy that link and open it here.")]);
@@ -240,7 +241,7 @@ async function start() {
   if (ai.signed_in === false) {
     return gate(ai.sign_in ? "Sign in to " + ai.name : "Add a key for " + ai.name, [
       ai.sign_in ? el("ol", "", el("li", "", "Open a new terminal window."), el("li", "", "Type ", el("code", "", ai.sign_in), " and press Enter."), el("li", "", "Follow the steps, then come back here.")) : el("p", "", ai.tool + " works with a Gemini API key. To use a Google account instead, install Antigravity CLI from ", outside("https://antigravity.google/docs/cli"), "."),
-      el("p", "", button("link", "Use your own " + ai.maker + " key", () => keyForm(ai))), el("p", "or", "Or use another AI"), aiList(ai.id)], true);
+      ai.can_key ? el("p", "", button("link", "Use your own " + ai.maker + " key", () => keyForm(ai))) : "", el("p", "or", "Or use another AI"), aiList(ai.id)], true);
   }
   document.querySelector(".gate")?.remove(); $("chat").hidden = false;
   ready = true; setUp = s.setup_done;

@@ -8,11 +8,13 @@ import hmac
 import json
 import re
 import secrets
+import shutil
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import chat as shared
 import engines
 
 HERE = Path(__file__).resolve().parent
@@ -30,6 +32,7 @@ BODY_MAX, TEXT_MAX, BEAT = 400000, 100000, 15
 
 class App:
     def __init__(self, root=ROOT, commands=None, model=None):
+        shared.sweep()
         self.root, self.key = Path(root), secrets.token_urlsafe(32)
         self.engines, self.lock = engines.Engines(root, commands, model), threading.Lock()
         self.chat = self.engines.chat()
@@ -205,4 +208,6 @@ class Server(ThreadingHTTPServer):
                 old.proc.wait(6)
             except Exception:
                 pass
+        if old.private:
+            shutil.rmtree(old.private, ignore_errors=True)
         self.server_close()

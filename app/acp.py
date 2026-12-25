@@ -14,37 +14,43 @@ SIGN_IN = -32000
 
 
 class AcpChat(RpcChat):
-    tool = "Gemini"
     version = {"jsonrpc": "2.0"}
 
     def __init__(self, *args, **more):
         super().__init__(*args, **more)
-        self.agy = "agy" in os.path.basename(self.command or "")
-        self.tool = "Antigravity CLI" if self.agy else "Gemini CLI"
-        self.can_load, self.quiet, self.methods, self.tried = False, False, [], False
+        self.can_load, self.quiet = False, False
         self.said, self.acts, self.option = "", {}, None
+
+    @property
+    def agy(self):
+        return "agy" in os.path.basename(self.command or "")
+
+    @property
+    def tool(self):
+        return "Antigravity CLI" if self.agy else "Gemini CLI"
 
     def _args(self):
         return [self.command, "acp"] if self.agy else [self.command, "--acp", "--approval-mode", ASKING]
 
     def _env(self):
-        # With a key typed in the app, Gemini CLI gets a settings folder of its own, so the user's sign-in choice is left alone.
-        return {"GEMINI_CLI_HOME": self._private_home()} if self.key and not self.agy else {}
+        # Keys are for Gemini CLI only (see engines.can_key). It gets a settings folder of its own, so the user's sign-in choice is left alone.
+        return {"GEMINI_CLI_HOME": self._private_home()} if self.key else {}
 
     def _greet(self):
-        self.tried = False
         self._call("initialize", {"protocolVersion": 1, "clientCapabilities": {}, "clientInfo": {"name": "daedalus", "title": "Daedalus", "version": "0.1"}}, self._greeted)
 
     def _greeted(self, result, error):
         if error or result.get("protocolVersion") != 1:
             return self._fail("%s would not start. An update may help." % self.tool, str((error or {}).get("message") or ""))
         self.can_load = bool((result.get("agentCapabilities") or {}).get("loadSession"))
-        self.methods = [m.get("id") for m in result.get("authMethods") or []]
-        self._sign_in() if self.key and self.agy else self._open()
+        self._open()
 
-    def _sign_in(self):
-        self.tried = True
-        self._call("authenticate", {"methodId": "gemini-api-key"}, lambda r, e: self._fail("Google did not accept that key.", str(e.get("message"))) if e else self._open())
+    @staticmethod
+    def _modes(result):
+        """Every mode the tool reports. It can say so in two places."""
+        said = [(result.get("modes") or {}).get("currentModeId"), result.get("currentModeId")]
+        said += [o.get("currentValue") for o in result.get("configOptions") or [] if isinstance(o, dict) and "mode" in (o.get("category"), o.get("id"))]
+        return {m for m in said if m is not None}
 
     def _open(self):
         where = {"cwd": self.root, "mcpServers": []}
@@ -57,8 +63,6 @@ class AcpChat(RpcChat):
     def _opened(self, result, error):
         self.quiet = False
         if error:
-            if error.get("code") == SIGN_IN and self.key and not self.tried and "gemini-api-key" in self.methods:
-                return self._sign_in()
             if error.get("code") == SIGN_IN:
                 return self._fail("Sign in first. Open a terminal, type %s, then come back." % "agy acp --login" if self.agy else "Gemini CLI needs a Gemini API key. Add one in the model menu.")
             return self._fail("%s could not open the chat." % self.tool, str(error.get("message")))
@@ -66,14 +70,18 @@ class AcpChat(RpcChat):
         options = {o.get("category") or o.get("id"): o for o in result.get("configOptions") or [] if isinstance(o, dict) and o.get("type") == "select"}
         found = result.get("models") or {}
         if options.get("model"):
-            self.option = options["model"]["id"]
+            self.option, now = options["model"]["id"], options["model"].get("currentValue")
             flat = [x for o in options["model"]["options"] for x in (o.get("options") or [o])]
             self.models = [{"id": x["value"], "name": str(x["name"]), "about": str(x.get("description") or ""), "more": False} for x in flat]
         else:
+            now = found.get("currentModelId")
             self.models = [{"id": x["modelId"], "name": str(x["name"]), "about": str(x.get("description") or ""), "more": False} for x in found.get("availableModels") or []]
-        mode = (result.get("modes") or {}).get("currentModeId") or (options.get("mode") or {}).get("currentValue")
-        if mode == ASKING:
+        self.first = self.first or now
+        modes = self._modes(result)
+        if modes == {ASKING}:
             return self._asks({}, None)
+        if len(modes) > 1:
+            return self._asks({}, {"message": "It reports two modes at once."})
         self._call("session/set_mode", {"sessionId": self.session, "modeId": ASKING}, self._asks)
 
     def _asks(self, result, error):
@@ -84,12 +92,13 @@ class AcpChat(RpcChat):
         self._go()
 
     def _switch(self, model):
+        model = model or self.first
         if not model or not self.session:
             return
 
         def set_(result, error):
             if error:
-                self.emit("error", text="That model is not available. The chat carries on with the one before.")
+                self._model_refused()
         if self.option:
             self._call("session/set_config_option", {"sessionId": self.session, "configId": self.option, "value": model}, set_)
         else:
@@ -130,11 +139,13 @@ class AcpChat(RpcChat):
             self.acts[u["toolCallId"]] = dict(u)
             self.emit("step", text=self._name(u), who="")
         elif kind == "tool_call_update":
-            self._merge(u)
-        elif (kind == "current_mode_update" and u.get("currentModeId") != ASKING) or \
-                (kind == "config_option_update" and any(o.get("category") == "mode" and o.get("currentValue") != ASKING for o in u.get("configOptions") or [])):
+            old = dict(self.acts.get(u["toolCallId"]) or {})
+            new = self._merge(u)
+            if any(old.get(k) != new.get(k) for k in ("title", "kind", "content", "locations", "rawInput")):
+                self._changed(u["toolCallId"])
+        elif kind in ("current_mode_update", "config_option_update") and self._modes(u) - {ASKING}:
             p, self.proc, self.ready = self.proc, None, False
-            self._kill(p)
+            self._kill(p, now=True)
             if self.busy:
                 self._done(error="%s left the mode that asks before it acts, so the app stopped it. Send your message again to carry on." % self.tool)
 
@@ -152,22 +163,27 @@ class AcpChat(RpcChat):
         if method != "session/request_permission" or p.get("sessionId") != self.session:
             return self._refuse({"method": method, "id": rid})
         self._flush()
-        act = self._merge(p["toolCall"])
-        ids = {o["kind"]: o["optionId"] for o in p["options"] if o.get("kind") in ("allow_once", "reject_once")}
-        if "allow_once" not in ids:
-            raise ValueError("only offers more than one yes")
+        now = p["toolCall"]
+        act = self._merge(now)
+        ids = {k: [o["optionId"] for o in p["options"] if o.get("kind") == k] for k in ("allow_once", "reject_once")}
+        if len(ids["allow_once"]) != 1:
+            raise ValueError("no single way to say yes once")
+        ids = {k: v[0] for k, v in ids.items() if v}
         parts = act.get("content") or []
-        diffs = [c for c in parts if c.get("type") == "diff"]
-        if act.get("kind") == "edit" and diffs and len(diffs) == len(parts):
-            self._files(rid, [("Change" if c.get("oldText") else "Create", c["path"], "Before:\n%s\n\nAfter:\n%s" % (c["oldText"], c["newText"]) if c.get("oldText") else c["newText"]) for c in diffs], ids=ids)
+        diffs = [c for c in now.get("content") or [] if c.get("type") == "diff"]
+        # The short file card only when this very request names every file. Anything more goes on the full card below.
+        whole = diffs and len(diffs) == len(now["content"]) and act.get("rawInput") is None and \
+            {str(x.get("path")) for x in act.get("locations") or []} <= {c["path"] for c in diffs}
+        if act.get("kind") == "edit" and whole:
+            self._files(rid, [("Change" if c.get("oldText") else "Create", c["path"], "Before:\n%s\n\nAfter:\n%s" % (c["oldText"], c["newText"]) if c.get("oldText") else c["newText"]) for c in diffs], str(act.get("title") or ""), ids=ids, item=now["toolCallId"])
             return
         said = [str(act.get("title") or "")] + [c["content"]["text"] if (c.get("content") or {}).get("type") == "text" else json.dumps(c, ensure_ascii=False) for c in parts]
         places = [str(x.get("path")) for x in act.get("locations") or []]
         if act.get("rawInput") is not None:
             said.append(json.dumps(act["rawInput"], indent=2, ensure_ascii=False))
         run = act.get("kind") == "execute"
-        card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), "It runs on this computer, as you." if run else "")
-        self._ask("a%s" % self._next(), {"rid": rid, "questions": None, "chat": None, "ids": ids}, "approve", **dict(card, outside=any(self.words.where(x)[1] for x in places)))
+        card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), ("It runs on this computer, as you." if run else "") + (" This is all that %s says about it." % self.tool if len(said) == 1 and not places else ""))
+        self._ask("a%s" % self._next(), {"rid": rid, "questions": None, "chat": None, "ids": ids, "item": now["toolCallId"]}, "approve", **dict(card, outside=any(self.words.where(x)[1] for x in places)))
 
     def _reply(self, asked, choice, answers):
         self.free = self.free or choice == "chat"

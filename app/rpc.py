@@ -1,5 +1,6 @@
 """What Codex and the Gemini tools share: JSON-RPC over the program's input and output."""
 from chat import Chat
+from describe import visible
 
 MINE = "Allow changes in me/ in this chat"
 
@@ -11,7 +12,7 @@ class RpcChat(Chat):
     def __init__(self, *args, **more):
         super().__init__(*args, **more)
         self.calls, self.number, self.ready, self.pending, self.session, self.models = {}, 0, False, None, None, None
-        self.trouble = ""
+        self.trouble, self.first = "", None        # first: the model it started with
 
     def _call(self, method, params, then=None):
         """`then(result, error)` runs when the reply arrives."""
@@ -74,7 +75,13 @@ class RpcChat(Chat):
             self.calls.pop(m["id"])(m.get("result") if isinstance(m.get("result"), dict) else {}, error if isinstance(error, dict) else {"message": str(error)} if error else None)
 
     def _refuse(self, m):
-        """A request we could not read. Never leave it hanging, and never say yes."""
+        """Something we could not read. Never leave a request hanging, and never say yes."""
+        if not m.get("method"):
+            if not self.ready:
+                self._fail("%s gave an answer that this app cannot read. An update may help." % self.tool)
+            elif self.busy:
+                self._done(error="That did not finish.", detail="%s gave an answer that this app cannot read." % self.tool)
+            return
         if m.get("method") and "id" in m:
             self._write(dict(self.version, id=m["id"], error={"code": -32601, "message": "This app cannot answer that request."}))
 
@@ -99,7 +106,7 @@ class RpcChat(Chat):
         detail, cut = self.words.exact("\n\n".join("%s %s\n%s" % (v, n[0], t) for (v, _, t), n in zip(changes, names)))
         if cut:
             asked["chat"] = False
-        self._ask("a%s" % self._next(), asked, "approve", title=head, short=head[:-1], note=" ".join("It leads to %s." % x for x in leads), says=says[:300],
+        self._ask("a%s" % self._next(), asked, "approve", title=head, short=head[:-1], note=" ".join("It leads to %s." % x for x in leads), says=visible(says)[:300],
                   outside=any(out for _, out in names), open=len(changes) > 1, detail=detail, chat=MINE if asked["chat"] else "")
 
     def _next(self):

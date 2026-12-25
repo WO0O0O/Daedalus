@@ -66,13 +66,13 @@ class CodexChat(RpcChat):
     def _opened(self, result, error):
         if error:
             return self._fail("Codex could not open the chat.", str(error.get("message")))
-        self.session = result["thread"]["id"]
+        self.session, self.first = result["thread"]["id"], self.first or result.get("model")
         self._go()
 
     def _turn(self, text):
         params = {"threadId": self.session, "input": [{"type": "text", "text": text}], "approvalPolicy": "untrusted", "sandboxPolicy": {"type": "readOnly"}}
-        if self.model:
-            params["model"] = self.model
+        if self.model or self.first:        # Codex keeps the last one it was given, so always say which
+            params["model"] = self.model or self.first
 
         def begun(result, error):
             if error:
@@ -104,6 +104,9 @@ class CodexChat(RpcChat):
             self.items.pop(i["id"], None)
             if i["type"] == "agentMessage" and i.get("text"):
                 self._text(i["text"])
+        elif method == "item/fileChange/patchUpdated":
+            self.items.setdefault(p["itemId"], {"type": "fileChange"})["changes"] = p["changes"]
+            self._changed(p["itemId"])
         elif method == "serverRequest/resolved":
             for k, a in list(self.waiting.items()):
                 if a["rid"] == p.get("requestId"):
@@ -136,13 +139,15 @@ class CodexChat(RpcChat):
             known = {"threadId", "turnId", "itemId", "startedAtMs", "approvalId", "environmentId", "reason", "command", "cwd", "commandActions",
                      "proposedExecpolicyAmendment", "proposedNetworkPolicyAmendments", "availableDecisions", "kind", "networkApprovalContext"}
             net, odd = p.get("networkApprovalContext"), {k: v for k, v in p.items() if k not in known and v is not None}
-            outside = self.words.where(p["cwd"])[1] if p.get("cwd") else False
+            place, outside = self.words.where(p["cwd"]) if p.get("cwd") else ("", False)
             if net:
                 card = self.words.card("Connect to this address?", "Connect to %s" % net["host"], json.dumps(net, indent=2) + ("\n\n" + p["command"] if p.get("command") else ""))
             elif p.get("command") and p.get("kind", "command") == "command":
                 card = self.words.card("Run this command?", self.words.step("Bash", {"command": p["command"]}), p["command"], "It runs on this computer, as you.")
             else:
                 card = self.words.card("Allow this step?", "Allow a step", json.dumps(p, indent=2, ensure_ascii=False))
+            if place not in ("", "."):
+                card["note"] = (card["note"] + " It starts in %s." % place).strip()
             if odd:
                 card["detail"] += "\n\nIt also asks for:\n" + visible(json.dumps(odd, indent=2, ensure_ascii=False))
             self._ask("a%s" % self._next(), {"rid": rid, "questions": None, "chat": None}, "approve", **dict(card, says=says[:300], outside=outside))
@@ -155,7 +160,7 @@ class CodexChat(RpcChat):
                     changes.append(("Move to", c["kind"]["move_path"], ""))
             if p.get("grantRoot"):
                 raise ValueError("asks for more than these files")
-            self._files(rid, changes, says)
+            self._files(rid, changes, says, item=p["itemId"])
         elif method == "item/tool/requestUserInput":
             qs = p["questions"]
             names = [q["question"] for q in qs]

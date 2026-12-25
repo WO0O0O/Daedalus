@@ -44,39 +44,55 @@ class Engines:
     def __init__(self, root, commands=None, model=None):
         self.root, self.commands = Path(root), commands
         self.keys, self.lists, self.lock = {}, {}, threading.Lock()
-        self.current, self.model = "claude", None
+        now = ("claude", None)
         self.saved = self.root / "me" / "config" / "app.json"
         try:
             got = json.loads(self.saved.read_text(encoding="utf-8"))
             if got.get("engine") in ORDER:
-                self.current = got["engine"]
-                self.model = got["model"] if isinstance(got.get("model"), str) and re.fullmatch(r"[\w.:/\[\]-]{1,100}", got["model"]) else None
+                now = (got["engine"], got["model"] if isinstance(got.get("model"), str) and re.fullmatch(r"[A-Za-z0-9][\w.:/\[\]-]{0,99}", got["model"]) else None)
         except (OSError, ValueError, AttributeError):
             pass
-        self.model = model or self.model
+        self.pick = (now[0], model or now[1])       # always read and replaced as one, so a tool never meets another tool's model or key
+
+    @property
+    def current(self):
+        return self.pick[0]
+
+    @property
+    def model(self):
+        return self.pick[1]
 
     def command(self, engine):
         return self.commands.get(engine) if self.commands is not None else find(engine)
 
-    def chat(self):
-        a = ABOUT[self.current]
-        key = self.keys.get(self.current)
-        return a["chat"](self.root, self.command(self.current), self.model, (a["key"], key) if key else None)
+    def can_key(self, engine):
+        """Antigravity CLI could store a key with the user's Google sign-in, so none is offered there until that is tested."""
+        return "agy" not in os.path.basename(self.command(engine) or "")
+
+    def chat(self, pick=None):
+        engine, model = pick or self.pick
+        a, key = ABOUT[engine], self.keys.get(engine) if self.can_key(engine) else None
+        chat = a["chat"](self.root, self.command(engine), model, (a["key"], key) if key else None)
+        chat.refused = lambda m: self._keep(engine, m) if self.current == engine else None
+        return chat
 
     def choose(self, engine, model):
         """Only a tool that is installed, and only a model from that tool's own list."""
         if engine not in ORDER or not self.command(engine) or not (model is None or model in [m["id"] for m in self.lists.get(engine) or []]):
             return False
-        self.current, self.model = engine, model
+        self._keep(engine, model)
+        return True
+
+    def _keep(self, engine, model):
+        self.pick = (engine, model)
         try:
             self.saved.parent.mkdir(parents=True, exist_ok=True)
             self.saved.write_text(json.dumps({"engine": engine, "model": model}) + "\n", encoding="utf-8")
         except OSError:
             pass        # it still works, and is forgotten at the next start
-        return True
 
     def set_key(self, engine, key):
-        if engine not in ORDER or not isinstance(key, str) or not re.fullmatch(r"[!-~]{16,400}|", key):
+        if engine not in ORDER or (key and not self.can_key(engine)) or not isinstance(key, str) or not re.fullmatch(r"[!-~]{16,400}|", key):
             return False
         with self.lock:
             self.keys.pop(engine, None)
@@ -88,7 +104,7 @@ class Engines:
     def signed_in(self, engine):
         """Yes, no or unknown."""
         command = self.command(engine)
-        if self.keys.get(engine):
+        if self.keys.get(engine) and self.can_key(engine):
             return True
         if engine == "claude":
             return claude.signed_in(command)
@@ -102,20 +118,19 @@ class Engines:
             a, command = ABOUT[e], self.command(e)
             old = bool(command) and e == "gemini" and "agy" not in os.path.basename(command)
             out.append({"id": e, "name": a["name"], "maker": a["maker"], "tool": "Gemini CLI" if old else a["tool"], "install": a["install"], "plan": a["plan"],
-                        "sign_in": "" if old else a["sign_in"], "installed": bool(command), "key": e in self.keys,
+                        "sign_in": "" if old else a["sign_in"], "installed": bool(command), "key": e in self.keys, "can_key": self.can_key(e),
                         "signed_in": self.signed_in(e) if command and e == self.current else None})
         return {"engines": out, "engine": self.current, "model": self.model}
 
     def models(self, wait=30):
         """The models this account can use, from the tool itself. Asked once, then remembered."""
-        engine = self.current
+        engine, model = self.pick
         with self.lock:
             if self.lists.get(engine):
-                return {"models": self.lists[engine], "model": self.model, "trouble": ""}
+                return {"engine": engine, "models": self.lists[engine], "model": model, "trouble": ""}
             if not self.command(engine):
-                return {"models": [], "model": None, "trouble": "Not installed."}
-            chat = self.chat()
-            chat.model = None
+                return {"engine": engine, "models": [], "model": None, "trouble": "Not installed."}
+            chat = self.chat((engine, None))
             try:
                 chat.ask_models()
                 end = time.time() + wait
@@ -129,4 +144,4 @@ class Engines:
                 chat.close()
             if found:
                 self.lists[engine] = found
-            return {"models": found, "model": self.model, "trouble": "" if found else chat.trouble or "The list did not arrive. The tool's own choice of model still works."}
+            return {"engine": engine, "models": found, "model": model, "trouble": "" if found else chat.trouble or "The list did not arrive. The tool's own choice of model still works."}

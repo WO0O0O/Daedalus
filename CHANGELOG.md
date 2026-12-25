@@ -4,7 +4,7 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 
 ## Unreleased
 
-- New: the Daedalus app, a chat page in your browser that runs on your own computer (`python3 app`). First version: one chat, setup, approvals and questions as cards. Works with Claude, ChatGPT (through Codex) and Gemini, with your plan or your own key, and has a model menu. See `app/README.md` for what has been tested.
+- New: the Daedalus app, a chat page in your browser that runs on your own computer (`python3 app`). First version: one chat, setup, approvals and questions as cards. Works with Claude, with your plan or your own key, and has a model menu. ChatGPT (through Codex) and Gemini are experimental. See `app/README.md` for what has been tested.
 - `GEMINI.md` points Gemini's tools at `AGENTS.md`.
 - **Action required if you update by hand from 0.1.0:** in the restore step, use only `git checkout -- .claude/agents .claude/skills`. The other folders are new, and git stops on a path it does not know.
 - **Action required if you have your own skill** called `grill-me`, `decision-1-3-1`, `web-research`, `verification-before-completion` or `humanizer`: rename it, or add `overrides: true`. Sync stops and tells you if this applies.

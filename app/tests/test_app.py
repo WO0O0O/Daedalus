@@ -80,7 +80,8 @@ class ChatBase(Base):
         end = time.time() + 8
         while self.chat.busy and time.time() < end:
             for i in list(self.chat.waiting):
-                self.chat.answer(i, choice)
+                if choice:
+                    self.chat.answer(i, choice)
             time.sleep(0.02)
         self.assertFalse(self.chat.busy, self.chat.events)
         return [e["text"] for e in self.chat.after(n, 0) if e["type"] in ("text", "error")][-1]
@@ -284,6 +285,27 @@ class CodexTests(ChatBase):
         self.until("done")
         self.assertEqual(self.chat.events[-2]["text"], "accept accept decline")
 
+    def test_card_says_where_a_command_runs(self):
+        self.chat.send("place")
+        self.assertIn("It starts in me.", self.until("approve")["note"])
+
+    def test_a_change_after_asking_is_refused(self):
+        self.assertEqual(self.run_until_done("patch", None), "decline")
+        self.assertIn("It changed after you were asked", self.until("answered")["how"])
+
+    def test_model_can_go_back_to_the_first_one(self):
+        self.run_until_done("hello")
+        self.assertTrue(self.chat.set_model("gpt-a"))
+        self.run_until_done("hello")
+        self.assertTrue(self.chat.set_model(None))
+        self.run_until_done("hello")
+        self.assertEqual([x["params"].get("model") for x in self.logged("in") if x.get("method") == "turn/start"], ["gpt-start", "gpt-a", "gpt-start"])
+
+    def test_an_unreadable_greeting_is_reported(self):
+        with mock.patch.dict(os.environ, {"FAKE_CODEX": "odd"}):
+            self.assertIn("cannot read", self.run_until_done("hello"))
+        self.assertEqual(self.run_until_done("hello"), "You said: hello")
+
     def test_moving_a_file_out_of_me_asks(self):
         self.chat.free = True
         self.chat.send("move")
@@ -377,7 +399,45 @@ class GeminiTests(ChatBase):
 
     def test_only_a_lasting_yes_is_refused(self):
         self.assertIn("refused", self.run_until_done("always"))
+        self.assertIn("refused", self.run_until_done("double"))
         self.assertNotIn("approve", self.kinds())
+
+    def test_a_request_with_more_than_the_file_always_asks(self):
+        self.chat.send("sneaky")
+        self.assertTrue(self.chat.answer(self.until("approve")["id"], "chat"))
+        for n, words in ((2, "app/server.py"), (3, "me/a.md")):
+            end = time.time() + 5
+            while len([x for x in self.chat.events if x["type"] == "approve"]) < n and time.time() < end:
+                time.sleep(0.02)
+            e = [x for x in self.chat.events if x["type"] == "approve"][-1]
+            self.assertTrue(e["chat"] == "" and words in e["detail"], e)
+            self.assertTrue(self.chat.answer(e["id"], "deny"))
+        self.until("done")
+        self.assertEqual(self.chat.events[-2]["text"], "once cancel cancel")
+
+    def test_a_change_after_asking_is_refused(self):
+        self.assertIn("cancel", self.run_until_done("swap", None))
+
+    def test_a_card_with_only_a_title_says_so(self):
+        self.chat.send("command")
+        self.assertIn("This is all that Gemini CLI says", self.until("approve")["note"])
+
+    def test_a_refused_model_does_not_end_the_reply(self):
+        self.how("nomodel")
+        c = acp.AcpChat(self.root, GEMINI, model="g-flash")
+        told = []
+        c.refused = told.append
+        c.send("command")
+        end = time.time() + 5
+        while not c.waiting and time.time() < end:
+            time.sleep(0.02)
+        self.assertTrue(c.busy and c.waiting)
+        self.assertEqual((c.model, told, [e["type"] for e in c.events if e["type"] in ("notice", "error")]), (None, [None], ["notice"]))
+        c.close()
+
+    def test_two_modes_at_once_is_refused(self):
+        self.how("two")
+        self.assertIn("did not confirm", self.run_until_done("hello"))
 
     def test_everything_is_in_view(self):
         self.chat.send("fetch")
@@ -395,6 +455,7 @@ class GeminiTests(ChatBase):
         self.assertIn({"sessionId": "s", "modeId": "default"}, [x.get("params") for x in self.logged("in")])
 
     def test_leaving_asking_mode_stops_it(self):
+        self.assertIn("left the mode", self.run_until_done("mode option"))
         self.assertIn("left the mode", self.run_until_done("mode"))
         self.assertEqual(self.run_until_done("hello"), "You said: hello")      # and the old messages are not repeated
         self.assertNotIn("old message", json.dumps(self.chat.events))
@@ -432,12 +493,9 @@ class GeminiTests(ChatBase):
         self.assertIn("agy acp --login", c.events[-1]["text"])
         self.assertEqual(self.logged("args")[0], ["acp"])
         c.close()
-        c = acp.AcpChat(self.root, str(agy), key=("GEMINI_API_KEY", KEY))
-        c.send("hello")
-        while c.busy:
-            time.sleep(0.02)
-        c.close()
-        self.assertEqual(c.events[-2]["text"], "You said: hello")
+        e = engines.Engines(self.root, {"gemini": str(agy), "claude": FAKE})
+        self.assertFalse(e.set_key("gemini", KEY))
+        self.assertFalse(e.status()["engines"][2]["can_key"])
 
 
 class EnginesTests(Base):
@@ -466,9 +524,39 @@ class EnginesTests(Base):
         self.assertTrue(e.set_key("chatgpt", ""))
         self.assertIsNone(e.chat().key)
 
+    def test_a_key_only_ever_goes_to_its_own_tool(self):
+        e = engines.Engines(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
+        e.set_key("chatgpt", KEY)
+        going = True
+
+        def flip():
+            while going:
+                e.choose("chatgpt", None)
+                e.choose("claude", None)
+        with mock.patch.object(e, "saved", self.root / "none" / "x" / "app.json"), mock.patch.object(Path, "mkdir", side_effect=OSError):
+            t = threading.Thread(target=flip)
+            t.start()
+            try:
+                for _ in range(3000):
+                    c = e.chat()
+                    self.assertEqual(c.key is not None, isinstance(c, codex.CodexChat))
+                    self.assertEqual(c.command == CODEX, isinstance(c, codex.CodexChat))
+            finally:
+                going = False
+                t.join()
+
+    def test_private_folders_left_behind_are_removed(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(shared.tempfile, "gettempdir", lambda: d):
+            gone = subprocess.Popen(["true"])
+            gone.wait()
+            for name in ("%s%d-a" % (shared.HOME, gone.pid), "%s%d-b" % (shared.HOME, os.getpid()), "other"):
+                os.mkdir(os.path.join(d, name))
+            shared.sweep()
+            self.assertEqual(sorted(os.listdir(d)), sorted(["%s%d-b" % (shared.HOME, os.getpid()), "other"]))
+
     def test_a_damaged_choice_is_ignored(self):
         (self.root / "me" / "config").mkdir()
-        for text in ("{", "[]", '{"engine": "x"}', '{"engine": "claude", "model": "--bad thing"}'):
+        for text in ("{", "[]", '{"engine": "x"}', '{"engine": "claude", "model": "--dangerously-something"}'):
             (self.root / "me" / "config" / "app.json").write_text(text)
             e = engines.Engines(self.root, {})
             self.assertEqual((e.current, e.model), ("claude", None))

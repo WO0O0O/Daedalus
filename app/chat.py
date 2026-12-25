@@ -17,7 +17,24 @@ import uuid
 from describe import Describer, visible
 
 STOP_WAIT = 10
+HOME = "daedalus-home-"
 SAID_NO = "The user said no. Do not look for another way to do the same thing. Ask what they want instead."
+
+
+def sweep():
+    """Remove private folders left by a copy of the app that was killed."""
+    if os.name == "nt":
+        return
+    for name in os.listdir(tempfile.gettempdir()):
+        path, pid = os.path.join(tempfile.gettempdir(), name), name[len(HOME):].split("-")[0]
+        if not name.startswith(HOME) or not pid.isdigit() or os.path.islink(path) or os.lstat(path).st_uid != os.getuid():
+            continue
+        try:
+            os.kill(int(pid), 0)
+        except ProcessLookupError:
+            shutil.rmtree(path, ignore_errors=True)
+        except OSError:
+            pass
 
 
 class Chat:
@@ -31,6 +48,7 @@ class Chat:
         self.proc, self.busy, self.closed, self.stopping, self.used = None, False, False, False, False
         self.waiting, self.block, self.blocks, self.free = {}, None, 0, False
         self.errors, self.outbox, self.private = "", None, None
+        self.before, self.refused = None, None      # the model to go back to, and who to tell
 
     # ---- what each tool's file fills in
     def _args(self):
@@ -62,7 +80,7 @@ class Chat:
 
     # ---- events
     def _clean(self, v):
-        """The user's key never goes to the page, whatever a program prints."""
+        """Take the user's key out of anything a program prints. A key split across two pieces of a live reply can slip by."""
         if isinstance(v, str):
             return v.replace(self.key[1], "[your key]")
         if isinstance(v, dict):
@@ -157,10 +175,17 @@ class Chat:
         with self.cond:
             if self.busy or self.closed:
                 return False
-            self.model = model
+            self.before, self.model = self.model, model
             if self.proc and self.proc.poll() is None:
                 self._switch(model)
             return True
+
+    def _model_refused(self):
+        """Go back to the model before, and say so without ending the reply."""
+        self.model = self.before
+        if self.refused:
+            self.refused(self.model)
+        self.emit("notice", text="That model is not available. The chat carries on with the one before.")
 
     def stop(self):
         with self.cond:
@@ -187,6 +212,13 @@ class Chat:
         self.waiting[ask_id] = asked
         self.emit(kind, id=ask_id, **card)
 
+    def _changed(self, item):
+        """What a card shows is no longer what would happen, so the answer is no."""
+        for k, asked in list(self.waiting.items()):
+            if asked.get("item") == item:
+                self._reply(self.waiting.pop(k), "deny", None)
+                self.emit("answered", id=k, ok=False, how="It changed after you were asked, so the app said no")
+
     def _withdraw(self, only=None):
         for i in [only] if only else list(self.waiting):
             asked = self.waiting.pop(i, None)
@@ -199,7 +231,7 @@ class Chat:
     def _private_home(self):
         """An empty folder for a tool's own settings, so a key typed here never touches the user's sign-in."""
         if not self.private:
-            self.private = tempfile.mkdtemp(prefix="daedalus-home-")
+            self.private = tempfile.mkdtemp(prefix="%s%d-" % (HOME, os.getpid()))
         return self.private
 
     def _start(self):
@@ -229,14 +261,14 @@ class Chat:
             except (OSError, ValueError):
                 return      # it has ended: the reader reports that
 
-    def _kill(self, p):
+    def _kill(self, p, now=False):
         if not p or p.poll() is not None:
             return
         try:
             if os.name == "nt":
                 p.terminate()
             else:
-                os.killpg(p.pid, signal.SIGTERM)
+                os.killpg(p.pid, signal.SIGKILL if now else signal.SIGTERM)
         except (OSError, ProcessLookupError):
             pass
 
