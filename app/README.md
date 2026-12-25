@@ -26,8 +26,8 @@ New here? The first pages show which AI tools you have and what they cost, ask a
 - Several chats at once, up to six working at the same time. Leave one and it carries on. When many chats are quiet, the app ends the AI tool behind the oldest ones, with anything it left running, and starts it again at your next message. Chats that wait for your answer move to the top, under **Needs you**.
 - Old chats can be opened again and carried on, also after a restart. To delete one, use the cross next to its name.
 - Choose the AI and the model from the menu in the message box. The models come from your own account. A new model carries on the same chat. Another AI starts a new one.
-- Questions and approvals appear as cards. Nothing on a card happens until you choose. The app puts commands into plain words itself, and never relies on what the AI says about them. If it understands every part and nothing can do harm, the exact command is one click away. If not, it says so and shows the command.
-- Speak instead of typing, if your browser can turn speech into text on your own computer (Chrome and Edge can, for many languages). The app never uses a version that sends the sound away. In other browsers, use your computer's own dictation.
+- Questions and approvals appear as cards. Nothing on a card happens until you choose. The app puts commands into plain words itself, and never relies on what the AI says about them. Only a short list of simple forms, such as looking in a folder, starts with the exact command folded away. Every other command is shown in full under the plain words. When the app cannot tell what something does, it says so.
+- Speak instead of typing, if your browser says that it can turn speech into text on your own computer. The app never uses a version that sends the sound away. In other browsers, it tells you how to use your computer's own dictation, which may send the sound to Apple or Microsoft. The button has not been tested with a real voice yet.
 - Some cards also offer to allow the same thing for the rest of the chat. It lasts until you stop the app at most, and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
 - **Your team** shows your agents as small paper people in one of three worlds: Greek myths, a fantasy quest or a space crew. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, or change their costume and colours. The same facts are in words below the picture.
@@ -58,7 +58,7 @@ Not here yet: adding files, and a page for your files.
 | `chat.py` | One chat with any tool: events, approvals, stopping |
 | `claude.py`, `codex.py`, `acp.py` | One file for each way of talking: Claude Code, Codex's app-server, and the Agent Client Protocol for Gemini. `rpc.py` is shared by the last two |
 | `static/welcome.js`, `../scripts/build-team.py` | The first visit: the questions, and the script that builds a team from the answers |
-| `plain.py` | Commands in plain words, and which ones may start folded away |
+| `plain.py` | Commands in plain words, and the short list of forms that may start folded away |
 | `static/voice.js` | Speech to text, only on this computer |
 | `team.py`, `static/world.js` | The team view: who is on the team, how they look, and the drawing. All drawn by code, no pictures |
 | `shelf.py` | All chats: open, saved, opened again, deleted |

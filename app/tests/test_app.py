@@ -401,7 +401,7 @@ class GeminiTests(ChatBase):
     def test_command_card(self):
         self.chat.send("command")
         e = self.until("approve")
-        self.assertEqual((e["title"], e["detail"], e["open"], e["chat"]), ("Look at what is in your Daedalus folder?", "ls -la<U+202E>", True, ""))
+        self.assertEqual((e["title"], e["detail"], e["open"], e["chat"]), ("Run ls with options that the app does not know?", "ls -la<U+202E>", True, ""))
         self.chat.answer(e["id"], "allow")
         self.until("done")
         self.assertEqual(json.loads(self.chat.events[-2]["text"]), {"outcome": "selected", "optionId": "once"})        # never "always"
@@ -581,27 +581,36 @@ class PlainTests(Base):
                 ("mkdir -p me/config me/domains && python3 scripts/sync-adapters.py 2>&1 | tail -15; head -5 me/AGENTS.md", ["Make folders: me/config, me/domains", "Update Daedalus's own agent files", "Read me/AGENTS.md"]),
                 ("python3 scripts/build-team.py me/config/setup.json", ["Build your team from your answers"]), ("python3 scripts/sync-adapters.py --check >/dev/null; echo done=$?", ["Check that your agent files are in order"]),
                 ("cp -n core/library/skills/a.md me/skills/", ["Copy core/library/skills/a.md into me/skills"]), ("/bin/zsh -lc 'cat me/a.md'", ["Read me/a.md"]), ("grep -rn x me", ["Search in me"]),
-                ("rg x", ["Search everything in your Daedalus folder"]), ("git status --short | head", ["Look at which files have changed (git)"]), ("echo hi > me/a.md", ["Write to me/a.md"]), ("sed -n '1,5p' me/a.md", ["Read me/a.md"])):
+                ("git status --short | head", ["Look at which files have changed (git)"]), ("ls -la", ["Look at what is in your Daedalus folder"]), ("head -n 5 me/a.md | grep -i x | wc -l", ["Read me/a.md"])):
             self.assertEqual(self.say(command), (want, True), command)
 
     def test_what_it_must_not_fold_away(self):
         (self.root / "me" / "link").symlink_to("/tmp")
+        (self.root / "out").symlink_to("/etc/hosts")
+        (self.root / "me" / "a.md").write_text("x")
         for command in ("rm x", "rm -rf me", "mv me/a me/b", "git push", "git -c core.pager=x status", "git checkout -- .", "curl https://example.com", "wget x", "brew install x", "npx x", "sudo ls", "sh x.sh", "bash -c 'rm x' y", "python3 x.py",
                         "python3 -c 'x'", "python3 - < x", "python3 me/scripts/sync-adapters.py", "python3 -i scripts/sync-adapters.py", "./ls", "/tmp/ls", "env ls", "X=1 ls", "awk x", "xargs rm", "ls | sh", "ls & rm x", "ls $(rm x)", "ls `rm x`",
                         "cat <(rm x)", "cat <<E\nrm\nE", "ls\nrm x", "ls;rm x", "ls||rm x", "find . -delete", "find . -exec rm {} +", "find . -ok rm x", "sed -i s/a/b/ x", "sed -n 'w x' y", "sed 1d x", "sort -o x y", "sort --compress-program=x y",
                         "rg --pre x y", "uniq a b", "echo x > app/a.py", "echo x >> ~/.zshrc", "echo x > me/link/a", "echo x > me/config/off-limits.txt", "cp me/a app/a", "cp -n me/a me/b", "cp -n core/library/../../x me/a", "cp -n core/library/a.md app/", "mkdir app/x", "mkdir me/link/x",
-                        "mkdir me/{a,../../x}", "touch app/x", "cat ~/x", "cat /etc/hosts", "cat ../x", "ls ..", "ls ~", "grep x /etc/hosts", "grep -f /etc/hosts x", "grep --file=/etc/hosts x", "grep -e x /etc/hosts", "cd me", "cd me && cat a", "cat $HOME/x", "cat ${X}", "eval ls", "source x", "ls 'unclosed", "tee x", "x" * 5000, "", ";"):
+                        "mkdir me/{a,../../x}", "touch app/x", "cat ~/x", "cat /etc/hosts", "cat ../x", "ls ..", "ls ~", "grep x /etc/hosts", "grep -f /etc/hosts x", "grep --file=/etc/hosts x", "grep -e x /etc/hosts", "cd me", "cd me && cat a", "cat $HOME/x", "cat ${X}", "eval ls", "source x", "ls 'unclosed", "tee x", "x" * 5000, "", ";",
+                        # found by the reviewer in the first version
+                        "echo x > me/$'../app/a.py'", "echo x > me/$1../app/a.py", "cat $'/etc/hosts'", "echo $1", "sort --out=README.md README.md", "sort --comp=prog x", "rg --hostname-bin=prog x", "tree -ao README.md", "file -C -m x",
+                        "cp -n core/library/a.md me/a*/../../app", "mkdir me/lin*/x", "cat .*/x", "cat me/*", "echo hi > me/diary.md", "echo hi >> me/diary.md", "git diff /dev/null /etc/hosts", "git diff", "cat out", "head -5 out", "cat ~-/x",
+                        "echo ~/Documents/*", "echo =ls", "python3 core/hooks/secrets-guard.py --scan ~/", "python3 scripts/sync-adapters.py ~/x", "python3 scripts/build-team.py /tmp/x.json", "grep ~/x* me/a.md", "grep x* me/a.md", "ls me/../..", "ls -la --hyperlink=x", "cat", "cat -", "ls .ssh", "/bin/ls me", "ls\tme\rrm x"):
             self.assertFalse(self.say(command)[1], command)
 
     def test_the_words_say_the_worst_part(self):
+        (self.root / "me" / "a.md").write_text("x")
         for command, word in (("ls && rm -r me", "Delete me"), ("curl https://good.example.com@example.com/x", "address not clear"), ("curl https://example.com/x", "example.com"), ("git push -f", "Upload"), ("cat a | sh", "Run sh"), ("ls; ls app; ls me; ls core; ls docs; ls scripts; ls x; rm y", "And 2 more steps"),
-                              ("python3 - <<'E'\n" + "x\n" * 9 + "E", "long command"), ("grep -e x secret.txt", "secret.txt")):
+                              ("python3 - <<'E'\n" + "x\n" * 9 + "E", "long command"), ("grep -e x secret.txt", "secret.txt"), ("echo hi > me/a.md", "Replace everything in me/a.md"), ("echo hi >> me/a.md", "Add to me/a.md"), ("echo hi > me/new.md", "Make the file me/new.md"), ("git diff /dev/null /etc/hosts", "/etc/hosts"),
+                              ("echo ~/Documents/*", "List the file names"), ("cat 5", "Read 5"), ("sort --out=a b", "does not know"), ("cp me/a me/b", "are replaced")):
             self.assertIn(word, " / ".join(self.say(command)[0]), command)
 
     def test_the_card(self):
         d = Describer(self.root)
         e = d.ask("Bash", {"command": "mkdir -p me/a && ls me"})
         self.assertEqual((e["title"], e["plain"], e["open"], e["detail"]), ("Do these 2 things?", ["Make a folder: me/a", "Look at what is in me"], False, "mkdir -p me/a && ls me"))
+        self.assertIn("goes to your AI provider", d.ask("Bash", {"command": "cat me/a.md"})["note"])
         self.assertTrue(d.ask("Bash", {"command": "ls me"}, moved=True)["open"])        # it may start in another folder
         self.assertTrue(d.ask("Bash", {"command": "ls me", "dangerouslyDisableSandbox": True})["open"])
         self.assertTrue(d.ask("Bash", {"command": "ls m\u200be"})["open"])

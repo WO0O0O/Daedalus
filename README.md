@@ -45,7 +45,7 @@ When setup finishes, start a new session so your tool loads the new agents.
 
 **No git?** On the GitHub page, choose **Code**, then **Download ZIP**, and open it. Everything works except automatic updates and the private backup.
 
-**What it costs:** Daedalus is free. Claude Code needs a paid Claude plan or an API key. Codex works with a free ChatGPT account and Antigravity CLI with a free Google account, both up to a limit (checked December 2026; their makers can change this).
+**What it costs:** Daedalus is free. Claude Code [needs a paid Claude plan](https://code.claude.com/docs/en/setup) or an API key. Codex [works with a free ChatGPT account](https://help.openai.com/en/articles/11369540) and Antigravity CLI [with a free personal Google account](https://antigravity.google/docs/plans/?app=cli), both up to a limit. Checked on 25 December 2026. Their makers can change this.
 
 Clone it, do not fork it. You cannot push to this repository, and the author cannot see what you do here.
 

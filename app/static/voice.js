@@ -1,7 +1,8 @@
 // Speak instead of typing. Only with the browser's own speech model on this computer: the sound is never sent anywhere.
 // Browsers that can only do it over the internet get a tip about the computer's own dictation instead.
+const OWN = " Your computer's own dictation may send the sound to Apple or Microsoft. Its settings say so.";
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-export const TIP = /Mac|iPhone|iPad/.test(navigator.platform) ? "To speak, click in the box and press the microphone key on your keyboard, or the Fn key twice." : /Win/.test(navigator.platform) ? "To speak, click in the box and press the Windows key and H." : "";
+export const TIP = /Mac|iPhone|iPad/.test(navigator.platform) ? "To speak, click in the box and press the microphone key on your keyboard, or the Fn key twice." + OWN : /Win/.test(navigator.platform) ? "To speak, click in the box and press the Windows key and H." + OWN : "";
 
 /** Can we listen without sending the sound away? "ready", "download" (the browser must fetch a language first) or "no". */
 export async function able(lang = navigator.language) {
@@ -12,7 +13,9 @@ export async function able(lang = navigator.language) {
 /** Fill `box` with what is said. tell(text, on) reports how it goes. Returns a function that stops it. */
 export async function listen(box, tell, lang = navigator.language) {
   let stopped = false, r = null;
-  const stop = () => { stopped = true; r?.stop(); };
+  const typed = () => stop();      // someone who starts to type wants the keyboard
+  const stop = () => { stopped = true; box.removeEventListener("input", typed); r?.stop(); };
+  box.addEventListener("input", typed);
   (async () => {
     if (await able(lang) === "download") {
       tell("Getting the speech files for your language. This happens once.", true);

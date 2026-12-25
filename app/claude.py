@@ -146,7 +146,7 @@ class ClaudeChat(Chat):
                     given = b.get("input") or {}
                     if b["name"] in ("Task", "Agent"):
                         self.agents[b["id"]] = visible(title(given.get("subagent_type") or "helper"))
-                    if b["name"] == "Bash" and re.search(r"\b(cd|pushd|popd)\b", str(given.get("command"))):
+                    if b["name"] == "Bash" and re.search(r"\b(cd|chdir|pushd|popd)\b", str(given.get("command"))):
                         self.moved = True
                     if b["name"] != "AskUserQuestion":
                         self.emit("step", text=self.words.step(b["name"], given), who=self.agents.get(inner, ""))

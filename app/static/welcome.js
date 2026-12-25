@@ -5,7 +5,7 @@ const STEPS = 5;
 /** kit: { el, button, icon, dress, figure, COSTUMES, post, get, use, help, mic, done, skip } from app.js. */
 export async function welcome(root, kit) {
   const { el, button } = kit, a = { name: "", situation: "", help: [], words: "", replies: "short", agents: null, off_limits: "" };
-  let info = await kit.get("welcome"), step = 0, every = false;
+  let info = await kit.get("welcome"), step = 0, every = false, kept = [];
   const field = (tag, key, more = {}) => { const e = el(tag); Object.assign(e, more); e.value = a[key]; e.oninput = () => { a[key] = e.value; }; return e; };
   const label = (text, node, hint) => el("label", "field", el("span", "", text), hint ? el("small", "", hint) : null, node);
   const face = (id, size) => {
@@ -69,13 +69,13 @@ export async function welcome(root, kit) {
         next: "Build my team", go: async () => {
           wrong.textContent = "";
           const r = await kit.post("build", { answers: { ...a, off_limits: a.off_limits.split("\n").map((x) => x.trim()).filter(Boolean) } });
-          if (r.ok) move(1); else wrong.textContent = (await r.json?.().catch(() => null))?.error || "That did not work. Try again.";
+          if (r.ok) { const got = await r.json(); kept = got.kept || []; move(1); } else wrong.textContent = (await r.json?.().catch(() => null))?.error || "That did not work. Try again.";
         } });
       const count = () => { on.disabled = !a.agents.length; }; count();
     },
 
     () => page(a.name.trim() ? `Your team is ready, ${a.name.trim()}` : "Your team is ready", "Now let them get to know you. They ask a few short questions, one at a time, and remember the answers.", [
-      el("div", "faces", ...a.agents.slice(0, 8).map((x) => face(x, 64)))], { back: false, next: "Get to know me", go: () => kit.done(true), extra: button("b", "Go straight to chat", () => kit.done(false)) }),
+      el("div", "faces", ...a.agents.slice(0, 8).map((x) => face(x, 64))), kept.length ? el("p", "sm soft", "Some files were there from an earlier try, so your latest answers did not change them. Tell your team what is different.") : ""], { back: false, next: "Get to know me", go: () => kit.done(true), extra: button("b", "Go straight to chat", () => kit.done(false)) }),
   ];
   SCREENS[0]();
 }

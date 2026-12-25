@@ -8,7 +8,6 @@ import hmac
 import json
 import re
 import secrets
-import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -170,16 +169,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/new":
             return self._reply(200, {"ok": True, "chat": app.shelf.draft().id})
         if path == "/api/build":
-            b = team.builder(app.root)
             with app.building:
                 try:
-                    got = b.build(app.root, body.get("answers"))
-                except b.Problem as e:
-                    return self._reply(409, {"error": str(e)[:600]})
-                except (OSError, ValueError, subprocess.SubprocessError):
-                    return self._reply(500, {"error": "The files could not be written. Check that there is space on the disk, then try again."})
+                    b = team.builder(app.root)
+                    try:
+                        got = b.build(app.root, body.get("answers"))
+                    except b.Problem as e:
+                        return self._reply(409, {"error": str(e)[:600]})
+                except Exception:       # whatever it is, the person gets an answer
+                    return self._reply(500, {"error": "That did not work. Check that there is space on the disk, then try again."})
             app.shelf.renew()
-            return self._reply(200, {"ok": True, "agents": got["agents"]})
+            return self._reply(200, {"ok": True, "agents": got["agents"], "kept": got["kept"]})
         if path == "/api/look":
             ok = team.save(app.root, body)
             return self._reply(200 if ok else 409, {"ok": ok})

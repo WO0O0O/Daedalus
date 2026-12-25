@@ -68,6 +68,21 @@ with tempfile.TemporaryDirectory() as t:
     code, said = run(d, {"agents": ["writer"]})
     case("a file that is already there stays", code == 0 and (d / "me" / "agents" / "writer.md").read_text().endswith("\nmine\n"), said)
 
+    # a first try that failed at the last step, then other answers
+    d = copy(5)
+    good = (d / "scripts" / "sync-adapters.py").read_text()
+    (d / "scripts" / "sync-adapters.py").write_text("raise SystemExit('disk full')")
+    code, said = run(d, {"agents": ["writer"], "name": "Dan", "off_limits": ["me/diary"]})
+    case("a failed check is said, and setup is not done", code == 1 and "last check failed" in said and "setup: done" not in ((d / "me" / "AGENTS.md").read_text() if (d / "me" / "AGENTS.md").exists() else ""), said)
+    (d / "scripts" / "sync-adapters.py").write_text(good)
+    code, said = run(d, {"agents": ["writer"], "name": "Sam", "words": "ask me", "off_limits": ["me/diary", "me/My @home"]})
+    case("a private folder added later is not dropped", code == 0 and (d / "me" / "config" / "off-limits.txt").read_text().splitlines()[1:] == ["me/diary", "me/My @home"], said)
+    case("and it says which answers were not used", "me/profile.md" in said, said)
+    d = copy(6)
+    code, said = run(d, {"agents": ["writer"], "name": "@~/x", "words": "@~/secret.txt and (@me/a.md)\nmail me at a.b@example.com"})
+    text = (d / "me" / "profile.md").read_text()
+    case("an @ in their words cannot load a file", "@~" not in text and "@me" not in text and "a.b@example.com" in text, text)
+
     d = copy(4)
     key = "sk-ant-" + "a1B2" * 8
     for name, bad in (("nobody chosen", {"help": []}), ("a key in the words", {"help": ["food"], "words": "it is " + key}), ("not JSON", "{"), ("not answers", [1])):
