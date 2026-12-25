@@ -4,6 +4,7 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 
 ## Unreleased
 
+- Fixed: the app page could stay blank when it was opened, because the server refused some of its files.
 - New in the app: an opening scene you can play with, a red thread that leads through setup, and a six-page guide that you can skip or open again.
 - Easier to start: welcome pages in the app, a script that builds the whole team at once (`scripts/build-team.py`), commands in plain words on approval cards, speech to text that stays on your computer, and a new agent for hobbies and wellbeing.
 - New in the app: **Your team**, a view of your agents as small paper people who work, rest, or put a hand up when they need you. Three worlds and 20 costumes.

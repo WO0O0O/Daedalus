@@ -21,7 +21,7 @@ function play(canvas, draw, most = 1.5) {
     if (ms - last > 30 && !document.hidden) { const dt = Math.min(0.06, (ms - last) / 1000 || 0.03); last = ms; t += dt; paint(dt); }
     requestAnimationFrame(frame);
   };
-  if (still.matches) { t = 30; requestAnimationFrame(() => paint(0)); addEventListener("resize", () => { if (canvas.isConnected) paint(0); }); } else requestAnimationFrame(frame);
+  if (still.matches) { t = 30; requestAnimationFrame(() => paint(0)); const again = () => canvas.isConnected ? paint(0) : removeEventListener("resize", again); addEventListener("resize", again); } else requestAnimationFrame(frame);
   return { again: () => { if (still.matches) paint(0); } };
 }
 
@@ -178,23 +178,23 @@ const SCENES = {
 };
 /** kit: { el, button, ai, people, talk(text), done(again) } from app.js. again: someone wants the questions. */
 export function guide(root, kit) {
-  const { el, button } = kit; let n = 0, was = 0;
+  const { el, button } = kit, mine = kit.people.filter((x) => SAY[x]); let n = 0, was = 0;
   const PAGES = [
     ["say", "Just say what you need", "Type it. If you see a microphone, you can press it and speak. There are no special words to learn. The right person on your team picks it up."],
-    ["ask", "They ask first", "Before they change anything, a card like this appears. Press Allow once if you are happy. Not sure? Press No. Nothing breaks, and you can ask them to explain."],
+    ["ask", "They ask first", "Before they change anything, a card like this appears, unless you already said yes for the whole chat. Press Allow once if you are happy. Not sure? Press No. Nothing breaks, and you can ask them to explain."],
     ["watch", "See who is doing what", "Open Your team at any time. At a desk means working, a hand up means they need you, and walking about means free. You can dress them up too."],
     ["many", "Ask for more than one thing", "Start a new chat whenever you like. The others carry on by themselves. If one needs you, it jumps to the top of the list."],
     ["keep", "Keep your secrets", `Never type a password or bank details. Your files and chats are saved on this computer. What you type, and the files your team reads, go to ${kit.ai}.`],
-    ["start", "Now try one", "Press one of these, change the words if you like, and send it. Or close this and ask for anything."],
+    ["start", "Now try one", "Press one of these, change the words if you like, and send it. " + (kit.fresh ? "Or press Get to know me, and they ask you a few short questions." : "Or close this and ask for anything.")],
   ];
   const go = (to) => { was = n; n = to; draw(); }, last = () => n === PAGES.length - 1;
   function draw() {
     const [scene, title, text] = PAGES[n], pic = el("canvas", "scene"), path = el("canvas", "way"); pic.setAttribute("aria-hidden", "true"); path.setAttribute("aria-hidden", "true");
-    const ideas = !last() ? null : el("div", "chips ideas", ...[...kit.people, "chief-of-staff", "writer", "home-and-travel"].filter((x, i, all) => SAY[x] && all.indexOf(x) === i && (kit.people.includes(x) || !kit.people.length)).slice(0, 4).map((x) => button("chip", SAY[x], () => kit.talk(SAY[x]))));
+    const ideas = !last() ? null : el("div", "chips ideas", ...(mine.length ? mine : ["chief-of-staff", "writer", "home-and-travel"]).slice(0, 4).map((x) => button("chip", SAY[x], () => kit.talk(SAY[x]))));
     root.replaceChildren(el("div", "welcome tour", el("div", "tourtop", el("p", "sm soft", `${n + 1} of ${PAGES.length}`), button("link", last() ? "Close" : "Skip the guide", () => kit.done(false))), pic, path, el("h2", "", title), el("p", "lead", text), ideas,
       el("div", "go", n ? button("b", "Back", () => go(n - 1)) : null, last() ? (kit.fresh ? button("b k", "Get to know me", () => kit.done(true)) : button("b k", "Start", () => kit.done(false))) : button("b k", "Next", () => go(n + 1)))));
     play(pic, (c, w, h, t) => { const k = Math.min(1, h / 300); c.scale(k, k); SCENES[scene](c, w / k, h / k, t); }, 2); thread(path, n + 1, was + 1, PAGES.length); root.scrollTop = 0; const h = root.querySelector("h2"); h.tabIndex = -1; h.focus();
   }
-  root.onkeydown = (e) => { if (e.target.closest("input,textarea")) return; if (e.key === "ArrowRight" && !last()) go(n + 1); if (e.key === "ArrowLeft" && n) go(n - 1); if (e.key === "Escape") kit.done(false); };
+  root.onkeydown = (e) => { if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; if (e.key === "ArrowRight" && !last()) go(n + 1); if (e.key === "ArrowLeft" && n) go(n - 1); if (e.key === "Escape") kit.done(false); };
   draw();
 }

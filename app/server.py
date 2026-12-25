@@ -214,6 +214,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads, allow_reuse_address, closing = True, False, False
+    request_queue_size = 128        # the usual 5 is too few: a browser asks for every file of the page at once, and one refused file is a blank page
 
     def __init__(self, app, port=0):
         self.app = app

@@ -42,7 +42,7 @@ export async function welcome(root, kit) {
       const ready = (e) => e.installed && e.signed_in !== false, list = el("div", "ais", ...info.engines.map((e) => el("div", "", el("span", "", e.name, el("small", "", e.cost), el("small", ready(e) ? "good" : "", e.id === info.engine && ready(e) ? "Ready. You are using this one" : ready(e) ? "Ready" : e.installed ? "Installed. You still need to sign in" : "Not on this computer yet")),
         ready(e) ? (e.id === info.engine ? null : button("b", "Use " + e.name, async () => { await kit.use(e.id); info = await kit.get("welcome"); SCREENS[1](); })) : button("b", "Show me how", () => kit.help(e, async () => { info = await kit.get("welcome"); SCREENS[1](); })))));
       const any = info.engines.some((e) => e.id === info.engine && ready(e));
-      page("Which AI do you want to use?", "Daedalus is free, but it needs an AI to do the thinking. You only need one. What you type, and the files your team reads, go to the one you choose. Everything else stays on this computer.", [list,
+      page("Which AI do you want to use?", "Daedalus is free, but it needs an AI to do the thinking. You only need one. What you type, and the files your team reads, go to the one you choose. Your files and chats are saved on this computer.", [list,
         info.git ? null : el("p", "sm soft", "You do not have Git, a tool that developers use. That is fine. You only need it for automatic updates and online backups.")].filter(Boolean),
       { next: any ? "Next" : "Do this later" });
     },

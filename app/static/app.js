@@ -164,7 +164,7 @@ function approval(e) {
   const pre = el("pre", "", e.detail);
   pre.tabIndex = 0;
   const many = el("p", "many", "This is long. Scroll to read it all.");
-  requestAnimationFrame(() => { many.hidden = pre.scrollHeight <= pre.clientHeight + 4; });
+  new ResizeObserver(() => { many.hidden = pre.scrollHeight <= pre.clientHeight + 4; }).observe(pre);      // again when a hidden chat is shown
   const card = el("div", "ask", el("div", "t", el("h2", "", e.title), e.plain?.length ? el("ul", "what", e.plain.map((x) => el("li", "", x))) : null, e.note ? el("p", "", e.note) : null,
     e.says ? el("p", "", ai.name + " describes it as: " + e.says) : null,
     e.outside ? el("p", "warn", "This is outside your Daedalus folder.") : null, e.warn ? el("p", "warn", e.warn) : null),
@@ -247,9 +247,10 @@ function drawTeam() {
 async function keepLooks() { drawTeam(); const r = await post("look", { world: crew.world, looks: crew.looks }); if (!r.ok) $("legend").textContent = "That was not saved. Try again."; }
 async function talk(a) {
   const r = await post("new", {}); if (!r.ok) return;
-  await arrive(r); if (a !== GUIDE) $("msg").value = "Ask the " + a.name + " to " + $("msg").value; refresh();      // never lose what was typed $("msg").focus();
+  await arrive(r); if (a !== GUIDE) $("msg").value = "Ask the " + a.name + " to " + $("msg").value; refresh(); $("msg").focus();      // never lose what was typed
 }
 async function visit() {
+  if (document.body.classList.contains("touring")) leaveTour();
   shutMenu(); shutSure(false); hush();
   let got; try { got = await (await fetch("/api/team", { headers })).json(); } catch { return tell("Daedalus is not answering."); }
   crew = got; if (!WORLDS[crew.world]) crew.world = "myth";
@@ -299,7 +300,7 @@ async function tour(people, fresh = false) {
   const end = async () => { greeting = false; document.body.classList.remove("touring"); $("welcome").hidden = true; $("welcome").onkeydown = null; $("welcome").replaceChildren(); $("chat").hidden = false; await start(); };
   leaveTour = end;
   guide($("welcome"), { el, button, people, fresh, ai: ai?.maker || "the AI company you chose",
-    talk: async (text) => { const r = await post("new", {}); if (r.ok) await arrive(r); await end(); $("msg").value = text; refresh(); $("msg").focus(); },
+    talk: async (text) => { const r = await post("new", {}); if (r.ok) await arrive(r); await end(); const had = $("msg").value.trim(); $("msg").value = had ? had + "\n\n" + text : text; refresh(); $("msg").focus(); },
     done: async (ask) => { await end(); if (ask) { const r = await post("new", {}); if (r.ok) await arrive(r); await post("setup", {}); } } });
 }
 let leaveTour = null;

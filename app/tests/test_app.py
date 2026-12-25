@@ -4,6 +4,7 @@ import json
 import os
 import re
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -877,6 +878,16 @@ class ServerTests(Base):
             self.assertNotIn(self.app.key.encode(), body)
         for path in ("/server.py", "/../server.py", "/%2e%2e/server.py", "/static/app.js", "/me/profile.md", "//etc/passwd", "/app.js/"):
             self.assertEqual(self.call("GET", path)[0], 404, path)
+
+    def test_a_browser_may_ask_for_every_file_at_once(self):
+        busy = server.Server(self.app)        # it is not answering yet, so every caller has to wait in the queue
+        self.addCleanup(busy.server_close)
+        for n in range(40):
+            try:
+                caller = socket.create_connection(busy.server_address, timeout=1)
+            except OSError as e:
+                self.fail("caller %d was refused: %s" % (n + 1, e))
+            self.addCleanup(caller.close)
 
     def test_page_never_opens_a_browser_pop_up(self):
         for p in (HERE.parent / "static").glob("*.js"):
