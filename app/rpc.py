@@ -60,7 +60,7 @@ class RpcChat(Chat):
         if self.busy:
             self._done(error=text, detail=detail)
         self.cond.notify_all()
-        self._kill(p)
+        self._kill(p, now=True)
 
     def ask_models(self):
         self._start()

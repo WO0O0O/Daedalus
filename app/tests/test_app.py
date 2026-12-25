@@ -365,6 +365,7 @@ class CodexTests(ChatBase):
             self.assertIs(codex.signed_in(CODEX), False)
         self.assertEqual(self.run_until_done("hello"), "You said: hello")
 
+    @mock.patch.dict(os.environ, {"OPENAI_API_KEY": "already here"})
     def test_key_stays_in_memory_and_off_the_page(self):
         self.assertIn("did not finish", self.run_until_done("fail"))
         self.assertIn("[your key]", self.chat.events[-1]["detail"])
@@ -372,6 +373,7 @@ class CodexTests(ChatBase):
         args, home = self.logged("args")[0], self.logged("home")[0]
         self.assertIn('cli_auth_credentials_store="ephemeral"', args)
         self.assertNotIn(KEY, " ".join(args))
+        self.assertIsNone(self.logged("env")[0])
         self.assertTrue(os.path.isdir(home) and stat.S_IMODE(os.stat(home).st_mode) == 0o700)
         p = self.chat.proc
         self.chat.close()
@@ -555,25 +557,27 @@ class EnginesTests(Base):
         self.assertIsNone(e.chat().key)
 
     def test_a_key_only_ever_goes_to_its_own_tool(self):
-        e = engines.Engines(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
-        e.set_key("chatgpt", KEY)
-        going = True
+        """The choice can change at any moment, so here it changes every time it is read."""
+        class Changing(engines.Engines):
+            turn = 0
 
-        def flip():
-            while going:
-                e.choose("chatgpt", None)
-                e.choose("claude", None)
-        with mock.patch.object(e, "saved", self.root / "none" / "x" / "app.json"), mock.patch.object(Path, "mkdir", side_effect=OSError):
-            t = threading.Thread(target=flip)
-            t.start()
-            try:
-                for _ in range(3000):
-                    c = e.chat()
-                    self.assertEqual(c.key is not None, isinstance(c, codex.CodexChat))
-                    self.assertEqual(c.command == CODEX, isinstance(c, codex.CodexChat))
-            finally:
-                going = False
-                t.join()
+            @property
+            def pick(self):
+                self.turn += 1
+                return (("claude", None), ("chatgpt", "gpt-a"))[self.turn % 2]
+
+            @pick.setter
+            def pick(self, value):
+                pass
+        e = Changing(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
+        e.set_key("chatgpt", KEY)
+        seen = set()
+        for _ in range(4):
+            c = e.chat()
+            chatgpt = isinstance(c, codex.CodexChat)
+            seen.add(chatgpt)
+            self.assertEqual((c.command, c.model, c.key), (CODEX, "gpt-a", ("OPENAI_API_KEY", KEY)) if chatgpt else (FAKE, None, None))
+        self.assertEqual(seen, {True, False})
 
     def test_private_folders_left_behind_are_removed(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(shared.tempfile, "gettempdir", lambda: d):

@@ -19,6 +19,7 @@ def signed_in(command):
 
 class CodexChat(RpcChat):
     tool = "Codex"
+    key_in_env = False      # it gets the key by message. From the environment, it would copy it into a file
 
     def __init__(self, *args, **more):
         super().__init__(*args, **more)

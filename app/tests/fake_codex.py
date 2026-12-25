@@ -14,7 +14,7 @@ def log(**o):
         f.write(json.dumps(o) + "\n")
 
 
-log(args=args, home=os.environ.get("CODEX_HOME"))
+log(args=args, home=os.environ.get("CODEX_HOME"), env=os.environ.get("OPENAI_API_KEY"))
 
 
 def out(**o):
