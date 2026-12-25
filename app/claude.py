@@ -70,6 +70,10 @@ class ClaudeChat(Chat):
         super().__init__(*args, **more)
         self.started, self.agents, self.models, self.trouble = False, {}, None, ""
 
+    def restore(self, chat_id, about, events):
+        super().restore(chat_id, about, events)
+        self.started = bool(self.session)
+
     def _args(self):
         args = [self.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                 "--include-partial-messages", "--permission-prompt-tool", "stdio", "--permission-mode", "default",
@@ -113,7 +117,7 @@ class ClaudeChat(Chat):
     def _handle(self, m):
         kind, inner = m.get("type"), m.get("parent_tool_use_id")
         if kind == "system" and m.get("subtype") == "init":
-            self.started = True
+            self.started, self.session = True, self.id
         elif kind == "control_response":
             r = m["response"]
             if r.get("request_id") == "models":
@@ -130,6 +134,8 @@ class ClaudeChat(Chat):
                 self._delta(e["delta"]["text"])
         elif kind == "assistant":
             for b in m["message"]["content"]:
+                if b["type"] == "tool_use" and b["name"] in ("Task", "Agent"):
+                    self.helpers[b["id"]] = str((b.get("input") or {}).get("subagent_type") or "helper")[:60]
                 if b["type"] == "text" and not inner:
                     self._text(b["text"])
                 elif b["type"] == "tool_use":
@@ -138,6 +144,10 @@ class ClaudeChat(Chat):
                         self.agents[b["id"]] = visible(title(given.get("subagent_type") or "helper"))
                     if b["name"] != "AskUserQuestion":
                         self.emit("step", text=self.words.step(b["name"], given), who=self.agents.get(inner, ""))
+        elif kind == "user" and isinstance((m.get("message") or {}).get("content"), list):
+            for b in m["message"]["content"]:
+                if isinstance(b, dict) and b.get("type") == "tool_result":
+                    self.helpers.pop(b.get("tool_use_id"), None)
         elif kind == "control_request":
             r = m["request"]
             if r.get("subtype") != "can_use_tool" or not isinstance(r.get("input"), dict):
@@ -147,7 +157,7 @@ class ClaudeChat(Chat):
             self._withdraw(m.get("request_id"))
         elif kind == "result":
             failed = m.get("is_error") and not self.stopping
-            self._done(self.stopping, "That did not finish." if failed else None, str(m.get("result") or m.get("subtype") or ""))
+            self._done(self.stopping, "That did not finish." if failed else None, " ".join(str(x) for x in [m.get("result") or m.get("subtype") or ""] + (m.get("errors") if isinstance(m.get("errors"), list) else [])))
 
     def _permission(self, rid, r):
         tool, given = str(r["tool_name"]), r["input"]

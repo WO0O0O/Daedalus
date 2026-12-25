@@ -22,6 +22,7 @@ import claude  # noqa: E402
 import codex  # noqa: E402
 import engines  # noqa: E402
 import server  # noqa: E402
+import shelf  # noqa: E402
 from describe import Describer  # noqa: E402
 
 FAKE, CODEX, GEMINI = (str(HERE / ("fake_%s.py" % n)) for n in ("claude", "codex", "gemini"))
@@ -772,6 +773,7 @@ class ServerTests(Base):
     def setUp(self):
         super().setUp()
         self.app = server.App(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
+        self.chat = self.app.shelf.draft().id
         self.web = server.Server(self.app)
         self.port = self.web.server_address[1]
         threading.Thread(target=self.web.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
@@ -789,7 +791,7 @@ class ServerTests(Base):
         for k, v in change.items():
             h[k.replace("_", "-")] = v
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        data = body if isinstance(body, bytes) else json.dumps(dict({"chat": self.app.chat.id}, **(body or {}))).encode()
+        data = body if isinstance(body, bytes) else json.dumps(dict({"chat": self.chat}, **(body or {}))).encode()
         c.request(method, path, data if method == "POST" else None, {k: v for k, v in h.items() if v is not None})
         r = c.getresponse()
         got = r.read()
@@ -852,13 +854,14 @@ class ServerTests(Base):
         with mock.patch.dict(os.environ, {"FAKE_SIGNED_IN": "no"}):
             self.assertIs(self.app.status()["engines"][0]["signed_in"], False)
 
-    def lines(self, stop, path="/api/events"):
+    def lines(self, stop, path=None):
+        path = path or "/api/events?chat=" + self.chat
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         c.request("GET", path, headers={"X-Daedalus-Key": self.app.key})
         r, got = c.getresponse(), []
         while not got or got[-1]["type"] != stop:
             line = r.readline()
-            if line.strip():
+            if line.strip() and json.loads(line)["type"] != "list":
                 got.append(json.loads(line))
         r.close()
         c.close()
@@ -872,29 +875,29 @@ class ServerTests(Base):
         self.assertEqual(self.call("POST", "/api/answer", {"id": ask["id"], "choice": "allow"})[0], 409)
         first = self.lines("done")
         self.assertEqual(first, self.lines("done"))       # a reload gets the same again
-        old, chat, program = self.app.chat, self.app.chat.id, self.app.chat.proc
+        chat = self.chat
         later = self.lines("done", "/api/events?chat=%s&after=%d" % (chat, first[-2]["n"]))
         self.assertEqual([e["type"] for e in later], ["done"])
-        self.assertEqual(self.call("POST", "/api/new")[0], 200)
-        self.assertNotEqual(self.app.chat.id, chat)
-        self.assertTrue(old.closed)
-        program.wait(8)
+        code, body, _ = self.call("POST", "/api/new")
+        self.assertEqual(code, 200)
+        self.assertNotEqual(json.loads(body)["chat"], chat)
+        self.assertFalse(self.app.shelf.get(chat).closed)       # it can be opened again
+        self.assertEqual(self.call("POST", "/api/new")[1], body)        # one empty chat is enough
 
     def test_choose_and_key(self):
         self.assertEqual(self.call("GET", "/api/models")[0], 200)
-        self.assertEqual(self.call("POST", "/api/choose", {"engine": "claude", "model": "small"})[0], 200)
+        self.chat = json.loads(self.call("POST", "/api/choose", {"engine": "claude", "model": "small"})[1])["chat"]
         self.call("POST", "/api/send", {"text": "hello"})
         self.lines("done")
         self.assertIn("small", self.logged("args")[-1])
-        chat = self.app.chat
-        self.assertEqual(self.call("POST", "/api/choose", {"engine": "claude", "model": "old"})[0], 200)
-        self.assertIs(self.app.chat, chat)          # the same chat carries on
+        self.assertEqual(json.loads(self.call("POST", "/api/choose", {"engine": "claude", "model": "old"})[1])["chat"], self.chat)          # the same chat carries on
         for bad in ({"engine": "x"}, {"engine": "claude", "model": "nope"}, {"engine": "claude", "model": 5}, {"engine": ["claude"]}, {}):
             self.assertEqual(self.call("POST", "/api/choose", bad)[0], 409, bad)
         self.assertEqual(self.call("POST", "/api/key", {"engine": "chatgpt", "key": KEY})[0], 200)
         self.assertEqual(self.call("POST", "/api/key", {"engine": "chatgpt", "key": "x"})[0], 409)
-        self.assertEqual(self.call("POST", "/api/choose", {"engine": "chatgpt", "model": None})[0], 200)
-        self.assertIsNot(self.app.chat, chat)
+        to = json.loads(self.call("POST", "/api/choose", {"engine": "chatgpt", "model": None})[1])["chat"]
+        self.assertNotEqual(to, self.chat)
+        self.assertEqual((self.app.shelf.get(to).engine, self.app.shelf.get(to).key[1], self.app.shelf.get(self.chat).engine), ("chatgpt", KEY, "claude"))
         _, body, _ = self.call("GET", "/api/status")
         self.assertNotIn(KEY.encode(), body)
         self.assertTrue(json.loads(body)["engines"][1]["key"])
@@ -905,6 +908,132 @@ class ServerTests(Base):
         self.assertEqual(self.lines("user")[-1]["text"], "Set up my team")
         self.lines("done")
         self.assertEqual(self.logged("in")[0]["message"]["content"], "/initial-setup")
+
+
+class ShelfTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.new()
+        self.addCleanup(lambda: self.app.shelf.shut())
+
+    def new(self, commands=None):
+        """Start the app again on the same folder."""
+        if hasattr(self, "app"):
+            self.app.shelf.shut()
+        self.app = server.App(self.root, commands or {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
+        self.box = self.app.shelf
+
+    def run_(self, chat, text, wait=True):
+        self.assertTrue(chat.send(text))
+        end = time.time() + 8
+        while wait and chat.busy and not chat.waiting and time.time() < end:
+            time.sleep(0.02)
+        return chat
+
+    def states(self):
+        return {c["title"]: c["state"] for c in self.box.list()}
+
+    def test_several_at_once(self):
+        a = self.run_(self.box.draft(), "write")
+        b = self.run_(self.box.draft(), "slow", False)
+        self.box.draft()
+        self.assertEqual(self.states(), {"write": "need", "slow": "busy"})      # an empty chat is not listed
+        a.answer(list(a.waiting)[0], "allow")
+        while a.busy:
+            time.sleep(0.02)
+        self.assertEqual(self.states(), {"write": "", "slow": "busy"})
+        self.assertIsNot(a.proc, b.proc)
+
+    def test_open_again_after_a_restart(self):
+        for engine in ("claude", "chatgpt", "gemini"):
+            self.app.engines.choose(engine, None)
+            c = self.run_(self.box.draft(), "hello from " + engine)
+            before = [(e["type"], e.get("text")) for e in c.events]
+            self.new()
+            again = self.box.get(c.id)
+            self.assertEqual([(e["type"], e.get("text")) for e in again.events], before)
+            self.assertEqual((again.engine, again.free, again.key), (engine, False, None))
+            self.assertIsNone(again.proc)       # reading costs nothing
+            self.run_(again, "more")
+            self.assertEqual(again.events[-1]["type"], "done", again.events)
+        self.assertIn("--resume", self.logged("args")[1])
+        self.assertIn("thread/resume", [m.get("method") for m in self.logged("in")])
+        self.assertIn("session/load", [m.get("method") for m in self.logged("in")])
+        self.assertEqual(len(self.box.list()), 3)
+
+    def test_a_question_left_open_is_closed(self):
+        c = self.run_(self.box.draft(), "write")
+        self.new()
+        again = self.box.get(c.id)
+        self.assertEqual([e["type"] for e in again.events][-3:], ["approve", "answered", "error"])
+        self.assertEqual((again.waiting, again.busy, again.answer(again.events[-2]["id"], "allow")), ({}, False, False))
+
+    def test_files_are_private_and_hold_no_key(self):
+        self.app.engines.set_key("claude", KEY)
+        c = self.run_(self.box.draft(), "my key is " + KEY)
+        f = self.root / "me" / "chats" / (c.id + ".json")
+        self.assertNotIn(KEY, f.read_text())
+        self.assertEqual((stat.S_IMODE(f.stat().st_mode), stat.S_IMODE(f.parent.stat().st_mode)), (0o600, 0o700))
+        self.assertIn("*", (f.parent / ".gitignore").read_text().splitlines())
+        self.assertIn("saved chats", Describer(self.root).off_limits(str(f)))
+
+    def test_delete(self):
+        a, b = self.run_(self.box.draft(), "hello"), self.run_(self.box.draft(), "slow", False)
+        p = b.proc
+        self.assertTrue(self.box.delete(a.id) and self.box.delete(b.id))
+        p.wait(8)
+        time.sleep(0.3)
+        self.assertEqual((self.box.list(), list((self.root / "me" / "chats").glob("*.json")), self.box.get(a.id), self.box.delete(a.id)), ([], [], None, False))
+
+    def test_damaged_and_strange_files_are_left_alone(self):
+        c = self.run_(self.box.draft(), "hello")
+        folder = self.root / "me" / "chats"
+        good, one = folder / (c.id + ".json"), "%08d-0000-4000-8000-000000000000"
+        about = good.read_text().splitlines()[0]
+        for n, text in enumerate(("", "{", "[]", '{"engine": "x"}', about.replace('"claude"', '"../x"'), about + "\n{", about + '\n{"type": "html", "text": "<b>"}\n5')):
+            (folder / (one % n + ".json")).write_text(text)
+        (folder / "notes.json").write_text(about)
+        (folder / (one % 9 + ".json")).symlink_to(good)
+        self.new()
+        self.assertEqual({x["id"] for x in self.box.list()}, {c.id, one % 5, one % 6})
+        self.assertIsNone(self.box.get(one % 5))
+        self.assertEqual([e["type"] for e in self.box.get(one % 6).events], [])
+        for bad in ("../../x", "", one % 9, None):
+            self.assertIsNone(self.box.get(bad))
+        self.assertEqual(len(list(folder.glob("*.json"))), 10)
+
+    def test_a_chat_the_tool_has_lost(self):
+        c = self.run_(self.box.draft(), "hello")
+        c.errors, c.busy = "Error: No conversation found with session ID: 1", True
+        c._done(error="That did not finish.", detail="error_during_execution")
+        self.assertIn("no longer has this chat", c.events[-1]["text"])
+
+    def test_limits(self):
+        chats = [self.run_(self.box.draft(), "hello") for _ in range(shelf.WARM + 2)]
+        programs = [c.proc for c in chats]
+        last = self.box.draft()
+        self.assertTrue(self.box.may_start(last))
+        for p in programs[:2]:
+            p.wait(8)
+        self.assertEqual([c.proc is None for c in chats], [True, True] + [False] * shelf.WARM)
+        self.run_(chats[0], "again")        # a rested chat wakes up
+        self.assertEqual(chats[0].events[-1]["type"], "done")
+        for c in chats:
+            c.busy = True
+        self.assertFalse(self.box.may_start(last))
+        for c in chats:
+            c.busy = False
+
+    def test_who_is_working(self):
+        c = self.box.draft()
+        c.busy = True
+        c._text("Sure.\n→ career-coach: tailoring a CV")
+        self.assertEqual(c.working(), ["career-coach"])
+        c._handle({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t", "name": "Task", "input": {"subagent_type": "reviewer"}}]}})
+        self.assertEqual(c.working(), ["career-coach", "reviewer"])
+        c._handle({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t"}]}})
+        c._text("→ none: a small thing")
+        self.assertEqual(c.working(), [])
 
 
 class CloseTests(Base):
@@ -921,6 +1050,7 @@ class CloseTests(Base):
             c.request("GET", "/api/events", headers={"X-Daedalus-Key": key})
             r = c.getresponse()
             chat = json.loads(r.readline())["chat"]
+            self.addCleanup(lambda f=HERE.parent.parent / "me" / "chats" / (chat + ".json"): f.exists() and f.unlink())
             c2 = http.client.HTTPConnection(host, timeout=5)
             c2.request("POST", "/api/send", json.dumps({"chat": chat, "text": "stuck"}), {"X-Daedalus-Key": key, "Origin": "http://" + host, "Content-Type": "application/json"})
             self.assertEqual(c2.getresponse().status, 200)

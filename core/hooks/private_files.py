@@ -20,6 +20,7 @@ import sys
 import unicodedata
 
 LIST = os.path.join("me", "config", "off-limits.txt")
+CHATS = os.path.join("me", "chats")        # saved by the browser app
 NAMES = re.compile(r"\.env(\..+)?|.+\.env|.+\.(pem|p12|pfx|ppk|jks|keystore|kdbx?|keychain|keychain-db)|id_(rsa|dsa|ecdsa|ed25519)(_sk)?"
                    r"|\.(netrc|pgpass|npmrc|pypirc|git-credentials|htpasswd)|credentials\.json|(service[-_]?account|client[-_]secret).*\.json", re.I)
 FINE = re.compile(r".*\.(example|sample|template)", re.I)
@@ -87,6 +88,8 @@ def why(path, root, listed=None, cwd=None):
                 name = parts[-1]
                 if NAMES.fullmatch(name) and not FINE.fullmatch(name) or name.lower().endswith(".key") and is_key(p) or FOLDERS & {x.lower() for x in parts}:
                     return READS
+                if inside(same(p), same(os.path.realpath(os.path.join(root, CHATS)))):
+                    return "It is one of your saved chats"
                 for off, _, reason in listed:
                     if inside(same(p), off):
                         return reason

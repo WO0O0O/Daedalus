@@ -58,6 +58,8 @@ class AcpChat(RpcChat):
         if self.session and self.can_load:
             self.quiet = True       # it repeats the old messages, which the page already has
             self._call("session/load", dict(where, sessionId=self.session), self._opened)
+        elif self.session:      # never start again without its memory and say nothing
+            self._fail("%s cannot carry on an old chat. You can still read it here. Start a new chat to go on." % self.tool)
         else:
             self._call("session/new", where, self._opened)
 

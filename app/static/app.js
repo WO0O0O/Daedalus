@@ -11,17 +11,54 @@ const thread = $("thread");
 if (location.hash.length > 20) { sessionStorage.setItem("key", location.hash.slice(1)); history.replaceState(null, "", "/"); }
 const headers = { "X-Daedalus-Key": sessionStorage.getItem("key") || "" };
 async function post(path, body) {
-  try { return await fetch("/api/" + path, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ ...body, chat }) }); } catch { return { ok: false, status: 0 }; }
+  try { return await fetch("/api/" + path, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ chat, ...body }) }); } catch { return { ok: false, status: 0 }; }
 }
 
-async function arrive(r) {       // wait until the page is showing the chat that the server has moved to
-  const to = (await r.json()).chat;
-  for (let i = 0; i < 60 && chat !== to; i++) await new Promise((f) => setTimeout(f, 50));
-}
+const arrive = async (r) => show((await r.json()).chat);
 
 // ---- state, rebuilt from the server's events, so a reload loses nothing
-let chat = "", last = 0, busy = false, ready = false, setUp = true, steps = null, live = null;
-const texts = new Map(), asks = new Map();
+let chat = sessionStorage.getItem("chat") || "", chats = [], last = 0, busy = false, ready = false, setUp = true, steps = null, live = null;
+const texts = new Map(), asks = new Map(), typed = new Map();        // typed: what is still in the message box of each chat
+
+function show(id) {     // go to another chat. The one you leave carries on by itself
+  if (id === chat) return;
+  typed.set(chat, $("msg").value); follow(id);
+  $("msg").value = typed.get(id) || ""; stream?.abort();
+}
+function follow(id) { chat = id; sessionStorage.setItem("chat", id); clear(); document.querySelector(".gate")?.remove(); $("chat").hidden = false; start(); drawList(); }
+
+// ---- the sidebar
+const AGO = [["Today", 0], ["Yesterday", 1], ["Last 7 days", 7], ["Older", Infinity]];
+function drawList() {
+  const day = new Date().setHours(0, 0, 0, 0) / 1000, groups = new Map();
+  for (const c of chats) {
+    const days = c.at >= day ? 0 : Math.ceil((day - c.at) / 86400);
+    const g = c.state === "need" ? "Needs you" : AGO.find(([, most]) => days <= most)[0];
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(c);
+  }
+  const at = document.activeElement?.dataset?.chat;
+  $("list").replaceChildren(...["Needs you", ...AGO.map(([g]) => g)].filter((g) => groups.has(g)).flatMap((g) => [el("h2", "", g), ...groups.get(g).map((c) => {
+    const words = c.state === "need" ? "needs you" : c.state === "busy" ? "working" : "";
+    const go = button("it", [el("span", "", c.title), words ? el("i", c.state === "need" ? "dot" : "spin") : null], () => { if (small()) document.body.classList.add("shut"); show(c.id); });
+    go.dataset.chat = c.id; go.setAttribute("aria-label", c.title + (words ? ", " + words : ""));
+    if (c.id === chat) go.setAttribute("aria-current", "page");
+    const bin = button("ib bin", icon("x"), () => remove(c)); bin.setAttribute("aria-label", "Delete " + c.title);
+    return el("div", "chatrow", go, bin);
+  })]));
+  if (at) document.querySelector(`[data-chat="${at}"]`)?.focus();
+}
+async function remove(c) {
+  if (!await sure("Delete “" + c.title + "”? You cannot get it back.", "Keep it", "Delete")) return;
+  const r = await post("delete", { chat: c.id });
+  if (!r.ok) return void say("That chat was not deleted. Try again.");
+  typed.delete(c.id); tell("Deleted");
+}
+function hear(now) {        // the server's list of chats has changed
+  const waited = new Set(chats.filter((c) => c.state === "need").map((c) => c.id));
+  for (const c of now) if (c.state === "need" && !waited.has(c.id) && c.id !== chat) tell("Needs you: " + c.title);
+  chats = now; drawList();
+}
 
 const atEnd = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 90;
 function put(node) { const stick = atEnd(); if (live) live.before(node); else thread.append(node); if (stick) thread.scrollTop = thread.scrollHeight; return node; }
@@ -49,25 +86,23 @@ function refresh() {
   s.setAttribute("aria-label", busy ? "Stop" : "Send");
   s.disabled = !ready || (!busy && !$("msg").value.trim());
   label();
-  $("group").hidden = $("now").hidden = !started;
-  $("state").className = need ? "dot" : busy ? "spin" : "";
-  $("group").textContent = need ? "Needs you" : "This chat";
   $("sugg").hidden = started || setUp || !ready;
-  document.title = (need ? "(" + asks.size + ") " : "") + "Daedalus";
+  const wait = chats.filter((c) => c.state === "need" && c.id !== chat).length + (need ? 1 : 0);
+  document.title = (wait ? "(" + wait + ") " : "") + "Daedalus";
 }
 function clear() {
   shutSure(false);
   thread.replaceChildren(); texts.clear(); asks.clear(); steps = null; live = null; busy = false; last = 0;
-  $("title").textContent = ""; $("name").textContent = "New chat";
+  $("title").textContent = "";
 }
 
 // ---- a small question in the page, never a browser pop-up
 let shutSure = () => {};
-function sure(text) {
+function sure(text, no, yes) {
   shutSure(false); shutMenu();
   if (small()) document.body.classList.add("shut");
   return new Promise((then) => {
-    const keep = button("b", "Keep this chat", () => shutSure(false)), strip = el("div", "sure", el("p", "", text), el("div", "go", keep, button("b k", "Start new chat", () => shutSure(true))));
+    const keep = button("b", no, () => shutSure(false)), strip = el("div", "sure", el("p", "", text), el("div", "go", keep, button("b k", yes, () => shutSure(true))));
     strip.setAttribute("role", "group"); strip.setAttribute("aria-label", text);
     strip.onkeydown = (k) => { if (k.key === "Escape") shutSure(false); };
     shutSure = (yes) => { shutSure = () => {}; const here = strip.contains(document.activeElement); strip.remove(); if (here) $("msg").focus(); then(yes); };
@@ -78,10 +113,11 @@ function sure(text) {
 }
 
 const note = (name, text) => el("div", "res", icon(name), text);
+function say(t) { if (thread.childElementCount) put(note("x", t)); else { $("hint").hidden = false; $("hint").textContent = t; } tell(t); }      // a problem, in words, in the page
 const on = {
   user(e) {
     shutSure(false);        // sending a message is a way to say keep
-    if (!$("title").textContent) $("title").textContent = $("name").textContent = e.text.slice(0, 60);
+    if (!$("title").textContent) $("title").textContent = e.text.slice(0, 60);
     endSteps(); put(el("div", "u", el("div", "", e.text))); busy = true; working(true); thread.scrollTop = thread.scrollHeight;
   },
   delta(e) {
@@ -173,7 +209,7 @@ function label() {
 async function models() {
   const id = ai.id;
   if (!lists.has(id)) {
-    const got = await (await fetch("/api/models", { headers })).json();
+    const got = await (await fetch("/api/models?chat=" + chat, { headers })).json();
     if (id !== ai.id || got.engine !== id) return { models: [], trouble: "" };
     if (got.models.length) lists.set(id, got); else return got;
     label();
@@ -182,10 +218,8 @@ async function models() {
 }
 async function choose(engine, id) {
   shutMenu();
-  const other = engine !== ai.id;
-  if (other && thread.childElementCount && !await sure(ais.find((e) => e.id === engine).name + " starts a new chat. It ends this one, and you cannot reopen it.")) return;
   const r = await post("choose", { engine, model: id });
-  if (!r.ok) { const t = "That did not change. Try again when the reply has finished."; if (thread.childElementCount) put(note("x", t)); return void tell(t); }
+  if (!r.ok) return say("That did not change. Try again when the reply has finished.");
   await arrive(r); $("dlg").close(); await start(); tell("Now using " + (id ? nameOf(id) : ai.name));
 }
 let shutMenu = () => {};
@@ -226,7 +260,7 @@ function keyForm(e) {
   const save = async (key) => {
     const r = await post("key", { engine: e.id, key }); input.value = "";
     if (!r.ok) { wrong.textContent = "That does not look like a key. Copy it again, without spaces."; return; }
-    await arrive(r); lists.delete(e.id); $("dlg").close(); await start(); tell(key ? "Key added" : "Key removed");
+    lists.delete(e.id); await arrive(r); $("dlg").close(); await start(); tell(key ? "Key added" : "Key removed");
   };
   input.onkeydown = (k) => { if (k.key === "Enter") save(input.value.trim()); };
   dialog(el("h2", "", "Your own " + e.maker + " key"), el("p", "soft", e.maker + " charges your account for what you use. The key goes only to " + e.tool + " on this computer. It is kept until you stop Daedalus, and never saved."),
@@ -244,9 +278,10 @@ function gate(title, lines, again) {
 }
 const aiList = (skip) => el("div", "ais", ais.filter((e) => e.id !== skip).map((e) => el("div", "", el("span", "", e.name, el("small", "", (e.tool === "Gemini CLI" ? "Experimental. " : "") + "With " + e.plan + (e.can_key ? ", or your own key" : ""))), e.installed ? button("b", "Use " + e.name, () => choose(e.id, null)) : button("b", "Set up", () => help(e)))));
 async function status() {
-  const r = await fetch("/api/status", { headers });
+  const of = chat, r = await fetch("/api/status?chat=" + of, { headers });
   if (r.status === 403) return gate("Open Daedalus from its link", [el("p", "", "For your safety this page only opens from the private link shown in the window where you started Daedalus. Copy that link and open it here.")]);
   const s = await r.json();
+  if (of !== chat) return null;       // you have moved to another chat since
   ais = s.engines; ai = ais.find((e) => e.id === s.engine); model = s.model;
   return s;
 }
@@ -255,8 +290,9 @@ async function start() {
   let s;
   try { s = await status(); } catch { return gate("Daedalus is not running", [el("p", "", "Start it again in its window, then open the new link.")]); }
   if (!s) return;
-  if (!ai.installed) return gate("Which AI do you want to use?", [el("p", "", "Daedalus works with an AI tool on your computer. Set up one of these to start."), aiList()], true);
-  if (ai.signed_in === false) {
+  const old = thread.childElementCount || chats.some((c) => c.id === chat);        // an old chat can always be read
+  if (!old && !ai.installed) return gate("Which AI do you want to use?", [el("p", "", "Daedalus works with an AI tool on your computer. Set up one of these to start."), aiList()], true);
+  if (!old && ai.signed_in === false) {
     return gate(ai.sign_in ? "Sign in to " + ai.name : "Add a key for " + ai.name, [
       ai.sign_in ? el("ol", "", el("li", "", "Open a new terminal window."), el("li", "", "Type ", el("code", "", ai.sign_in), " and press Enter."), el("li", "", "Follow the steps, then come back here.")) : el("p", "", ai.tool + " works with a Gemini API key. To use a Google account instead, install Antigravity CLI from ", outside("https://antigravity.google/docs/cli"), "."),
       ai.can_key ? el("p", "", button("link", "Use your own " + ai.maker + " key", () => keyForm(ai))) : "", el("p", "or", "Or use another AI"), aiList(ai.id)], true);
@@ -269,16 +305,16 @@ async function start() {
   refresh();
   if (!setUp) { $("sugg").hidden = false; $("sugg").append(button("b k", "Set up my team", () => post("setup", {}))); }
   if (!small() && !$("dlg").open) $("msg").focus();
-  if (!streaming) listen();
   if (!lists.has(ai.id)) models().catch(() => {});
 }
 
-let streaming = false;
+let streaming = false, stream = null;
 async function listen() {
   streaming = true;
   for (let wait = 500; ; wait = Math.min(wait * 2, 8000)) {
+    const mine = stream = new AbortController();
     try {
-      const r = await fetch(`/api/events?chat=${encodeURIComponent(chat)}&after=${last}`, { headers });
+      const r = await fetch(`/api/events?chat=${encodeURIComponent(chat)}&after=${last}`, { headers, signal: mine.signal });
       if (r.status === 403) { streaming = false; return void status(); }
       if (!r.ok) throw new Error();
       document.querySelector(".gone")?.remove();
@@ -286,19 +322,21 @@ async function listen() {
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
       for (let left = ""; ;) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done || mine.signal.aborted) break;
         const lines = (left + value).split("\n");
         left = lines.pop();
         for (const l of lines) if (l) take(JSON.parse(l));
         refresh();
       }
     } catch { /* try again below */ }
+    if (mine.signal.aborted) { wait = 250; continue; }        // on to another chat, at once
     if (!document.querySelector(".gone") && wait > 500) document.querySelector(".bar").append(el("span", "gone sm soft", "Not connected. Is Daedalus still running?"));
     await new Promise((f) => setTimeout(f, wait));
   }
 }
 function take(e) {
-  if (e.type === "chat") { if (chat !== e.chat) { chat = e.chat; clear(); if (!setUp) start(); } return; }
+  if (e.type === "chat") return void follow(e.chat);
+  if (e.type === "list") return void hear(e.chats);
   if (e.n <= last) return;
   last = e.n; on[e.type]?.(e);
 }
@@ -313,12 +351,11 @@ $("box").onsubmit = async (e) => {
   if (!text || !ready) return;
   $("msg").value = ""; refresh();
   const r = await post("send", { text });
-  if (!r.ok && !$("msg").value) { $("msg").value = text; if (thread.childElementCount) put(note("x", "That was not sent. Try again.")); else { $("hint").hidden = false; $("hint").textContent = "That was not sent. Try again."; } refresh(); }
+  if (!r.ok) { if (!$("msg").value) $("msg").value = text; say(r.status === 429 ? (await r.json()).error : "That was not sent. Try again."); refresh(); }
 };
 $("pick").onclick = openMenu;
 $("dlg").onclick = (e) => { if (e.target === $("dlg")) $("dlg").close(); };
 $("new").onclick = async () => {
-  if ((busy || asks.size) && !await sure("Start a new chat? It stops this one, and you cannot reopen it.")) return;
   const r = await post("new", {}); if (r.ok) await arrive(r); if (small()) document.body.classList.add("shut"); $("msg").focus();
 };
 $("close").onclick = $("veil").onclick = () => document.body.classList.add("shut");
@@ -336,4 +373,4 @@ look(localStorage.getItem("look") || "System");
 $("mark").append(icon("mark"), "Daedalus"); $("new").append(icon("edit"), el("span", "", "New chat"));
 $("close").append(icon("side")); $("open").append(icon("side"));
 if (small()) document.body.classList.add("shut");
-refresh(); start();
+refresh(); listen(); if (chat) start();       // with no chat yet, the server names one and we start then

@@ -8,14 +8,14 @@ import hmac
 import json
 import re
 import secrets
-import shutil
-import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import chat as shared
 import engines
+import shelf
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -27,46 +27,36 @@ HEADERS = {
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
     "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin"}
-BODY_MAX, TEXT_MAX, BEAT = 400000, 100000, 15
+BODY_MAX, TEXT_MAX, BEAT = 400000, 100000, 15       # BEAT: seconds between signs of life
+LOOK = 0.7          # how often an open page hears about the other chats
 
 
 class App:
     def __init__(self, root=ROOT, commands=None, model=None):
         shared.sweep()
         self.root, self.key = Path(root), secrets.token_urlsafe(32)
-        self.engines, self.lock = engines.Engines(root, commands, model), threading.Lock()
-        self.chat = self.engines.chat()
+        self.engines = engines.Engines(root, commands, model)
+        self.shelf = shelf.Shelf(root, self.engines)
 
-    def new_chat(self):
-        with self.lock:
-            old, self.chat = self.chat, self.engines.chat()
-        old.close()
+    def choose(self, chat, engine, model):
+        """The chat to show next, or None. Another model carries on in this chat. Another AI needs a new one, because they cannot share a chat."""
+        if chat.used and engine == chat.engine:
+            return chat if not chat.busy and self.engines.choose(engine, model) and chat.set_model(model) else None
+        return self.shelf.draft() if self.engines.choose(engine, model) else None
 
-    def choose(self, engine, model):
-        """Another model carries on in this chat. Another AI starts a new one, because they cannot share a chat."""
-        same = engine == self.engines.current
-        if self.chat.busy or not self.engines.choose(engine, model):
-            return False
-        if same and self.chat.used:
-            return self.chat.set_model(model)
-        self.new_chat()
-        return True
-
-    def set_key(self, engine, key):
+    def set_key(self, chat, engine, key):
         if not self.engines.set_key(engine, key):
-            return False
-        if engine == self.engines.current and not self.chat.used:
-            self.new_chat()
-        return True
+            return None
+        return chat if chat.used else self.shelf.draft()
 
-    def status(self):
-        if not self.chat.command:
-            self.chat.command = self.engines.command(self.engines.current)     # installed after we started
+    def status(self, chat=None):
+        if chat and not chat.command:
+            chat.command = self.engines.command(chat.engine)     # installed after we started
         try:
             text = (self.root / "me" / "AGENTS.md").read_text(encoding="utf-8")
         except OSError:
             text = ""
-        return dict(self.engines.status(), setup_done=bool(re.search(r"^\W*setup:\W*done\b", text, re.M | re.I)))
+        return dict(self.engines.status((chat.engine, chat.model) if chat else None), setup_done=bool(re.search(r"^\W*setup:\W*done\b", text, re.M | re.I)))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -110,12 +100,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in FILES:
             name, kind = FILES[url.path]
             return self._reply(200, (HERE / "static" / name).read_bytes(), kind)
-        if url.path == "/api/status":
-            return self._reply(200, self.server.app.status())
-        if url.path == "/api/models":
-            return self._reply(200, self.server.app.engines.models())
+        app, q = self.server.app, parse_qs(url.query)
+        if url.path in ("/api/status", "/api/models"):
+            chat = app.shelf.get(q.get("chat", [""])[0])
+            return self._reply(200, app.status(chat) if url.path == "/api/status" else app.engines.models((chat.engine, chat.model) if chat else None))
         if url.path == "/api/events":
-            q = parse_qs(url.query)
             after = q.get("after", ["0"])[0]
             return self._stream(q.get("chat", [""])[0], int(after) if re.fullmatch(r"\d{1,9}", after) else 0)
         return self._reply(404, {"error": "not found"})
@@ -126,16 +115,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
         self._common()
         try:
+            box, shown, beat = self.server.app.shelf, None, time.time()
             while not self.server.closing:
-                chat = self.server.app.chat
-                if chat.id != chat_id:
-                    chat_id, after = chat.id, 0
+                chat = box.get(chat_id)
+                if not chat:        # a new page, or a chat that has been deleted
+                    chat, after = box.draft(), 0
+                    chat_id = chat.id
                     self._line({"type": "chat", "chat": chat.id})
-                events = chat.after(after, BEAT)
+                now = box.list()
+                if now != shown:
+                    shown = now
+                    self._line({"type": "list", "chats": now})
+                    self.wfile.flush()
+                events = chat.after(after, LOOK)
                 for e in events:
                     self._line(e)
                     after = e["n"]
-                if not events:
+                if time.time() - beat > BEAT:
+                    beat = time.time()
                     self.wfile.write(b"\n")
                 self.wfile.flush()
         except OSError:
@@ -160,22 +157,26 @@ class Handler(BaseHTTPRequestHandler):
             return self._reply(400, {"error": "bad request"})
         app, path = self.server.app, self.path
         if path == "/api/new":
-            app.new_chat()
-            return self._reply(200, {"ok": True, "chat": app.chat.id})
+            return self._reply(200, {"ok": True, "chat": app.shelf.draft().id})
+        chat = app.shelf.get(body["chat"]) if isinstance(body.get("chat"), str) else None
+        if not chat:
+            return self._reply(409, {"error": "that chat has ended"})
+        if path == "/api/delete":
+            ok = app.shelf.delete(chat.id)
+            return self._reply(200 if ok else 409, {"ok": ok})
         if path in ("/api/choose", "/api/key"):
             engine, model = body.get("engine"), body.get("model")
-            ok = isinstance(engine, str) and (app.set_key(engine, body.get("key")) if path == "/api/key" else (model is None or isinstance(model, str)) and app.choose(engine, model))
-            return self._reply(200 if ok else 409, {"ok": bool(ok), "chat": app.chat.id})
-        chat = app.chat
-        if body.get("chat") != chat.id:
-            return self._reply(409, {"error": "that chat has ended"})
+            to = isinstance(engine, str) and (app.set_key(chat, engine, body.get("key")) if path == "/api/key" else (model is None or isinstance(model, str)) and app.choose(chat, engine, model))
+            return self._reply(200 if to else 409, {"ok": bool(to), "chat": (to or chat).id})
+        if path in ("/api/send", "/api/setup") and not app.shelf.may_start(chat):
+            return self._reply(429, {"error": "%d chats are working. Wait until one has finished." % shelf.BUSY_MAX})
         if path == "/api/send":
             text = body.get("text")
             if not isinstance(text, str) or not text.strip() or len(text) > TEXT_MAX:
                 return self._reply(400, {"error": "bad request"})
             ok = bool(chat.command) and chat.send(text)
         elif path == "/api/setup":
-            ok = bool(chat.command) and chat.send(engines.ABOUT[app.engines.current]["setup"], shown="Set up my team")
+            ok = bool(chat.command) and chat.send(engines.ABOUT[chat.engine]["setup"], shown="Set up my team")
         elif path == "/api/answer":
             ok = isinstance(body.get("id"), str) and chat.answer(body["id"], body.get("choice"), body.get("answers"))
         elif path == "/api/stop":
@@ -201,13 +202,5 @@ class Server(ThreadingHTTPServer):
 
     def shut(self):
         self.closing = True
-        old = self.app.chat
-        old.close()
-        if old.proc:
-            try:
-                old.proc.wait(6)
-            except Exception:
-                pass
-        if old.private:
-            shutil.rmtree(old.private, ignore_errors=True)
+        self.app.shelf.shut()
         self.server_close()

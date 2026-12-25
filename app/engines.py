@@ -40,7 +40,12 @@ def find(engine):
     return None
 
 
+MODEL = re.compile(r"[A-Za-z0-9][\w.:/\[\]-]{0,99}")
+
+
 class Engines:
+    ORDER = ORDER
+
     def __init__(self, root, commands=None, model=None):
         self.root, self.commands = Path(root), commands
         self.keys, self.lists, self.lock = {}, {}, threading.Lock()
@@ -49,7 +54,7 @@ class Engines:
         try:
             got = json.loads(self.saved.read_text(encoding="utf-8"))
             if got.get("engine") in ORDER:
-                now = (got["engine"], got["model"] if isinstance(got.get("model"), str) and re.fullmatch(r"[A-Za-z0-9][\w.:/\[\]-]{0,99}", got["model"]) else None)
+                now = (got["engine"], self.model_name(got.get("model")))
         except (OSError, ValueError, AttributeError):
             pass
         self.pick = (now[0], model or now[1])       # always read and replaced as one, so a tool never meets another tool's model or key
@@ -62,6 +67,15 @@ class Engines:
     def model(self):
         return self.pick[1]
 
+    @staticmethod
+    def model_name(m):
+        return m if isinstance(m, str) and MODEL.fullmatch(m) else None
+
+    def key(self, engine):
+        """(variable name, key) for a key typed in the app, or None."""
+        key = self.keys.get(engine) if self.can_key(engine) else None
+        return (ABOUT[engine]["key"], key) if key else None
+
     def command(self, engine):
         return self.commands.get(engine) if self.commands is not None else find(engine)
 
@@ -72,8 +86,8 @@ class Engines:
 
     def chat(self, pick=None):
         engine, model = pick or self.pick
-        a, key = ABOUT[engine], self.keys.get(engine) if self.can_key(engine) else None
-        chat = a["chat"](self.root, self.command(engine), model, (a["key"], key) if key else None)
+        chat = ABOUT[engine]["chat"](self.root, self.command(engine), model, self.key(engine))
+        chat.engine = engine
         chat.refused = lambda m: self._keep(engine, m) if self.current == engine else None
         return chat
 
@@ -113,19 +127,21 @@ class Engines:
             return codex.signed_in(command)
         return None if "agy" in os.path.basename(command) or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") else False
 
-    def status(self):
+    def status(self, pick=None):
+        """What the page shows for one chat: its AI and model, and what else could be used."""
+        now, model = pick or self.pick
         out = []
         for e in ORDER:
             a, command = ABOUT[e], self.command(e)
             old = bool(command) and e == "gemini" and "agy" not in os.path.basename(command)
             out.append({"id": e, "name": a["name"], "maker": a["maker"], "tool": "Gemini CLI" if old else a["tool"], "install": a["install"], "plan": a["plan"],
                         "sign_in": "" if old else a["sign_in"], "installed": bool(command), "key": e in self.keys, "can_key": self.can_key(e),
-                        "signed_in": self.signed_in(e) if command and e == self.current else None})
-        return {"engines": out, "engine": self.current, "model": self.model}
+                        "signed_in": self.signed_in(e) if command and e == now else None})
+        return {"engines": out, "engine": now, "model": model}
 
-    def models(self, wait=30):
+    def models(self, pick=None, wait=30):
         """The models this account can use, from the tool itself. Asked once, then remembered."""
-        engine, model = self.pick
+        engine, model = pick or self.pick
         with self.lock:
             if self.lists.get(engine):
                 return {"engine": engine, "models": self.lists[engine], "model": model, "trouble": ""}

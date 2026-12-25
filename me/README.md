@@ -15,6 +15,7 @@ me/
   config/skills-off.txt  Starter skills you switched off, one name per line (optional)
   agents/            your agents (copied and customised from core/library/)
   skills/            your skills (your own, or copied from core/library/skills/)
+  chats/             chats saved by the browser app (never in a backup)
   domains/<name>/    your files, by domain (overview.md, inbox/, progress or status files)
 ```
 

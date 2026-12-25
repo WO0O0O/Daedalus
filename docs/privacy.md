@@ -4,6 +4,7 @@
 
 - Everything personal is in one folder, `me/`: your profile, agents, notes and files. Git ignores it, so it is not uploaded with the rest.
 - The maker of Daedalus cannot see your files or your chats. Nothing is sent to them. GitHub counts downloads, without names. They only see you if you star or fork the project, or open an issue.
+- The browser app saves your chats in `me/chats/`. They never go into a private backup, and agents may not open them. Deleting a chat removes it there. The AI tool (Claude Code, Codex or Antigravity) keeps its own copy, by its own rules.
 - Updates never change `me/`.
 
 ## What leaves it
@@ -27,6 +28,8 @@ This is how the browser app works with Claude, and with Gemini through Antigravi
 - **ChatGPT** reads files with commands. The app puts a warning on the card when a command names a private file. In our tests every command asked, but Codex may run a simple reading command without asking.
 - **The older Gemini CLI** has no block on reading. Do not use it with private files in this folder.
 - **In a terminal,** your tool's own settings decide what asks. The block works in Claude Code and Antigravity CLI. In Codex and OpenCode it is only a written rule.
+
+Your saved chats are blocked in the same way as the off-limits list.
 
 **Files that usually hold passwords or keys:** `.env`, key files (`.pem`, `.key`, `.p12`, `id_rsa` and similar), password stores (`.kdbx`, keychains), `credentials.json`, `.netrc`, and anything in `.ssh`, `.aws`, `.gnupg`, `.kube` or `.azure`.
 

@@ -6,6 +6,7 @@ page. Events are kept in memory, so a page that reloads gets everything back. St
 import json
 import os
 import queue
+import re
 import shutil
 import signal
 import subprocess
@@ -17,6 +18,8 @@ import uuid
 from describe import Describer, visible
 
 STOP_WAIT = 10
+LOST = re.compile(r"no conversation found|no rollout found|session not found", re.I)
+HANDS = re.compile(r"^\s*→ ([a-z][a-z0-9-]{0,60}):", re.M)      # "→ career-coach: tailoring a CV" (AGENTS.md, Routing)
 HOME = "daedalus-home-"
 SAID_NO = "The user said no. Do not look for another way to do the same thing. Ask what they want instead."
 
@@ -53,6 +56,8 @@ class Chat:
         self.waiting, self.block, self.blocks, self.free = {}, None, 0, False
         self.errors, self.outbox, self.private = "", None, None
         self.before, self.refused = None, None      # the model to go back to, and who to tell
+        self.engine, self.title, self.at, self.keep = "", "", time.time(), None     # keep: saves the chat
+        self.session, self.named, self.helpers = None, "", {}       # helpers: the agents at work, {id: name}
 
     # ---- what each tool's file fills in
     def _args(self):
@@ -82,6 +87,38 @@ class Chat:
     def _switch(self, model):
         """Tell a running program to use another model."""
 
+    # ---- saving and opening again
+    def about(self):
+        return {"engine": self.engine, "model": self.model, "title": self.title, "session": self.session or "", "at": self.at}
+
+    def restore(self, chat_id, about, events):
+        """Become a saved chat. What was allowed in it is not remembered, so it asks again."""
+        self.id, self.title, self.at, self.session, self.used = chat_id, about["title"], about["at"], about["session"] or None, True
+        self.events, self.count = events, len(events)
+        answered = {e.get("id") for e in events if e["type"] == "answered"}
+        for e in [e for e in events if e["type"] in ("approve", "question") and e.get("id") not in answered]:
+            self.emit("answered", id=e.get("id"), ok=False, how="No longer needed")
+        if events and self.events[-1]["type"] not in ("done", "error", "notice"):
+            self.emit("error", text="Daedalus closed before this finished. Send a message to carry on.", detail="")
+
+    def working(self):
+        """The agents at work now, by name. Only what the tool or the reply itself has said."""
+        return sorted(set(self.helpers.values()) | ({self.named} if self.named else set()))
+
+    def warm(self):
+        with self.cond:
+            try:
+                self._start()
+            except OSError:
+                pass        # the first message will say so
+
+    def rest(self):
+        """End the program of a quiet chat. The next message starts it again, with its memory."""
+        with self.cond:
+            if self.proc and not self.busy and not self.waiting:
+                p, self.proc = self.proc, None      # forget it first, so a message sent now starts a new one
+                self._kill(p)
+
     # ---- events
     def _clean(self, v):
         """Take the user's key out of anything a program prints. A key split across two pieces of a live reply can slip by."""
@@ -95,6 +132,11 @@ class Chat:
         with self.cond:
             self.count += 1
             self.events.append(dict(self._clean(more) if self.key else more, type=kind, n=self.count))
+            if kind == "user" and not self.title:
+                self.title = " ".join(self.events[-1]["text"].split())[:60]
+            if kind in ("user", "approve", "question", "answered", "done", "error") and self.keep:
+                self.at = time.time()
+                self.keep(self)
             self.cond.notify_all()
 
     def after(self, n, wait):
@@ -117,10 +159,15 @@ class Chat:
         done, self.block = self.block, None
         self.events = [e for e in self.events if not (e["type"] == "delta" and e["block"] == done)]
         self.emit("text", block=done, text=text)
+        said = HANDS.findall(text)
+        if said:
+            self.named = "" if said[-1] == "none" else said[-1]
 
     def _done(self, stopped=False, error=None, detail=""):
         self._withdraw()
-        self.busy, self.stopping, self.block = False, False, None
+        self.busy, self.stopping, self.block, self.named, self.helpers = False, False, None, "", {}
+        if error and LOST.search(str(detail) + self.errors):
+            error, detail = "%s no longer has this chat, so it cannot carry on. You can still read it here. Start a new chat to go on." % self.tool, ""
         if error:
             self.emit("error", text=error, detail=visible(detail)[:2000])
         else:

@@ -11,7 +11,7 @@ class RpcChat(Chat):
 
     def __init__(self, *args, **more):
         super().__init__(*args, **more)
-        self.calls, self.number, self.ready, self.pending, self.session, self.models = {}, 0, False, None, None, None
+        self.calls, self.number, self.ready, self.pending, self.models = {}, 0, False, None, None
         self.trouble, self.first = "", None        # first: the model it started with
 
     def _call(self, method, params, then=None):
