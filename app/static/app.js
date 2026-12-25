@@ -2,6 +2,7 @@ import { icon } from "/icons.js";
 import { markdown } from "/markdown.js";
 import { COLOUR, COSTUMES, HAIR, ROOM, SKIN, STATE_WORDS, WORLDS, figure, look as dress, stage } from "/world.js";
 import { TIP, able, listen as hearing } from "/voice.js";
+import { guide } from "/intro.js";
 import { welcome } from "/welcome.js";
 
 const $ = (id) => document.getElementById(id);
@@ -29,7 +30,7 @@ function show(id) {     // go to another chat. The one you leave carries on by i
   typed.set(chat, $("msg").value); follow(id);
   $("msg").value = typed.get(id) || ""; stream?.abort();
 }
-function follow(id) { hush(); chat = id; sessionStorage.setItem("chat", id); clear(); document.querySelector(".gate")?.remove(); $("chat").hidden = false; start(); drawList(); }
+function follow(id) { hush(); chat = id; sessionStorage.setItem("chat", id); clear(); document.querySelector(".gate")?.remove(); $("chat").hidden = greeting; start(); drawList(); }
 
 // ---- the sidebar
 const AGO = [["Today", 0], ["Yesterday", 1], ["Last 7 days", 7], ["Older", Infinity]];
@@ -257,7 +258,7 @@ async function visit() {
   scene ||= stage($("stage"), (id) => { picked = id; every = false; drawTeam(); $("person").scrollIntoView({ block: "nearest" }); });
   drawTeam(); scene.play(true);
 }
-function leave() { if ($("world").hidden) return; $("world").hidden = true; document.body.classList.remove("away"); $("team").removeAttribute("aria-current"); scene?.play(false); drawList(); }
+function leave() { if (document.body.classList.contains("touring")) leaveTour(); if ($("world").hidden) return; $("world").hidden = true; document.body.classList.remove("away"); $("team").removeAttribute("aria-current"); scene?.play(false); drawList(); }
 
 // ---- speaking instead of typing
 let quiet = null;       // stops the microphone that is on
@@ -286,8 +287,22 @@ async function greet() {
     get: async (path) => (await fetch("/api/" + path, { headers })).json(),
     use: async (id) => { const r = await post("choose", { engine: id, model: null }); if (r.ok) await arrive(r); },
     skip: () => { later = true; end(); },
-    done: async (talkNow) => { const r = await post("new", {}); if (r.ok) await arrive(r); later = true; await end(); if (talkNow) await post("setup", {}); } });
+    night, flip: () => look(night() ? "Light" : "Dark"),
+    done: async (what, people) => { const r = await post("new", {}); if (r.ok) await arrive(r); later = true; await end(); if (what === "guide") tour(people, true); } });
 }
+const night = () => document.documentElement.dataset.theme === "dark";
+/** The little guide. fresh: straight after setup, so it ends with the offer to get to know them. */
+async function tour(people, fresh = false) {
+  leave(); hush(); shutMenu(); shutSure(false); if (small()) document.body.classList.add("shut");
+  if (!people) { try { people = (await (await fetch("/api/team", { headers })).json()).agents.filter((a) => a.yours).map((a) => a.id); } catch { people = []; } }
+  greeting = true; $("chat").hidden = true; $("welcome").hidden = false; document.body.classList.add("touring");
+  const end = async () => { greeting = false; document.body.classList.remove("touring"); $("welcome").hidden = true; $("welcome").onkeydown = null; $("welcome").replaceChildren(); $("chat").hidden = false; await start(); };
+  leaveTour = end;
+  guide($("welcome"), { el, button, people, fresh, ai: ai?.maker || "the AI company you chose",
+    talk: async (text) => { const r = await post("new", {}); if (r.ok) await arrive(r); await end(); $("msg").value = text; refresh(); $("msg").focus(); },
+    done: async (ask) => { await end(); if (ask) { const r = await post("new", {}); if (r.ok) await arrive(r); await post("setup", {}); } } });
+}
+let leaveTour = null;
 
 // ---- which AI and which model
 let ais = [], ai = null, model = null;
@@ -383,7 +398,7 @@ async function checkSetup() { try { const s = await status(); if (s) { setUp = s
 async function start() {
   let s;
   try { s = await status(); } catch { return gate("Daedalus is not running", [el("p", "", "Start it again in its window, then open the new link.")]); }
-  if (!s || greeting) return;
+  if (!s || greeting) return void (s && (ready = true));
   if (s.new_here && !later) return void greet();
   const old = thread.childElementCount || chats.some((c) => c.id === chat);        // an old chat can always be read
   if (!old && !ai.installed) return gate("Which AI do you want to use?", [el("p", "", "Daedalus works with an AI tool on your computer. Set up one of these to start."), aiList()], true);
@@ -470,6 +485,7 @@ look(localStorage.getItem("look") || "System");
 able().then((a) => { if (a === "no") return; const m = micFor($("msg"), (t) => { $("heard").hidden = !t; $("heard").textContent = t; }); m.id = "mic"; $("mic").replaceWith(m); });
 $("mark").append(icon("mark"), "Daedalus"); $("new").append(icon("edit"), el("span", "", "New chat"));
 $("team").append(icon("team"), el("span", "", "Your team")); $("team").onclick = visit;
+$("how").append(icon("ask"), el("span", "", "How it works")); $("how").onclick = () => tour();
 $("close").append(icon("side")); $("open").append(icon("side"));
 if (small()) document.body.classList.add("shut");
 refresh(); listen(); if (chat) start();       // with no chat yet, the server names one and we start then

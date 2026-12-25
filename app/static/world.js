@@ -29,11 +29,11 @@ export const COSTUMES = {
 export const WORLDS = { myth: "Greek myths", quest: "Fantasy quest", space: "Space crew" };
 export const STATE_WORDS = { work: "Working", need: "Needs you", rest: "Free" };
 
-const shade = (h, k) => "#" + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * k))).toString(16).padStart(2, "0")).join("");
+export const shade = (h, k) => "#" + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * k))).toString(16).padStart(2, "0")).join("");
 const TAU = Math.PI * 2;
 
 // ---- paper: each shape has a soft edge below it, as if it were cut out and laid on top
-function pen(c) {
+export function pen(c) {
   const cut = (fill, d, lift = 1.5) => {
     if (lift) { c.save(); c.translate(lift * 0.7, lift); c.fillStyle = "rgba(50,34,20,.2)"; c.beginPath(); d(); c.fill(); c.restore(); }
     c.fillStyle = fill; c.beginPath(); d(); c.fill();
@@ -187,7 +187,7 @@ const PLACES = {
   },
 };
 const TABLE = { myth: ["#b98a5a", "#efe0bd"], quest: ["#8a5f3c", "#e8d3a2"], space: ["#8f9ba3", "#7fd3e6"] };
-function desk(c, world, busy, t) {      // drawn in front of whoever works at it
+export function desk(c, world, busy, t) {      // drawn in front of whoever works at it
   const p = pen(c), [wood, sheet] = TABLE[world];
   p.box(shade(wood, 0.82), 20, -20, 6, 22, 1); p.box(shade(wood, 0.82), 68, -20, 6, 22, 1); p.box(wood, 12, -28, 70, 8, 3, 2);
   if (world === "space") { p.box("#2c3440", 34, -50, 32, 22, 3); p.box(busy ? sheet : "#465564", 37, -47, 26, 15, 1, 0); if (busy) p.line("#fff", 1.6, () => { for (let i = 0; i < 3; i++) { p.c.moveTo(40, -43 + i * 4); p.c.lineTo(44 + ((t * 9 + i * 7) % 16), -43 + i * 4); } }); }

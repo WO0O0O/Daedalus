@@ -25,7 +25,8 @@ ROOT = HERE.parent
 FILES = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
          "/markdown.js": ("markdown.js", "text/javascript"), "/icon.svg": ("icon.svg", "image/svg+xml"), "/icons.js": ("icons.js", "text/javascript"),
          "/world.js": ("world.js", "text/javascript"),
-         "/welcome.js": ("welcome.js", "text/javascript"), "/voice.js": ("voice.js", "text/javascript")}
+         "/welcome.js": ("welcome.js", "text/javascript"), "/voice.js": ("voice.js", "text/javascript"),
+         "/intro.js": ("intro.js", "text/javascript")}
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

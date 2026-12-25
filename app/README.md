@@ -19,7 +19,7 @@ python3 app
 
 Run it in the Daedalus folder. Your browser opens by itself. Keep the terminal window open, and press Ctrl+C there to stop.
 
-New here? The first pages show which AI tools you have and what they cost, ask a few questions, and let you choose your team. The app builds it itself, in about a second: no AI is used and there is nothing to approve.
+New here? A small paper world opens first: press the people, the sun or the sky. The next pages show which AI tools you have and what they cost, ask a few questions, and let you choose your team. The app builds it itself, in about a second: no AI is used and there is nothing to approve.
 
 ## What it does
 
@@ -31,6 +31,7 @@ New here? The first pages show which AI tools you have and what they cost, ask a
 - Some cards also offer to allow the same thing for the rest of the chat. It lasts until you stop the app at most, and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
 - **Your team** shows your agents as small paper people in one of three worlds: Greek myths, a fantasy quest or a space crew. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, or change their costume and colours. The same facts are in words below the picture.
+- **How it works**, in the sidebar, is a guide of six short pages with moving pictures. It also follows setup. Click through it, use the arrow keys, or skip it.
 - Light, dark or the same as your computer.
 
 The team view shows an agent as working when the AI tool or the reply names it. When nobody is named, the work belongs to the Guide, the AI that you talk to. An agent that the reply names is shown as working until the reply ends. If a chat names two agents and waits for you, both have a hand up, because the app cannot tell which one asked.
@@ -57,6 +58,7 @@ Not here yet: adding files, and a page for your files.
 | `engines.py` | Which tools are installed, the choice you made, and keys in memory |
 | `chat.py` | One chat with any tool: events, approvals, stopping |
 | `claude.py`, `codex.py`, `acp.py` | One file for each way of talking: Claude Code, Codex's app-server, and the Agent Client Protocol for Gemini. `rpc.py` is shared by the last two |
+| `static/intro.js` | The opening scene, the red thread through setup, and the guide. All drawn by code |
 | `static/welcome.js`, `../scripts/build-team.py` | The first visit: the questions, and the script that builds a team from the answers |
 | `plain.py` | Commands in plain words, and the short list of forms that may start folded away |
 | `static/voice.js` | Speech to text, only on this computer |
