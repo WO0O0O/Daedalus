@@ -19,6 +19,7 @@ def signed_in(command):
 
 class CodexChat(RpcChat):
     tool = "Codex"
+    other_keys = ("CODEX_API_KEY", "CODEX_ACCESS_TOKEN")
     key_in_env = False      # it gets the key by message. From the environment, it would copy it into a file
 
     def __init__(self, *args, **more):
@@ -136,6 +137,8 @@ class CodexChat(RpcChat):
         if p.get("threadId") not in (None, self.session):
             return self._refuse({"method": method, "id": rid})
         says = visible(p.get("reason") or "")
+        if says == "command failed; retry without sandbox?":
+            says = "The read-only sandbox stopped this command. Run it again without the sandbox?"
         if method == "item/commandExecution/requestApproval":
             known = {"threadId", "turnId", "itemId", "startedAtMs", "approvalId", "environmentId", "reason", "command", "cwd", "commandActions",
                      "proposedExecpolicyAmendment", "proposedNetworkPolicyAmendments", "availableDecisions", "kind", "networkApprovalContext"}

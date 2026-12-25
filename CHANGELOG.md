@@ -4,7 +4,7 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 
 ## Unreleased
 
-- New: the Daedalus app, a chat page in your browser that runs on your own computer (`python3 app`). First version: one chat, setup, approvals and questions as cards. Works with Claude, with your plan or your own key, and has a model menu. ChatGPT (through Codex) and Gemini are experimental. See `app/README.md` for what has been tested.
+- New: the Daedalus app, a chat page in your browser that runs on your own computer (`python3 app`). First version: one chat, setup, approvals and questions as cards. Works with Claude, ChatGPT (through Codex) and Gemini (through Antigravity CLI), has a model menu, and takes your own key for Claude and ChatGPT. See `app/README.md` for what has been tested.
 - `GEMINI.md` points Gemini's tools at `AGENTS.md`.
 - **Action required if you update by hand from 0.1.0:** in the restore step, use only `git checkout -- .claude/agents .claude/skills`. The other folders are new, and git stops on a path it does not know.
 - **Action required if you have your own skill** called `grill-me`, `decision-1-3-1`, `web-research`, `verification-before-completion` or `humanizer`: rename it, or add `overrides: true`. Sync stops and tells you if this applies.
@@ -12,7 +12,7 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 - 7 new library agents: chief of staff, software engineer, web designer, writer, marketer, money and admin, home and travel. There are now 13, all off until chosen.
 - 29 new skills. Five Starter skills are on by default. The other 24 are in 6 packs in `core/library/skills/`, off until chosen. Credits are in the new `NOTICE.md`.
 - Switch a Starter skill off with `me/config/skills-off.txt`.
-- `scripts/sync-adapters.py` now also writes agents and skills for Codex CLI (`.codex/agents/`, `.agents/skills/`) and OpenCode (`.opencode/agents/`). Not yet run on either tool. Codex cannot enforce the Reviewer's read-only rule: see `docs/runtimes.md`.
+- `scripts/sync-adapters.py` now also writes agents and skills for Codex CLI (`.codex/agents/`, `.agents/skills/`) and OpenCode (`.opencode/agents/`). Little tested: see `docs/runtimes.md`. Codex cannot enforce the Reviewer's read-only rule: see `docs/runtimes.md`.
 - Adapters made from `me/` are now ignored by git in every adapter folder. Before, the ones in `.claude/` could be committed by mistake.
 - Sync now checks for files it must not overwrite before it writes anything, and deletes a file only if it has the GENERATED header line.
 - `scripts/check-public.sh` also fails on an adapter generated from `me/`.

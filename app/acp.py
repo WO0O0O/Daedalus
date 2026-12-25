@@ -14,6 +14,7 @@ SIGN_IN = -32000
 
 
 class AcpChat(RpcChat):
+    other_keys = ("GOOGLE_API_KEY",)
     version = {"jsonrpc": "2.0"}
 
     def __init__(self, *args, **more):
@@ -166,6 +167,25 @@ class AcpChat(RpcChat):
         name = name if len(name) <= 100 else name[:100] + "…"
         return {"execute": "Run ", "read": "Read ", "edit": "Change ", "search": "Search ", "fetch": "Open ", "delete": "Delete "}.get(act.get("kind"), "Use ") + name
 
+    @staticmethod
+    def _repeats(raw, diffs):
+        """Does the raw request say exactly what these changes show, and nothing more? (Antigravity CLI sends both.)"""
+        if raw is None:
+            return True
+        if not isinstance(raw, dict) or any(raw.get("Path") != d["path"] for d in diffs):
+            return False
+        if set(raw) - {"Overwrite"} == {"Path", "Content"} and raw.get("Overwrite") in (None, True, False):     # the card says Replace
+            return len(diffs) == 1 and not diffs[0].get("oldText") and raw["Content"] == diffs[0]["newText"]
+        return set(raw) == {"Path", "Edits"} and raw["Edits"] == [{"Target": d.get("oldText"), "Replacement": d["newText"]} for d in diffs]
+
+    def _change(self, path, diffs):
+        """(verb, path, text) for one file."""
+        if any(d.get("oldText") for d in diffs):
+            return "Change", path, "\n\n".join("Before:\n%s\n\nAfter:\n%s" % (d.get("oldText") or "", d["newText"]) for d in diffs)
+        # No old text: a new file, or one that is about to lose what it holds now.
+        there = os.path.lexists(os.path.join(self.root, os.path.expanduser(path)))
+        return "Replace" if there else "Create", path, "\n\n".join(d["newText"] for d in diffs)
+
     def _request(self, rid, method, p):
         if method != "session/request_permission" or p.get("sessionId") != self.session:
             return self._refuse({"method": method, "id": rid})
@@ -179,14 +199,19 @@ class AcpChat(RpcChat):
         parts = act.get("content") or []
         diffs = [c for c in now.get("content") or [] if c.get("type") == "diff"]
         # The short file card only when this very request names every file. Anything more goes on the full card below.
-        whole = diffs and len(diffs) == len(now["content"]) and act.get("rawInput") is None and \
+        whole = diffs and len(diffs) == len(now["content"]) and self._repeats(act.get("rawInput"), diffs) and \
             {str(x.get("path")) for x in act.get("locations") or []} <= {c["path"] for c in diffs}
         if act.get("kind") == "edit" and whole:
-            self._files(rid, [("Change" if c.get("oldText") else "Create", c["path"], "Before:\n%s\n\nAfter:\n%s" % (c["oldText"], c["newText"]) if c.get("oldText") else c["newText"]) for c in diffs], str(act.get("title") or ""), ids=ids, item=now["toolCallId"])
+            files = {}
+            for c in diffs:
+                files.setdefault(c["path"], []).append(c)
+            self._files(rid, [self._change(path, some) for path, some in files.items()], str(act.get("title") or ""), ids=ids, item=now["toolCallId"])
             return
         said = [str(act.get("title") or "")] + [c["content"]["text"] if (c.get("content") or {}).get("type") == "text" else json.dumps(c, ensure_ascii=False) for c in parts]
         places = [str(x.get("path")) for x in act.get("locations") or []]
-        if act.get("rawInput") is not None:
+        raw = act.get("rawInput")
+        plain = isinstance(raw, dict) and raw.get("CommandLine") == act.get("title") and set(raw) <= {"CommandLine", "WaitMsBeforeAsync", "toolSummary"}
+        if raw is not None and not plain:       # plain: the command again, and how long to wait for it
             said.append(json.dumps(act["rawInput"], indent=2, ensure_ascii=False))
         run = act.get("kind") == "execute"
         card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), ("It runs on this computer, as you." if run else "") + (" This is all that %s says about it." % self.tool if len(said) == 1 and not places else ""))

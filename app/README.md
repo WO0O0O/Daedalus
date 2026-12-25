@@ -9,8 +9,8 @@ You need Python 3.8 or newer, and one of these:
 | AI | Tool to install | Sign in with | Or your own key |
 |---|---|---|---|
 | Claude | [Claude Code](https://code.claude.com/docs/en/setup) | A Claude plan: run `claude` | Anthropic |
-| ChatGPT (experimental) | [Codex](https://developers.openai.com/codex/cli) | A ChatGPT plan: run `codex login` | OpenAI |
-| Gemini (experimental) | [Antigravity CLI](https://antigravity.google/docs/cli) | A Google account: run `agy acp --login` | Not offered |
+| ChatGPT | [Codex](https://developers.openai.com/codex/cli) | A ChatGPT plan: run `codex login` | OpenAI |
+| Gemini | [Antigravity CLI](https://antigravity.google/docs/cli) | A Google account: run `agy acp --login` | Not offered |
 | Gemini (experimental) | Gemini CLI, if you already have it | Not possible for personal accounts | Google |
 
 ```bash
@@ -37,9 +37,9 @@ Not here yet: old chats, several chats at once, adding files, and pages for your
 - The page is only served to this computer. The link holds a private key that changes at every start. Anyone with the link who is using this computer could use your AI tools as you, so do not share it.
 - The app sends nothing anywhere itself. The AI tool you choose sends your messages, and the files it reads, to its maker.
 - It never sees your password or sign-in. If you are signed out, it tells you what to type in a terminal.
-- **Your own key** is kept in memory until you stop the app. The app does not save it or put it in a file, and takes it out of what the tool prints. It is handed to the one tool it belongs to. With Claude and Gemini, commands that the tool runs could read it. In tests with a wrong key or a pretend model, we did not find the key in any of the three tools' own files. Its maker charges your account.
-- The app never turns approvals off. Each tool decides what needs your yes. Reading files usually does not. ChatGPT runs in its read-only sandbox and asks before it changes a file or runs anything but simple reading commands. Gemini must confirm that it is in the mode that asks, or the app will not use it. We have checked ChatGPT's approvals with GPT-5.5. With the default model, commands did not start in our test, so their approvals are not checked.
-- For ChatGPT and Gemini, your personal settings for those tools do count, including any commands you always allow there. With your own key they are left out, and so are any deny rules you set there.
+- **Your own key** is kept in memory until you stop the app. The app does not save it or put it in a file, and takes it out of what the tool prints. It is handed to the one tool it belongs to. With Claude and Gemini, commands that the tool runs could read it. A typed key replaces any other key for that AI already set on this computer. In tests with a wrong key or a pretend model, we did not find the key in any of the three tools' own files. Its maker charges your account.
+- The app never turns approvals off. Each tool decides what needs your yes. Reading files usually does not. ChatGPT runs in its read-only sandbox and asks before it changes a file or runs anything but simple reading commands. Gemini must confirm that it is in the mode that asks, or the app will not use it.
+- For ChatGPT and Gemini, your personal settings for those tools do count, including any commands you always allow there and any personal instructions (such as `~/.gemini/GEMINI.md`). With your own key they are left out, and so are any deny rules you set there.
 - For Claude, **your personal Claude Code settings (`~/.claude/settings.json`) are not used here.** That leaves out your allow rules, and also any deny rules and safety hooks you added there. Put the ones you rely on in `.claude/settings.local.json` in this folder. Rules and hooks in this folder still count.
 - With Claude and ChatGPT, the card for a command shows the exact text that will run. With Gemini it shows everything the tool tells the app about it. Known hidden characters are made visible.
 
@@ -60,9 +60,11 @@ Tested on a Mac with Python 3.9 and 3.14, and Chrome. Not tested on Windows or L
 | Tool | Tested how |
 |---|---|
 | Claude Code 2.1.352 | Real chats, a full setup on a fresh clone in this app, approvals, changing model |
-| Gemini CLI 0.36 | The real tool, with a pretend model on the same computer: approvals for a command and for files. Also the model list, and Google's refusal of a wrong key. No chat with a real Gemini model yet |
-| Codex 0.180 | The real tool, with a pretend model on the same computer: approvals for commands and files, and questions. Also the model list, and OpenAI's refusal of a wrong key. No chat with a real ChatGPT model yet. The default model runs commands through a helper program that did not start in our test, so commands were tested with GPT-5.5 |
-| Antigravity CLI 1.6 | The real tool, signed out: it says how to sign in. Everything else against a stand-in |
+| Gemini CLI 0.36 | The real tool, with a pretend model on the same computer: approvals for a command and for files. Also the model list, and Google's refusal of a wrong key. Not with a real Gemini model |
+| Codex 0.180 | Real chats with a ChatGPT plan and its default model, GPT-6 Luna: approvals for commands and files, saying no, **Stop**, and the first-time setup (finished over two chats). Your own key: only a wrong one, which OpenAI refused |
+| Antigravity CLI 1.6 | Real chats with a Google account and its default model: approvals for commands and files, saying no, **Stop**, and the first-time setup (finished over two chats) |
+
+The real chats with Codex and Antigravity CLI were run by a script that used the app's own chat code and answered the cards, not by clicks in the page.
 
 Claude Code's `--permission-prompt-tool stdio` is not in its public command reference, so an update could break approvals. The app is designed to refuse anything it cannot read.
 

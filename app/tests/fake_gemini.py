@@ -10,7 +10,7 @@ def log(**o):
         f.write(json.dumps(o) + "\n")
 
 
-log(args=sys.argv[1:], home=os.environ.get("GEMINI_CLI_HOME"), key=os.environ.get("GEMINI_API_KEY"))
+log(args=sys.argv[1:], home=os.environ.get("GEMINI_CLI_HOME"), key=os.environ.get("GEMINI_API_KEY"), other=os.environ.get("GOOGLE_API_KEY"))
 HOW = os.environ.get("FAKE_GEMINI", "")
 
 
@@ -87,6 +87,19 @@ while True:
             say(json.dumps(ask({"toolCallId": "c", "title": "ls -la\u202e", "kind": "execute", "content": [], "locations": []})))
         elif t.startswith("files"):
             say(" ".join([edit("1", root + "/me/a.md", None, "one"), edit("2", root + "/me/b.md", "x", "y"), edit("3", root + "/app/x.py", "x", "y")]))
+        elif t.startswith("raw"):       # Antigravity CLI 1.6 sends the raw request too
+            a, b, new, said = root + "/me/a.md", root + "/me/b.md", root + "/me/new.md", []
+            two = [{"type": "diff", "path": a, "oldText": "x", "newText": "y"}, {"type": "diff", "path": a, "oldText": "p", "newText": "q"}]
+            edits = [{"Target": "x", "Replacement": "y"}, {"Target": "p", "Replacement": "q"}]
+            one = [{"type": "diff", "path": new, "newText": "one"}]
+            for n, (path, diffs, raw) in enumerate([
+                    (a, two, {"Path": a, "Edits": edits}), (new, one, {"Path": new, "Content": "one"}),
+                    (a, [dict(one[0], path=a)], {"Path": a, "Content": "one", "Overwrite": True}),
+                    # from here on, the raw request says something that the changes do not show
+                    (a, two, {"Path": a, "Edits": edits + [{"Target": "s", "Replacement": "t"}]}), (a, two, {"Path": b, "Edits": edits}),
+                    (new, one, {"Path": new, "Content": "two"}), (new, one, {"Path": new, "Content": "one", "Mode": "0777"}), (new, one, "one")]):
+                said.append(ask({"toolCallId": "r%d" % n, "title": "File", "kind": "edit", "locations": [{"path": path}], "content": diffs, "rawInput": raw}).get("optionId", "none"))
+            say(" ".join(said))
         elif t.startswith("always"):
             say(json.dumps(ask({"toolCallId": "c", "title": "ls", "kind": "execute"}, OPTIONS[:1])))
         elif t.startswith("fetch"):

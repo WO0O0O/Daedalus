@@ -3,7 +3,7 @@
 | Runtime | Status | Entry file | Agents | Skills | Reviewer is read-only |
 |---|---|---|---|---|---|
 | Claude Code | Tested | `CLAUDE.md` (imports `AGENTS.md`) | `.claude/agents/*.md` | `.claude/skills/` | Enforced by its tool list |
-| Codex CLI | Files checked, never run (UNVERIFIED) | `AGENTS.md` | `.codex/agents/*.toml` | `.agents/skills/` | **Not enforced.** An instruction only |
+| Codex CLI | Setup run once with Codex 0.180, by a test script. Agents and skills not checked one by one | `AGENTS.md` | `.codex/agents/*.toml` | `.agents/skills/` | **Not enforced.** An instruction only |
 | OpenCode | Files checked, never run (UNVERIFIED) | `AGENTS.md` | `.opencode/agents/*.md` | `.claude/skills/` and `.agents/skills/` | Set by permission rules (UNVERIFIED) |
 | Any other tool | Best effort | `AGENTS.md` | Read `core/agents/*.md` and `me/agents/*.md` as role files | Read `core/skills/*.md` and `me/skills/*.md` | Not enforced |
 
@@ -73,7 +73,7 @@ Read on 2026-12-23. These tools change often, so check again if something does n
 
 ## What is not verified
 
-- Codex CLI and OpenCode: the generated files were parsed and checked against the docs above. No session has been run on either.
+- Codex CLI and OpenCode: the generated files were parsed and checked against the docs above. On 2026-12-25 the first-time setup was run in Codex 0.180, by a test script that used the browser app's chat code. No session has been run in OpenCode.
 - Whether Codex accepts hyphens in agent names, and ignores the extra `disable-model-invocation` line in a skill, is assumed. The docs do not say.
 - Whether OpenCode version 2 translates the Reviewer's `"*": deny` rule in the right order is not tested.
 - A fresh-clone run of `/initial-setup` in a new Claude Code session has not been recorded yet.

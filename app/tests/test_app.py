@@ -434,6 +434,38 @@ class GeminiTests(ChatBase):
         self.until("done")
         self.assertEqual(self.chat.events[-2]["text"], "once cancel cancel")
 
+    def test_a_raw_request_that_says_the_same_gets_the_short_card(self):
+        (self.root / "me" / "a.md").write_text("x p")
+        self.assertEqual(self.run_until_done("raw", "deny"), "cancel " * 7 + "cancel")
+        cards = [x for x in self.chat.events if x["type"] == "approve"]
+        self.assertEqual([x["title"] for x in cards], ["Change me/a.md?", "Create me/new.md?", "Replace me/a.md?"] + ["Allow this step?"] * 5)
+        self.assertEqual([bool(x["chat"]) for x in cards], [True] * 3 + [False] * 5)
+        self.assertEqual(cards[0]["detail"], "Change me/a.md\nBefore:\nx\n\nAfter:\ny\n\nBefore:\np\n\nAfter:\nq")
+        self.assertIn('"Target": "s"', cards[3]["detail"])
+        self.assertIn("0777", cards[6]["detail"])
+
+    def test_a_raw_request_that_says_more_asks_even_after_a_chat_wide_yes(self):
+        self.chat.send("raw")
+        self.chat.answer(self.until("approve")["id"], "chat")
+        end = time.time() + 8
+        while self.chat.busy and time.time() < end:
+            for i in list(self.chat.waiting):
+                self.chat.answer(i, "deny")
+            time.sleep(0.02)
+        self.assertEqual(self.chat.events[-2]["text"], "once once once" + " cancel" * 5)
+
+    def test_a_plain_command_is_shown_once(self):
+        ask = lambda raw: self.chat._request(1, "session/request_permission", {"sessionId": "s", "toolCall": {"toolCallId": "c", "title": "ls", "kind": "execute", "rawInput": raw},     # noqa: E731
+                                             "options": [{"optionId": "once", "kind": "allow_once"}]})
+        self.chat.session = "s"
+        ask({"CommandLine": "ls", "WaitMsBeforeAsync": 5000, "toolSummary": "List"})
+        ask({"CommandLine": "ls -a", "WaitMsBeforeAsync": 5000})
+        ask({"CommandLine": "ls", "Cwd": "/etc"})
+        shown = [x["detail"] for x in self.chat.events if x["type"] == "approve"]
+        self.assertEqual(shown[0], "ls")
+        self.assertIn("ls -a", shown[1])
+        self.assertIn("/etc", shown[2])
+
     def test_a_change_after_asking_is_refused(self):
         self.assertIn("cancel", self.run_until_done("swap", None))
 
@@ -578,6 +610,21 @@ class EnginesTests(Base):
             seen.add(chatgpt)
             self.assertEqual((c.command, c.model, c.key), (CODEX, "gpt-a", ("OPENAI_API_KEY", KEY)) if chatgpt else (FAKE, None, None))
         self.assertEqual(seen, {True, False})
+
+    def test_a_typed_key_replaces_every_other_key(self):
+        """A key or sign-in already set on this computer could be used, and charged, in place of the typed one."""
+        names = {"claude": ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"], "chatgpt": ["OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"],
+                 "gemini": ["GEMINI_API_KEY", "GOOGLE_API_KEY"]}
+        e = engines.Engines(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
+        with mock.patch.dict(os.environ, {n: "already here" for some in names.values() for n in some}):
+            for typed in (False, True):
+                for engine, some in names.items():
+                    e.set_key(engine, KEY if typed else "")
+                    with mock.patch.object(shared.subprocess, "Popen", side_effect=OSError) as start:
+                        e.chat((engine, None)).send("hello")
+                    env = start.call_args[1]["env"]
+                    want = {} if engine == "chatgpt" else {some[0]: KEY}
+                    self.assertEqual({n: env[n] for n in some if n in env}, want if typed else {n: "already here" for n in some}, engine)
 
     def test_private_folders_left_behind_are_removed(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(shared.tempfile, "gettempdir", lambda: d):

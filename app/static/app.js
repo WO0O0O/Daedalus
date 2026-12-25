@@ -176,7 +176,7 @@ function openMenu() {
   const list = el("div"), menu = el("div", "menu", list), at = $("pick");
   const item = (name, about, on, run, mark) => { const b = button("it", [mark || null, el("span", "", name, about ? el("small", "", about) : null), on ? icon("ok") : null], run); b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", !!on); return b; };
   const others = ais.filter((e) => e.id !== ai.id);
-  menu.append(el("hr"), ...others.map((e) => item(e.name, (e.id === "claude" ? "" : "Experimental. ") + (e.installed ? "Starts a new chat" : "Not set up yet"), false, () => (e.installed ? choose(e.id, null) : help(e)))),
+  menu.append(el("hr"), ...others.map((e) => item(e.name, (e.tool === "Gemini CLI" ? "Experimental. " : "") + (e.installed ? "Starts a new chat" : "Not set up yet"), false, () => (e.installed ? choose(e.id, null) : help(e)))),
     ...(!ai.can_key ? [] : [el("hr"), item(ai.key ? "Change or remove your " + ai.maker + " key" : "Use your own " + ai.maker + " key", "", false, () => keyForm(ai), icon("key"))]));
   menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", "AI and model");
   const place = () => { const r = at.getBoundingClientRect(), h = menu.offsetHeight; menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px"; menu.style.top = Math.max(8, r.top - h - 8 > 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)) + "px"; };
@@ -224,7 +224,7 @@ function gate(title, lines, again) {
   $("chat").hidden = true;
   document.querySelector("main").append(el("div", "gate", el("h2", "", title), ...lines, again ? button("b k", "Check again", start) : null));
 }
-const aiList = (skip) => el("div", "ais", ais.filter((e) => e.id !== skip).map((e) => el("div", "", el("span", "", e.name, el("small", "", (e.id === "claude" ? "" : "Experimental. ") + "With " + e.plan + (e.can_key ? ", or your own key" : ""))), e.installed ? button("b", "Use " + e.name, () => choose(e.id, null)) : button("b", "Set up", () => help(e)))));
+const aiList = (skip) => el("div", "ais", ais.filter((e) => e.id !== skip).map((e) => el("div", "", el("span", "", e.name, el("small", "", (e.tool === "Gemini CLI" ? "Experimental. " : "") + "With " + e.plan + (e.can_key ? ", or your own key" : ""))), e.installed ? button("b", "Use " + e.name, () => choose(e.id, null)) : button("b", "Set up", () => help(e)))));
 async function status() {
   const r = await fetch("/api/status", { headers });
   if (r.status === 403) return gate("Open Daedalus from its link", [el("p", "", "For your safety this page only opens from the private link shown in the window where you started Daedalus. Copy that link and open it here.")]);

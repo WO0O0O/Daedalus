@@ -64,6 +64,7 @@ def for_this_chat(tool, suggestions, mine=False):
 
 class ClaudeChat(Chat):
     tool = "Claude Code"
+    other_keys = ("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
 
     def __init__(self, *args, **more):
         super().__init__(*args, **more)

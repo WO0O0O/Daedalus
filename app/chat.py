@@ -42,6 +42,7 @@ def sweep():
 class Chat:
     tool = "the tool"
     key_in_env = True
+    other_keys = ()     # more names for a key or sign-in that this tool reads. A typed key takes their place too
 
     def __init__(self, root, command, model=None, key=None):
         self.root, self.command, self.model, self.key = str(root), command, model, key      # key: (variable name, value) or None
@@ -240,7 +241,8 @@ class Chat:
     def _start(self):
         env = dict(os.environ, **self._env())
         if self.key:        # the typed key takes the place of any key already set on this computer
-            env.pop(self.key[0], None)
+            for name in (self.key[0],) + self.other_keys:
+                env.pop(name, None)
             if self.key_in_env:
                 env[self.key[0]] = self.key[1]
         new = {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)} if os.name == "nt" else {"start_new_session": True}

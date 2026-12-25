@@ -41,7 +41,7 @@ Then type:
 
 When setup finishes, start a new session so your tool loads the new agents.
 
-**Rather not use a terminal?** Type `python3 app` instead and work in your browser, with Claude. ChatGPT and Gemini are experimental there. See [the app's notes](app/README.md).
+**Rather not use a terminal?** Type `python3 app` instead and work in your browser, with Claude, ChatGPT or Gemini. See [the app's notes](app/README.md).
 
 Clone it, do not fork it. You cannot push to this repository, and the author cannot see what you do here.
 
@@ -217,7 +217,7 @@ See the [changelog](CHANGELOG.md) for what changed.
 
 ## Status
 
-Claude Code is the tested runtime. Sync also writes agents and skills in the formats that Codex CLI and OpenCode document, but nobody has run them there yet. A full `/initial-setup` run on a fresh clone has been recorded in the browser app, with Claude, but not in a terminal. The Reviewer's read-only rule is enforced in Claude Code, untested in OpenCode, and only an instruction in Codex CLI and other tools. See [runtimes](docs/runtimes.md).
+Claude Code is the tested runtime. Sync also writes agents and skills in the formats that Codex CLI and OpenCode document, but they are little tested there: the setup has been run once in Codex, and never in OpenCode. A full `/initial-setup` run on a fresh clone has been recorded in the browser app, with Claude, but not in a terminal. The Reviewer's read-only rule is enforced in Claude Code, untested in OpenCode, and only an instruction in Codex CLI and other tools. See [runtimes](docs/runtimes.md).
 
 ## Licence
 
