@@ -16,7 +16,7 @@ Test them: `python3 scripts/test-secrets-guard.py` and `python3 scripts/test-pri
 
 ## Antigravity CLI
 
-`.agents/hooks.json` registers `private_files.py` on every tool. Checked with version 1.6.3 on a Mac. It needs `python3`.
+`.agents/hooks.json` registers `private_files.py` on every tool. Checked with version 1.6.3 on a Mac: refusing to open a file works. Asking before a command is not proven there yet. It needs `python3`: if that is missing, or the check takes too long, nothing is blocked.
 
 Override for one session (human only): launch the tool with `DAEDALUS_SECRETS_GUARD_OFF=1`. Text inside a command never turns the guard off.
 
