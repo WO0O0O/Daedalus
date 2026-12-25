@@ -1,5 +1,5 @@
 """Gemini, through the open Agent Client Protocol (agentclientprotocol.com): Antigravity CLI (`agy acp`), which works
-with a Google account or a key, or Gemini CLI (`gemini --acp`), which needs a key.
+with a Google account, or Gemini CLI (`gemini --acp`), which needs a key.
 
 The chat only starts if the tool confirms that it is in its "default" mode, the one that asks before edits and commands.
 """
@@ -99,6 +99,8 @@ class AcpChat(RpcChat):
         def set_(result, error):
             if error:
                 self._model_refused()
+            elif self._modes(result) - {ASKING}:
+                self._left()
         if self.option:
             self._call("session/set_config_option", {"sessionId": self.session, "configId": self.option, "value": model}, set_)
         else:
@@ -136,6 +138,7 @@ class AcpChat(RpcChat):
             self._delta(u["content"]["text"])
         elif kind == "tool_call":
             self._flush()
+            self._changed(u["toolCallId"])
             self.acts[u["toolCallId"]] = dict(u)
             self.emit("step", text=self._name(u), who="")
         elif kind == "tool_call_update":
@@ -144,10 +147,14 @@ class AcpChat(RpcChat):
             if any(old.get(k) != new.get(k) for k in ("title", "kind", "content", "locations", "rawInput")):
                 self._changed(u["toolCallId"])
         elif kind in ("current_mode_update", "config_option_update") and self._modes(u) - {ASKING}:
-            p, self.proc, self.ready = self.proc, None, False
-            self._kill(p, now=True)
-            if self.busy:
-                self._done(error="%s left the mode that asks before it acts, so the app stopped it. Send your message again to carry on." % self.tool)
+            self._left()
+
+    def _left(self):
+        """It is no longer in the mode that asks. End it at once."""
+        p, self.proc, self.ready = self.proc, None, False
+        self._kill(p, now=True)
+        if self.busy:
+            self._done(error="%s left the mode that asks before it acts, so the app stopped it. Send your message again to carry on." % self.tool)
 
     def _merge(self, u):
         act = self.acts.setdefault(u["toolCallId"], {})

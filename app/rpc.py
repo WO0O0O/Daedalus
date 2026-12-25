@@ -77,10 +77,8 @@ class RpcChat(Chat):
     def _refuse(self, m):
         """Something we could not read. Never leave a request hanging, and never say yes."""
         if not m.get("method"):
-            if not self.ready:
+            if self.busy or not self.ready:     # end the program too, so nothing carries on unseen
                 self._fail("%s gave an answer that this app cannot read. An update may help." % self.tool)
-            elif self.busy:
-                self._done(error="That did not finish.", detail="%s gave an answer that this app cannot read." % self.tool)
             return
         if m.get("method") and "id" in m:
             self._write(dict(self.version, id=m["id"], error={"code": -32601, "message": "This app cannot answer that request."}))

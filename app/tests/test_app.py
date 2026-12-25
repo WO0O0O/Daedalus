@@ -301,6 +301,23 @@ class CodexTests(ChatBase):
         self.run_until_done("hello")
         self.assertEqual([x["params"].get("model") for x in self.logged("in") if x.get("method") == "turn/start"], ["gpt-start", "gpt-a", "gpt-start"])
 
+    def test_default_is_the_accounts_own_model_after_starting_with_another(self):
+        c = codex.CodexChat(self.root, CODEX, model="gpt-a")
+        for model in ("gpt-a", None):
+            c.set_model(model)
+            c.send("hello")
+            while c.busy:
+                time.sleep(0.02)
+        c.close()
+        self.assertEqual([x["params"].get("model") for x in self.logged("in") if x.get("method") == "turn/start"], ["gpt-a", "gpt-start"])
+
+    def test_an_unreadable_reply_ends_the_program(self):
+        self.run_until_done("hello")
+        p = self.chat.proc
+        self.assertIn("cannot read", self.run_until_done("garbled"))
+        self.assertIsNotNone(p.wait(8))
+        self.assertEqual(self.run_until_done("hello"), "You said: hello")
+
     def test_an_unreadable_greeting_is_reported(self):
         with mock.patch.dict(os.environ, {"FAKE_CODEX": "odd"}):
             self.assertIn("cannot read", self.run_until_done("hello"))
@@ -435,6 +452,16 @@ class GeminiTests(ChatBase):
         self.assertEqual((c.model, told, [e["type"] for e in c.events if e["type"] in ("notice", "error")]), (None, [None], ["notice"]))
         c.close()
 
+    def test_a_model_that_changes_the_mode_is_stopped(self):
+        self.how("slip")
+        c = acp.AcpChat(self.root, GEMINI, model="g-flash")
+        c.send("command")
+        end = time.time() + 5
+        while c.busy and time.time() < end:
+            time.sleep(0.02)
+        c.close()
+        self.assertIn("left the mode", c.events[-1]["text"])
+
     def test_two_modes_at_once_is_refused(self):
         self.how("two")
         self.assertIn("did not confirm", self.run_until_done("hello"))
@@ -496,6 +523,9 @@ class GeminiTests(ChatBase):
         e = engines.Engines(self.root, {"gemini": str(agy), "claude": FAKE})
         self.assertFalse(e.set_key("gemini", KEY))
         self.assertFalse(e.status()["engines"][2]["can_key"])
+        none = engines.Engines(self.root, {})
+        self.assertFalse(none.set_key("gemini", KEY) or none.can_key("gemini"))
+        self.assertTrue(none.can_key("chatgpt"))
 
 
 class EnginesTests(Base):
@@ -549,10 +579,12 @@ class EnginesTests(Base):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(shared.tempfile, "gettempdir", lambda: d):
             gone = subprocess.Popen(["true"])
             gone.wait()
-            for name in ("%s%d-a" % (shared.HOME, gone.pid), "%s%d-b" % (shared.HOME, os.getpid()), "other"):
+            for name in ("%s%d-a" % (shared.HOME, gone.pid), "%s%d-b" % (shared.HOME, os.getpid()), "other", shared.HOME + "9" * 40 + "-c"):
                 os.mkdir(os.path.join(d, name))
+            with mock.patch.object(shared.os, "lstat", side_effect=FileNotFoundError):
+                shared.sweep()
             shared.sweep()
-            self.assertEqual(sorted(os.listdir(d)), sorted(["%s%d-b" % (shared.HOME, os.getpid()), "other"]))
+            self.assertEqual(sorted(os.listdir(d)), sorted(["%s%d-b" % (shared.HOME, os.getpid()), "other", shared.HOME + "9" * 40 + "-c"]))
 
     def test_a_damaged_choice_is_ignored(self):
         (self.root / "me" / "config").mkdir()

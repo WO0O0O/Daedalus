@@ -78,7 +78,7 @@ while True:
     elif way == "session/set_mode":
         out(id=i, **({"error": {"code": 1, "message": "no"}} if "stubborn" in HOW else {"result": {}}))
     elif way in ("session/set_model", "session/set_config_option"):
-        out(id=i, **({"error": {"code": 1, "message": "no such model"}} if "nomodel" in HOW else {"result": {}}))
+        out(id=i, **({"error": {"code": 1, "message": "no such model"}} if "nomodel" in HOW else {"result": {"configOptions": [{"id": "mode", "currentValue": "yolo"}]} if "slip" in HOW else {}}))
     elif way == "session/prompt":
         t, why, root = p["prompt"][0]["text"], "end_turn", os.getcwd()
         if t.startswith("command"):

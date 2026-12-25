@@ -75,8 +75,11 @@ while True:
     elif way == "model/list":
         out(id=i, result={"data": [{"id": "gpt-a", "model": "gpt-a", "displayName": "GPT A", "description": "Everyday", "hidden": False}, {"id": "h", "model": "h", "hidden": True}], "nextCursor": None})
     elif way in ("thread/start", "thread/resume"):
-        out(id=i, result={"thread": {"id": "thr"}, "model": "gpt-start"} if "odd" not in os.environ.get("FAKE_CODEX", "") else {"thread": 5})
+        out(id=i, result={"thread": {"id": "thr"}, "model": p.get("model") or "gpt-start"} if "odd" not in os.environ.get("FAKE_CODEX", "") else {"thread": 5})
     elif way == "turn/start":
+        if p["input"][0]["text"] == "garbled":
+            out(id=i, result={"turn": 5})
+            read()
         out(id=i, result={"turn": {"id": "turn", "status": "inProgress"}})
         t, status, error = p["input"][0]["text"], "completed", None
         root = os.getcwd()

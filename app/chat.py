@@ -27,14 +27,16 @@ def sweep():
         return
     for name in os.listdir(tempfile.gettempdir()):
         path, pid = os.path.join(tempfile.gettempdir(), name), name[len(HOME):].split("-")[0]
-        if not name.startswith(HOME) or not pid.isdigit() or os.path.islink(path) or os.lstat(path).st_uid != os.getuid():
+        if not name.startswith(HOME) or not pid.isdigit():
             continue
         try:
+            if os.path.islink(path) or os.lstat(path).st_uid != os.getuid():
+                continue
             os.kill(int(pid), 0)
         except ProcessLookupError:
             shutil.rmtree(path, ignore_errors=True)
-        except OSError:
-            pass
+        except (OSError, ValueError, OverflowError):
+            pass        # another copy got there first, or it is not one of ours
 
 
 class Chat:

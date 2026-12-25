@@ -67,7 +67,8 @@ class Engines:
 
     def can_key(self, engine):
         """Antigravity CLI could store a key with the user's Google sign-in, so none is offered there until that is tested."""
-        return "agy" not in os.path.basename(self.command(engine) or "")
+        command = self.command(engine)
+        return engine != "gemini" or bool(command) and "agy" not in os.path.basename(command)
 
     def chat(self, pick=None):
         engine, model = pick or self.pick

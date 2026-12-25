@@ -55,9 +55,7 @@ class CodexChat(RpcChat):
     def _listed(self, result, error):
         self.models = [{"id": x["model"], "name": str(x.get("displayName") or x["model"]), "about": str(x.get("description") or ""), "more": False}
                        for x in result.get("data") or [] if not x.get("hidden")]
-        rules = {"cwd": self.root, "approvalPolicy": "untrusted", "approvalsReviewer": "user", "sandbox": "read-only"}
-        if self.model:
-            rules["model"] = self.model
+        rules = {"cwd": self.root, "approvalPolicy": "untrusted", "approvalsReviewer": "user", "sandbox": "read-only"}      # no model here: the reply then names the account's own default
         if self.session:
             self._call("thread/resume", dict(rules, threadId=self.session, excludeTurns=True), self._opened)
         else:
@@ -94,6 +92,8 @@ class CodexChat(RpcChat):
             self._delta(str(p["delta"]))
         elif method == "item/started":
             i = p["item"]
+            if i["id"] in self.items:
+                self._changed(i["id"])
             self.items[i["id"]] = i
             step = self._step(i)
             if step:
