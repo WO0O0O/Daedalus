@@ -138,7 +138,7 @@ class CodexChat(RpcChat):
             return self._refuse({"method": method, "id": rid})
         says = visible(p.get("reason") or "")
         if says == "command failed; retry without sandbox?":
-            says = "The read-only sandbox stopped this command. Run it again without the sandbox?"
+            says = "This command failed in the read-only sandbox. Run it again without the sandbox?"
         if method == "item/commandExecution/requestApproval":
             known = {"threadId", "turnId", "itemId", "startedAtMs", "approvalId", "environmentId", "reason", "command", "cwd", "commandActions",
                      "proposedExecpolicyAmendment", "proposedNetworkPolicyAmendments", "availableDecisions", "kind", "networkApprovalContext"}

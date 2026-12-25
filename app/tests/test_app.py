@@ -436,10 +436,10 @@ class GeminiTests(ChatBase):
 
     def test_a_raw_request_that_says_the_same_gets_the_short_card(self):
         (self.root / "me" / "a.md").write_text("x p")
-        self.assertEqual(self.run_until_done("raw", "deny"), "cancel " * 7 + "cancel")
+        self.assertEqual(self.run_until_done("raw", "deny"), "cancel " * 9 + "cancel")
         cards = [x for x in self.chat.events if x["type"] == "approve"]
-        self.assertEqual([x["title"] for x in cards], ["Change me/a.md?", "Create me/new.md?", "Replace me/a.md?"] + ["Allow this step?"] * 5)
-        self.assertEqual([bool(x["chat"]) for x in cards], [True] * 3 + [False] * 5)
+        self.assertEqual([x["title"] for x in cards], ["Change me/a.md?", "Create me/new.md?", "Replace me/a.md?"] + ["Allow this step?"] * 7)
+        self.assertEqual([bool(x["chat"]) for x in cards], [True] * 3 + [False] * 7)
         self.assertEqual(cards[0]["detail"], "Change me/a.md\nBefore:\nx\n\nAfter:\ny\n\nBefore:\np\n\nAfter:\nq")
         self.assertIn('"Target": "s"', cards[3]["detail"])
         self.assertIn("0777", cards[6]["detail"])
@@ -452,16 +452,23 @@ class GeminiTests(ChatBase):
             for i in list(self.chat.waiting):
                 self.chat.answer(i, "deny")
             time.sleep(0.02)
-        self.assertEqual(self.chat.events[-2]["text"], "once once once" + " cancel" * 5)
+        self.assertEqual(self.chat.events[-2]["text"], "once once once" + " cancel" * 7)
 
     def test_a_plain_command_is_shown_once(self):
-        ask = lambda raw: self.chat._request(1, "session/request_permission", {"sessionId": "s", "toolCall": {"toolCallId": "c", "title": "ls", "kind": "execute", "rawInput": raw},     # noqa: E731
-                                             "options": [{"optionId": "once", "kind": "allow_once"}]})
+        def ask(raw, title="ls", kind="execute"):
+            call = {"toolCallId": "c%d" % self.chat.count, "title": title, "kind": kind, "rawInput": raw}
+            self.chat._request(1, "session/request_permission", {"sessionId": "s", "toolCall": call, "options": [{"optionId": "once", "kind": "allow_once"}]})
         self.chat.session = "s"
         ask({"CommandLine": "ls", "WaitMsBeforeAsync": 5000, "toolSummary": "List"})
         ask({"CommandLine": "ls -a", "WaitMsBeforeAsync": 5000})
         ask({"CommandLine": "ls", "Cwd": "/etc"})
-        shown = [x["detail"] for x in self.chat.events if x["type"] == "approve"]
+        ask({"CommandLine": "ls"}, kind="other")
+        ask({"toolSummary": "Something else"}, title=None)
+        cards = [x for x in self.chat.events if x["type"] == "approve"]
+        shown = [x["detail"] for x in cards]
+        self.assertFalse([x["note"] for x in cards if "This is all" in x["note"]])
+        self.assertIn("CommandLine", shown[3])
+        self.assertIn("Something else", shown[4])
         self.assertEqual(shown[0], "ls")
         self.assertIn("ls -a", shown[1])
         self.assertIn("/etc", shown[2])

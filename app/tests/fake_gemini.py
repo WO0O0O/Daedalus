@@ -49,7 +49,7 @@ def ask(call, options=OPTIONS):
 
 
 def edit(n, path, old, new):
-    return ask({"toolCallId": n, "title": "Writing", "kind": "edit", "locations": [{"path": path}], "content": [{"type": "diff", "path": path, "oldText": old, "newText": new}]}).get("optionId", "none")
+    return ask({"toolCallId": n, "title": "Writing", "kind": "edit", "locations": [{"path": path}], "content": [{"type": "diff", "path": path, "oldText": old, "newText": new, "_meta": {"kind": "modify" if old else "add"}}]}).get("optionId", "none")
 
 
 signed, mode = "agy" not in sys.argv[0], "yolo" if "yolo" in HOW else "default"
@@ -97,7 +97,9 @@ while True:
                     (a, [dict(one[0], path=a)], {"Path": a, "Content": "one", "Overwrite": True}),
                     # from here on, the raw request says something that the changes do not show
                     (a, two, {"Path": a, "Edits": edits + [{"Target": "s", "Replacement": "t"}]}), (a, two, {"Path": b, "Edits": edits}),
-                    (new, one, {"Path": new, "Content": "two"}), (new, one, {"Path": new, "Content": "one", "Mode": "0777"}), (new, one, "one")]):
+                    (new, one, {"Path": new, "Content": "two"}), (new, one, {"Path": new, "Content": "one", "Mode": "0777"}), (new, one, "one"),
+                    (new, [dict(one[0], mode="0777")], {"Path": new, "Content": "one"}),
+                    (new, [dict(one[0], _meta={"kind": "delete"})], {"Path": new, "Content": "one"})]):
                 said.append(ask({"toolCallId": "r%d" % n, "title": "File", "kind": "edit", "locations": [{"path": path}], "content": diffs, "rawInput": raw}).get("optionId", "none"))
             say(" ".join(said))
         elif t.startswith("always"):

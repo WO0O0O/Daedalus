@@ -168,6 +168,11 @@ class AcpChat(RpcChat):
         return {"execute": "Run ", "read": "Read ", "edit": "Change ", "search": "Search ", "fetch": "Open ", "delete": "Delete "}.get(act.get("kind"), "Use ") + name
 
     @staticmethod
+    def _known(diff):
+        """Nothing in it but what the card shows. Gemini CLI adds a note that says whether the file is new."""
+        return set(diff) <= {"type", "path", "oldText", "newText", "_meta"} and diff.get("_meta") in (None, {"kind": "add"}, {"kind": "modify"})
+
+    @staticmethod
     def _repeats(raw, diffs):
         """Does the raw request say exactly what these changes show, and nothing more? (Antigravity CLI sends both.)"""
         if raw is None:
@@ -199,7 +204,7 @@ class AcpChat(RpcChat):
         parts = act.get("content") or []
         diffs = [c for c in now.get("content") or [] if c.get("type") == "diff"]
         # The short file card only when this very request names every file. Anything more goes on the full card below.
-        whole = diffs and len(diffs) == len(now["content"]) and self._repeats(act.get("rawInput"), diffs) and \
+        whole = diffs and len(diffs) == len(now["content"]) and all(self._known(d) for d in diffs) and self._repeats(act.get("rawInput"), diffs) and \
             {str(x.get("path")) for x in act.get("locations") or []} <= {c["path"] for c in diffs}
         if act.get("kind") == "edit" and whole:
             files = {}
@@ -210,11 +215,12 @@ class AcpChat(RpcChat):
         said = [str(act.get("title") or "")] + [c["content"]["text"] if (c.get("content") or {}).get("type") == "text" else json.dumps(c, ensure_ascii=False) for c in parts]
         places = [str(x.get("path")) for x in act.get("locations") or []]
         raw = act.get("rawInput")
-        plain = isinstance(raw, dict) and raw.get("CommandLine") == act.get("title") and set(raw) <= {"CommandLine", "WaitMsBeforeAsync", "toolSummary"}
+        run, name = act.get("kind") == "execute", act.get("title")
+        plain = run and isinstance(raw, dict) and isinstance(name, str) and name.strip() and raw.get("CommandLine") == name and \
+            set(raw) <= {"CommandLine", "WaitMsBeforeAsync", "toolSummary"}
         if raw is not None and not plain:       # plain: the command again, and how long to wait for it
             said.append(json.dumps(act["rawInput"], indent=2, ensure_ascii=False))
-        run = act.get("kind") == "execute"
-        card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), ("It runs on this computer, as you." if run else "") + (" This is all that %s says about it." % self.tool if len(said) == 1 and not places else ""))
+        card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), ("It runs on this computer, as you." if run else "") + (" This is all that %s says about it." % self.tool if len(said) == 1 and not places and raw is None else ""))
         self._ask("a%s" % self._next(), {"rid": rid, "questions": None, "chat": None, "ids": ids, "item": now["toolCallId"]}, "approve", **dict(card, outside=any(self.words.where(x)[1] for x in places)))
 
     def _reply(self, asked, choice, answers):

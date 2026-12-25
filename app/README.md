@@ -26,7 +26,7 @@ New here? Choose **Set up my team**. It asks a few questions and builds nothing 
 - One chat at a time. **New chat** ends the current one.
 - Choose the AI and the model from the menu in the message box. The models come from your own account. A new model carries on the same chat. Another AI starts a new one.
 - Questions and approvals appear as cards. Nothing on a card happens until you choose.
-- Some cards also offer to allow the same thing for the rest of the chat. That ends with the chat and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let Claude change the script and run it.
+- Some cards also offer to allow the same thing for the rest of the chat. That ends with the chat and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
 - Light, dark or the same as your computer.
 
@@ -37,11 +37,11 @@ Not here yet: old chats, several chats at once, adding files, and pages for your
 - The page is only served to this computer. The link holds a private key that changes at every start. Anyone with the link who is using this computer could use your AI tools as you, so do not share it.
 - The app sends nothing anywhere itself. The AI tool you choose sends your messages, and the files it reads, to its maker.
 - It never sees your password or sign-in. If you are signed out, it tells you what to type in a terminal.
-- **Your own key** is kept in memory until you stop the app. The app does not save it or put it in a file, and takes it out of what the tool prints. It is handed to the one tool it belongs to. With Claude and Gemini, commands that the tool runs could read it. A typed key replaces any other key for that AI already set on this computer. In tests with a wrong key or a pretend model, we did not find the key in any of the three tools' own files. Its maker charges your account.
-- The app never turns approvals off. Each tool decides what needs your yes. Reading files usually does not. ChatGPT runs in its read-only sandbox and asks before it changes a file or runs anything but simple reading commands. Gemini must confirm that it is in the mode that asks, or the app will not use it.
+- **Your own key** is kept in memory until you stop the app. The app does not save it or put it in a file, and takes it out of what the tool prints. It is handed to the one tool it belongs to. With Claude and Gemini, commands that the tool runs could read it. A typed key takes the place of the usual key variables for that AI, if any are set on this computer. In tests with a wrong key or a pretend model, we did not find the key in any of the three tools' own files. Its maker charges your account.
+- The app never turns approvals off. Each tool decides what needs your yes. Reading files usually does not. ChatGPT runs in its read-only sandbox and asks before it changes a file or runs anything but simple reading commands. If a command fails in the sandbox, it may ask again, and that second yes runs it outside the sandbox. Gemini must confirm that it is in the mode that asks, or the app will not use it.
 - For ChatGPT and Gemini, your personal settings for those tools do count, including any commands you always allow there and any personal instructions (such as `~/.gemini/GEMINI.md`). With your own key they are left out, and so are any deny rules you set there.
 - For Claude, **your personal Claude Code settings (`~/.claude/settings.json`) are not used here.** That leaves out your allow rules, and also any deny rules and safety hooks you added there. Put the ones you rely on in `.claude/settings.local.json` in this folder. Rules and hooks in this folder still count.
-- With Claude and ChatGPT, the card for a command shows the exact text that will run. With Gemini it shows everything the tool tells the app about it. Known hidden characters are made visible.
+- With Claude and ChatGPT, the card for a command shows the exact text that will run. With Gemini it shows the command and what the tool says about it, except the tool's own short summary and how long it waits for the command. Known hidden characters are made visible.
 
 ## For developers
 
@@ -61,7 +61,7 @@ Tested on a Mac with Python 3.9 and 3.14, and Chrome. Not tested on Windows or L
 |---|---|
 | Claude Code 2.1.352 | Real chats, a full setup on a fresh clone in this app, approvals, changing model |
 | Gemini CLI 0.36 | The real tool, with a pretend model on the same computer: approvals for a command and for files. Also the model list, and Google's refusal of a wrong key. Not with a real Gemini model |
-| Codex 0.180 | Real chats with a ChatGPT plan and its default model, GPT-6 Luna: approvals for commands and files, saying no, **Stop**, and the first-time setup (finished over two chats). Your own key: only a wrong one, which OpenAI refused |
+| Codex 0.180 | Real chats with a ChatGPT plan and its default model, GPT-6 Luna: approvals for commands and files, saying no, **Stop**, and the first-time setup (finished over two chats). Your own key: only a wrong one, which OpenAI refused. Its question card has not been seen with a real account: it asked in the chat |
 | Antigravity CLI 1.6 | Real chats with a Google account and its default model: approvals for commands and files, saying no, **Stop**, and the first-time setup (finished over two chats) |
 
 The real chats with Codex and Antigravity CLI were run by a script that used the app's own chat code and answered the cards, not by clicks in the page.
