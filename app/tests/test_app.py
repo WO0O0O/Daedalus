@@ -771,7 +771,7 @@ class ServerTests(Base):
 
     def test_page_never_opens_a_browser_pop_up(self):
         for p in (HERE.parent / "static").glob("*.js"):
-            self.assertIsNone(re.search(r"\b(confirm|alert|prompt)\s*\(|beforeunload", p.read_text()), p.name)
+            self.assertIsNone(re.search(r"\b(confirm|alert|prompt|window\.open)\s*\(|beforeunload", p.read_text()), p.name)
 
     def test_page_has_no_inline_code_or_outside_files(self):
         page = (HERE.parent / "static" / "index.html").read_text()

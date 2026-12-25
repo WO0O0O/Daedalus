@@ -80,6 +80,7 @@ function sure(text) {
 const note = (name, text) => el("div", "res", icon(name), text);
 const on = {
   user(e) {
+    shutSure(false);        // sending a message is a way to say keep
     if (!$("title").textContent) $("title").textContent = $("name").textContent = e.text.slice(0, 60);
     endSteps(); put(el("div", "u", el("div", "", e.text))); busy = true; working(true); thread.scrollTop = thread.scrollHeight;
   },
@@ -184,7 +185,7 @@ async function choose(engine, id) {
   const other = engine !== ai.id;
   if (other && thread.childElementCount && !await sure(ais.find((e) => e.id === engine).name + " starts a new chat. It ends this one, and you cannot reopen it.")) return;
   const r = await post("choose", { engine, model: id });
-  if (!r.ok) return void tell("That did not change. Try again when the reply has finished.");
+  if (!r.ok) { const t = "That did not change. Try again when the reply has finished."; if (thread.childElementCount) put(note("x", t)); return void tell(t); }
   await arrive(r); $("dlg").close(); await start(); tell("Now using " + (id ? nameOf(id) : ai.name));
 }
 let shutMenu = () => {};
