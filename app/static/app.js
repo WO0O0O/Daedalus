@@ -199,7 +199,7 @@ function take(e) {
 }
 
 // ---- controls
-$("msg").oninput = refresh;
+$("msg").oninput = () => { refresh(); $("full").hidden = $("msg").value.length < $("msg").maxLength; };
 $("msg").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $("box").requestSubmit(); } };
 $("box").onsubmit = async (e) => {
   e.preventDefault();
@@ -208,7 +208,7 @@ $("box").onsubmit = async (e) => {
   if (!text || !ready) return;
   $("msg").value = ""; refresh();
   const r = await post("send", { text });
-  if (!r.ok && !$("msg").value) { $("msg").value = text; put(note("x", "That was not sent. Try again.")); refresh(); }
+  if (!r.ok && !$("msg").value) { $("msg").value = text; if (thread.childElementCount) put(note("x", "That was not sent. Try again.")); else { $("hint").hidden = false; $("hint").textContent = "That was not sent. Try again."; } refresh(); }
 };
 $("new").onclick = async () => {
   if ((busy || asks.size) && !confirm("This chat is still working. Stop it and start a new one?")) return;

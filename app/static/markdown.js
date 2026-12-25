@@ -9,7 +9,7 @@ function link(label, url) {
   const a = make("a", label);
   a.href = u.href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = u.href;
   a.replaceChildren(make("bdi", label));      // keeps right-to-left characters from reordering what follows
-  return [url, u.href, u.host].includes(label) && label.includes(u.host) ? [a] : [a, " (" + u.host + ")"];       // always say where it goes
+  return label === u.host || ([url, u.href].includes(label) && label.startsWith(u.origin)) ? [a] : [a, " (" + u.host + ")"];       // always say where it goes
 }
 
 const INLINE = /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\*\*(?=\S)([\s\S]*?\S)\*\*|(?<![\w*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\w*])|(?<!\w)_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w)|!?\[([^\]\n]*)\]\(([^()\s]+(?:\([^()\s]*\)[^()\s]*)*)\)|(https?:\/\/[^\s<>"'`)\]]*[^\s<>"'`)\].,;:!?])/;

@@ -18,7 +18,7 @@ New here? Choose **Set up my team**. It asks a few questions and builds nothing 
 
 - One chat at a time. **New chat** ends the current one.
 - Questions and approvals appear as cards. Nothing on a card happens until you choose.
-- Some cards also offer to allow the same thing for the rest of the chat. That ends with the chat and is never saved. For files it only covers your own folder, `me/`.
+- Some cards also offer to allow the same thing for the rest of the chat. That ends with the chat and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let Claude change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
 - Light, dark or the same as your computer.
 
@@ -40,7 +40,7 @@ Not here yet: old chats, several chats at once, adding files, and pages for your
 | `claude.py` | Talks to `claude`. The only file that knows its message format |
 | `server.py` | The local web server and its checks |
 | `static/` | The page. No outside code, fonts or pictures |
-| `tests/` | `python3 app/tests/test_app.py`. Uses a stand-in, so it costs nothing |
+| `tests/` | `python3 app/tests/test_app.py`, and `node app/tests/page.mjs` for the page in Chrome. They use a stand-in, so they cost nothing |
 
 Tested on a Mac with Claude Code 2.1.352, Python 3.9 and 3.14, and Chrome. Not tested on Windows or Linux, or in other browsers. It uses `--permission-prompt-tool stdio`, which the public command reference does not describe, so a Claude Code update could break approvals. The app is designed to refuse anything it cannot read.
 
