@@ -1,0 +1,132 @@
+"""Which AI tools are installed, which one is in use, and any keys typed in the app.
+
+A key is kept in this program's memory only. It is handed to the one tool it belongs to and is gone when the app stops.
+"""
+import json
+import os
+import re
+import shutil
+import threading
+import time
+from pathlib import Path
+
+import acp
+import claude
+import codex
+
+ORDER = ("claude", "chatgpt", "gemini")
+ABOUT = {
+    "claude": {"name": "Claude", "maker": "Anthropic", "commands": ("claude",), "chat": claude.ClaudeChat, "key": "ANTHROPIC_API_KEY", "setup": "/initial-setup",
+               "tool": "Claude Code", "install": "https://code.claude.com/docs/en/setup", "sign_in": "claude", "plan": "a Claude plan"},
+    "chatgpt": {"name": "ChatGPT", "maker": "OpenAI", "commands": ("codex",), "chat": codex.CodexChat, "key": "OPENAI_API_KEY", "setup": "$initial-setup",
+                "tool": "Codex", "install": "https://developers.openai.com/codex/cli", "sign_in": "codex login", "plan": "a ChatGPT plan"},
+    "gemini": {"name": "Gemini", "maker": "Google", "commands": ("agy", "gemini"), "chat": acp.AcpChat, "key": "GEMINI_API_KEY",
+               "setup": "Read AGENTS.md and run the initial setup in core/skills/initial-setup.md.",
+               "tool": "Antigravity CLI", "install": "https://antigravity.google/docs/cli", "sign_in": "agy acp --login", "plan": "a Google account"}}
+PLACES = ("~/.local/bin", "~/.claude/local", "/opt/homebrew/bin", "/usr/local/bin")
+
+
+def find(engine):
+    """The user's installed command, or None. Never a copy of ours."""
+    for name in ABOUT[engine]["commands"]:
+        found = shutil.which(name)
+        for place in PLACES if not found else ():
+            p = os.path.join(os.path.expanduser(place), name)
+            if os.path.isfile(p) and os.access(p, os.X_OK):
+                found = p
+                break
+        if found:
+            return found
+    return None
+
+
+class Engines:
+    def __init__(self, root, commands=None, model=None):
+        self.root, self.commands = Path(root), commands
+        self.keys, self.lists, self.lock = {}, {}, threading.Lock()
+        self.current, self.model = "claude", None
+        self.saved = self.root / "me" / "config" / "app.json"
+        try:
+            got = json.loads(self.saved.read_text(encoding="utf-8"))
+            if got.get("engine") in ORDER:
+                self.current = got["engine"]
+                self.model = got["model"] if isinstance(got.get("model"), str) and re.fullmatch(r"[\w.:/\[\]-]{1,100}", got["model"]) else None
+        except (OSError, ValueError, AttributeError):
+            pass
+        self.model = model or self.model
+
+    def command(self, engine):
+        return self.commands.get(engine) if self.commands is not None else find(engine)
+
+    def chat(self):
+        a = ABOUT[self.current]
+        key = self.keys.get(self.current)
+        return a["chat"](self.root, self.command(self.current), self.model, (a["key"], key) if key else None)
+
+    def choose(self, engine, model):
+        """Only a tool that is installed, and only a model from that tool's own list."""
+        if engine not in ORDER or not self.command(engine) or not (model is None or model in [m["id"] for m in self.lists.get(engine) or []]):
+            return False
+        self.current, self.model = engine, model
+        try:
+            self.saved.parent.mkdir(parents=True, exist_ok=True)
+            self.saved.write_text(json.dumps({"engine": engine, "model": model}) + "\n", encoding="utf-8")
+        except OSError:
+            pass        # it still works, and is forgotten at the next start
+        return True
+
+    def set_key(self, engine, key):
+        if engine not in ORDER or not isinstance(key, str) or not re.fullmatch(r"[!-~]{16,400}|", key):
+            return False
+        with self.lock:
+            self.keys.pop(engine, None)
+            if key:
+                self.keys[engine] = key
+            self.lists.pop(engine, None)
+        return True
+
+    def signed_in(self, engine):
+        """Yes, no or unknown."""
+        command = self.command(engine)
+        if self.keys.get(engine):
+            return True
+        if engine == "claude":
+            return claude.signed_in(command)
+        if engine == "chatgpt":
+            return codex.signed_in(command)
+        return None if "agy" in os.path.basename(command) or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") else False
+
+    def status(self):
+        out = []
+        for e in ORDER:
+            a, command = ABOUT[e], self.command(e)
+            old = bool(command) and e == "gemini" and "agy" not in os.path.basename(command)
+            out.append({"id": e, "name": a["name"], "maker": a["maker"], "tool": "Gemini CLI" if old else a["tool"], "install": a["install"], "plan": a["plan"],
+                        "sign_in": "" if old else a["sign_in"], "installed": bool(command), "key": e in self.keys,
+                        "signed_in": self.signed_in(e) if command and e == self.current else None})
+        return {"engines": out, "engine": self.current, "model": self.model}
+
+    def models(self, wait=30):
+        """The models this account can use, from the tool itself. Asked once, then remembered."""
+        engine = self.current
+        with self.lock:
+            if self.lists.get(engine):
+                return {"models": self.lists[engine], "model": self.model, "trouble": ""}
+            if not self.command(engine):
+                return {"models": [], "model": None, "trouble": "Not installed."}
+            chat = self.chat()
+            chat.model = None
+            try:
+                chat.ask_models()
+                end = time.time() + wait
+                with chat.cond:
+                    while chat.models is None and chat.proc and time.time() < end:
+                        chat.cond.wait(0.5)
+                found = chat.models or []
+            except OSError:
+                found = []
+            finally:
+                chat.close()
+            if found:
+                self.lists[engine] = found
+            return {"models": found, "model": self.model, "trouble": "" if found else chat.trouble or "The list did not arrive. The tool's own choice of model still works."}

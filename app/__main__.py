@@ -1,7 +1,7 @@
 """Start the Daedalus app:  python3 app
 
 Options:  --port N      use this port (default: 8750, or any free one)
-          --model NAME  model for the chat (default: Claude Code's own choice)
+          --model NAME  model for the chat (default: the one you last chose in the page)
           --no-open     print the link and do not open the browser
 """
 import argparse
@@ -45,7 +45,7 @@ def main():
     for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):      # SIGHUP: the terminal window was closed
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), quit_)
-    print("Daedalus is running. Keep this window open.\n\n  %s\n\nThis link is private: it can use Claude Code as you. Press Ctrl+C to stop." % web.link, flush=True)
+    print("Daedalus is running. Keep this window open.\n\n  %s\n\nThis link is private: it can use your AI tools as you. Press Ctrl+C to stop." % web.link, flush=True)
     page = None if a.no_open else open_page(web.link)
     try:
         web.serve_forever()

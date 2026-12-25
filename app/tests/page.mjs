@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), app = dirname(here), pictures = process.argv[2];
 const tmp = mkdtempSync(join(tmpdir(), "daedalus-page-"));
 mkdirSync(join(tmp, "d", "me"), { recursive: true });
-const py = `import sys; sys.path.insert(0, sys.argv[1]); import server; w = server.Server(server.App(sys.argv[2], sys.argv[3])); print(w.link, flush=True); w.serve_forever()`;
-const web = spawn("python3", ["-c", py, app, join(tmp, "d"), join(here, "fake_claude.py")], { env: { ...process.env, FAKE_LOG: join(tmp, "log") }, stdio: ["ignore", "pipe", "inherit"] });
+const py = `import sys; sys.path.insert(0, sys.argv[1]); import server; w = server.Server(server.App(sys.argv[2], {"claude": sys.argv[3], "chatgpt": None, "gemini": sys.argv[4]})); print(w.link, flush=True); w.serve_forever()`;
+const web = spawn("python3", ["-c", py, app, join(tmp, "d"), join(here, "fake_claude.py"), join(here, "fake_gemini.py")], { env: { ...process.env, FAKE_LOG: join(tmp, "log") }, stdio: ["ignore", "pipe", "inherit"] });
 const link = await new Promise((r) => web.stdout.once("data", (d) => r(String(d).trim())));
 const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + join(tmp, "profile"), "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const host = await new Promise((r) => { let l = ""; chrome.stderr.on("data", (d) => { l += d; const m = /ws:\/\/([^/\s]+)\//.exec(l); if (m) r(m[1]); }); });
@@ -23,7 +23,7 @@ ws.onmessage = (m) => {
   const o = JSON.parse(m.data);
   if (o.id) waiting.get(o.id)(o);
   else if (o.method === "Runtime.exceptionThrown") problems.push(o.params.exceptionDetails.exception?.description);
-  else if (o.method === "Log.entryAdded" && o.params.entry.level === "error") problems.push(o.params.entry.text);
+  else if (o.method === "Log.entryAdded" && o.params.entry.level === "error" && !/\/api\/key$/.test(o.params.entry.url || "")) problems.push(o.params.entry.text);
 };
 const cmd = (method, params = {}) => new Promise((r) => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +36,7 @@ async function ev(e) {
 async function until(e, s = 15) { for (let i = 0; i < s * 20; i++) { if (await ev(e)) return; await sleep(50); } throw new Error("waited too long for " + e); }
 const ok = async (name, e) => { const good = typeof e === "string" ? await ev(e) : e; if (!good) failed++; console.log((good ? "ok    " : "FAIL  ") + name); };
 const say = (t) => ev(`(()=>{const m=document.getElementById("msg");m.value=${JSON.stringify(t)};m.oninput();document.getElementById("box").requestSubmit()})()`);
-const click = (t) => ev(`(()=>{const b=[...document.querySelectorAll("button")].filter(b=>b.offsetParent&&!b.disabled&&b.textContent.trim()===${JSON.stringify(t)}).pop();if(!b)throw new Error("no button "+${JSON.stringify(t)});b.click()})()`);
+const click = (t) => until(`(()=>{const b=[...document.querySelectorAll("button")].filter(b=>b.offsetParent&&!b.disabled&&b.textContent.trim()===${JSON.stringify(t)}).pop();b?.click();return !!b})()`);
 const has = (t) => `document.querySelector("#thread").textContent.includes(${JSON.stringify(t)})`;
 const idle = `!document.querySelector(".live")`, card = `document.querySelector(".ask")`;
 async function shot(name) { if (pictures) { mkdirSync(pictures, { recursive: true }); writeFileSync(join(pictures, name + ".png"), Buffer.from((await cmd("Page.captureScreenshot")).result.data, "base64")); } }
@@ -73,7 +73,22 @@ try {
   await say("agent"); await until(idle + "&&" + has("Done.")); await ok("steps name the agent", has("Money and Admin: Read me/profile.md"));
   await say("crash"); await until(`document.querySelector(".oops")`); await ok("a crash is shown", has("it broke")); await say("hello"); await until(has("You said: hello")); await ok("and the chat carries on", true);
   await size(390, 844); await ok("fits a phone", `document.documentElement.scrollWidth<=innerWidth`); await shot("phone"); await size(1440, 900);
+  const menu = `document.querySelector(".menu")`, item = (t) => ev(`(()=>{const b=[...document.querySelectorAll(".menu button")].find(b=>b.textContent.startsWith(${JSON.stringify(t)}));if(!b)throw new Error("no menu item "+${JSON.stringify(t)});b.click()})()`);
+  await until(idle); await ev(`document.getElementById("pick").click()`); await until(menu + `&&${menu}.textContent.includes("Small 5")`);
+  await ok("the menu lists this account's models", `${menu}.textContent.includes("Claude default")&&!${menu}.textContent.includes("Old 4")`); await shot("models");
+  await item("More models"); await ok("older models are one click away", `${menu}.textContent.includes("Old 4")`);
+  await item("Small 5"); await until(`document.getElementById("pick").textContent==="Small 5"`); await ok("changing model keeps the chat", has("You said: hello"));
+  await ev(`document.getElementById("pick").click()`); await item("ChatGPT"); await until(`document.getElementById("dlg").open`); await ok("a tool that is missing explains itself", `document.getElementById("dlg").textContent.includes("codex login")`); await shot("setup"); await ev(`document.querySelector("#dlg .x").click()`);
+  await ev(`document.getElementById("pick").click()`); await item("Use your own Anthropic key"); await until(`document.querySelector("#dlg input")`); await shot("key");
+  await ok("a key is hidden as you type", `document.querySelector("#dlg input").type==="password"`);
+  await ev(`document.querySelector("#dlg input").value="nope"`); await click("Use this key"); await until(`document.querySelector("#dlg .warn").textContent`); await ok("a bad key is refused", `document.getElementById("dlg").open`);
+  await ev(`document.querySelector("#dlg input").value="sk-test-0123456789abcdef"`); await click("Use this key"); await until(`!document.getElementById("dlg").open`);
+  await ok("the key does not stay on the page", `!document.documentElement.outerHTML.includes("0123456789abcdef")&&!JSON.stringify({...localStorage,...sessionStorage}).includes("0123456789abcdef")`);
   await until(idle); await click("New chat"); await until(`document.querySelector("#chat").className==="home"`); await ok("a new chat is empty", `!document.querySelector("#thread").children.length`);
+  await ev(`document.getElementById("pick").click()`); await item("Gemini"); await until(`document.querySelector(".gate")`); await ok("Gemini CLI asks for a key", `document.querySelector(".gate").textContent.includes("Add a key for Gemini")`); await shot("gate");
+  await click("Use your own Google key"); await until(`document.querySelector("#dlg input")`); await ev(`document.querySelector("#dlg input").value="gm-test-0123456789abcdef"`); await click("Use this key");
+  await until(`!document.querySelector(".gate")&&document.getElementById("pick").offsetParent&&document.getElementById("pick").textContent==="Gemini"`); await say("files"); await until(card);
+  await ok("Gemini asks in the same way", `${card}.textContent.includes("Create me/a.md?")&&${card}.textContent.includes("Allow changes in me/ in this chat")`); await click("No"); await until(card); await click("No"); await until(card + `?.textContent.includes("app/x.py")`); await click("No"); await until(idle); await ok("and hears the same no", has("cancel cancel cancel"));
   await click("Dark"); await ok("dark", `document.documentElement.dataset.theme==="dark"`); await shot("dark");
   await ok("no errors on the page " + problems.join(" | "), !problems.length);
 } catch (e) { failed++; console.log("FAIL  " + e.message); await shot("failed"); }

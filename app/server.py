@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-import claude
+import engines
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -29,31 +29,41 @@ BODY_MAX, TEXT_MAX, BEAT = 400000, 100000, 15
 
 
 class App:
-    def __init__(self, root=ROOT, command=None, model=None):
-        self.root, self.model = Path(root), model
-        self.fixed, self.key = command, secrets.token_urlsafe(32)
-        self.lock = threading.Lock()
-        self.chat = self._chat()
-
-    def _chat(self):
-        return claude.Chat(self.root, self.fixed or claude.find_claude(), self.model)
+    def __init__(self, root=ROOT, commands=None, model=None):
+        self.root, self.key = Path(root), secrets.token_urlsafe(32)
+        self.engines, self.lock = engines.Engines(root, commands, model), threading.Lock()
+        self.chat = self.engines.chat()
 
     def new_chat(self):
         with self.lock:
-            old, self.chat = self.chat, self._chat()
+            old, self.chat = self.chat, self.engines.chat()
         old.close()
 
+    def choose(self, engine, model):
+        """Another model carries on in this chat. Another AI starts a new one, because they cannot share a chat."""
+        same = engine == self.engines.current
+        if self.chat.busy or not self.engines.choose(engine, model):
+            return False
+        if same and self.chat.used:
+            return self.chat.set_model(model)
+        self.new_chat()
+        return True
+
+    def set_key(self, engine, key):
+        if not self.engines.set_key(engine, key):
+            return False
+        if engine == self.engines.current and not self.chat.used:
+            self.new_chat()
+        return True
+
     def status(self):
-        command = self.fixed or claude.find_claude()
-        s = claude.check(command)
         if not self.chat.command:
-            self.chat.command = command     # installed after we started
+            self.chat.command = self.engines.command(self.engines.current)     # installed after we started
         try:
             text = (self.root / "me" / "AGENTS.md").read_text(encoding="utf-8")
         except OSError:
             text = ""
-        s["setup_done"] = bool(re.search(r"^\W*setup:\W*done\b", text, re.M | re.I))
-        return s
+        return dict(self.engines.status(), setup_done=bool(re.search(r"^\W*setup:\W*done\b", text, re.M | re.I)))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -99,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reply(200, (HERE / "static" / name).read_bytes(), kind)
         if url.path == "/api/status":
             return self._reply(200, self.server.app.status())
+        if url.path == "/api/models":
+            return self._reply(200, self.server.app.engines.models())
         if url.path == "/api/events":
             q = parse_qs(url.query)
             after = q.get("after", ["0"])[0]
@@ -146,7 +158,11 @@ class Handler(BaseHTTPRequestHandler):
         app, path = self.server.app, self.path
         if path == "/api/new":
             app.new_chat()
-            return self._reply(200, {"ok": True})
+            return self._reply(200, {"ok": True, "chat": app.chat.id})
+        if path in ("/api/choose", "/api/key"):
+            engine, model = body.get("engine"), body.get("model")
+            ok = isinstance(engine, str) and (app.set_key(engine, body.get("key")) if path == "/api/key" else (model is None or isinstance(model, str)) and app.choose(engine, model))
+            return self._reply(200 if ok else 409, {"ok": bool(ok), "chat": app.chat.id})
         chat = app.chat
         if body.get("chat") != chat.id:
             return self._reply(409, {"error": "that chat has ended"})
@@ -156,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._reply(400, {"error": "bad request"})
             ok = bool(chat.command) and chat.send(text)
         elif path == "/api/setup":
-            ok = bool(chat.command) and chat.send("/initial-setup", shown="Set up my team")
+            ok = bool(chat.command) and chat.send(engines.ABOUT[app.engines.current]["setup"], shown="Set up my team")
         elif path == "/api/answer":
             ok = isinstance(body.get("id"), str) and chat.answer(body["id"], body.get("choice"), body.get("answers"))
         elif path == "/api/stop":

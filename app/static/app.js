@@ -14,6 +14,11 @@ async function post(path, body) {
   try { return await fetch("/api/" + path, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ ...body, chat }) }); } catch { return { ok: false, status: 0 }; }
 }
 
+async function arrive(r) {       // wait until the page is showing the chat that the server has moved to
+  const to = (await r.json()).chat;
+  for (let i = 0; i < 60 && chat !== to; i++) await new Promise((f) => setTimeout(f, 50));
+}
+
 // ---- state, rebuilt from the server's events, so a reload loses nothing
 let chat = "", last = 0, busy = false, ready = false, setUp = true, steps = null, live = null;
 const texts = new Map(), asks = new Map();
@@ -43,6 +48,7 @@ function refresh() {
   s.replaceChildren(icon(busy ? "stop" : "up"));
   s.setAttribute("aria-label", busy ? "Stop" : "Send");
   s.disabled = !ready || (!busy && !$("msg").value.trim());
+  label();
   $("group").hidden = $("now").hidden = !started;
   $("state").className = need ? "dot" : busy ? "spin" : "";
   $("group").textContent = need ? "Needs you" : "This chat";
@@ -135,28 +141,107 @@ function questions(e) {
   return card;
 }
 
+// ---- which AI and which model
+let ais = [], ai = null, model = null;
+const lists = new Map();
+const outside = (url) => { const a = el("a", "", new URL(url).host); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; };
+const nameOf = (id) => (lists.get(ai?.id)?.models || []).find((m) => m.id === id)?.name || id;
+function label() {
+  $("pick").hidden = !ready;
+  $("pick").disabled = busy;
+  if (ai) { $("pick").replaceChildren(model ? nameOf(model) : ai.name, icon("down")); $("pick").setAttribute("aria-label", "AI and model: " + ai.name + (model ? ", " + nameOf(model) : "")); }
+}
+async function models() {
+  const id = ai.id;
+  if (!lists.has(id)) {
+    const got = await (await fetch("/api/models", { headers })).json();
+    if (id !== ai.id) return { models: [], trouble: "" };
+    if (got.models.length) lists.set(id, got); else return got;
+    label();
+  }
+  return lists.get(id);
+}
+async function choose(engine, id) {
+  shutMenu();
+  const other = engine !== ai.id;
+  if (other && thread.childElementCount && !confirm("Another AI cannot carry on this chat. Start a new one?")) return;
+  const r = await post("choose", { engine, model: id });
+  if (!r.ok) return void tell("That did not change. Try again when the reply has finished.");
+  await arrive(r); $("dlg").close(); await start(); tell("Now using " + (id ? nameOf(id) : ai.name));
+}
+let shutMenu = () => {};
+function openMenu() {
+  if (document.querySelector(".menu")) return shutMenu();
+  const list = el("div"), menu = el("div", "menu", list), at = $("pick");
+  const item = (name, about, on, run, mark) => { const b = button("it", [mark || null, el("span", "", name, about ? el("small", "", about) : null), on ? icon("ok") : null], run); b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", !!on); return b; };
+  const others = ais.filter((e) => e.id !== ai.id);
+  menu.append(el("hr"), ...others.map((e) => item(e.name, e.installed ? "Starts a new chat" : "Not set up yet", false, () => (e.installed ? choose(e.id, null) : help(e)))),
+    el("hr"), item(ai.key ? "Change or remove your " + ai.maker + " key" : "Use your own " + ai.maker + " key", "", false, () => keyForm(ai), icon("key")));
+  menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", "AI and model");
+  const place = () => { const r = at.getBoundingClientRect(), h = menu.offsetHeight; menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px"; menu.style.top = Math.max(8, r.top - h - 8 > 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)) + "px"; };
+  const fill = (all) => {
+    const got = lists.get(ai.id), rest = got.models.filter((m) => m.id !== "default"), first = rest.filter((m) => !m.more || m.id === model);
+    list.replaceChildren(item(ai.name + " default", got.models.find((m) => m.id === "default")?.about || "Whatever " + ai.tool + " picks", !model, () => choose(ai.id, null)),
+      ...(all ? rest : first).map((m) => item(m.name, m.about, m.id === model, () => choose(ai.id, m.id))));
+    if (!all && first.length < rest.length) list.append(item("More models", "", false, () => { fill(true); list.querySelectorAll("button")[first.length + 1]?.focus(); }, null));
+    place();
+  };
+  list.append(el("p", "sm soft pad", "Loading models"));
+  document.body.append(menu); place(); at.setAttribute("aria-expanded", "true");
+  models().then((g) => { if (g.models.length) fill(false); else { list.replaceChildren(el("p", "sm soft pad", g.trouble)); place(); } }).catch(() => {});
+  const off = (e) => { if (e.type === "keydown" ? e.key === "Escape" : !menu.contains(e.target) && !at.contains(e.target)) shutMenu(); };
+  const move = (e) => { if (!["ArrowDown", "ArrowUp"].includes(e.key)) return; e.preventDefault(); const b = [...menu.querySelectorAll("button")]; b[(b.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : b.length - 1)) % b.length]?.focus(); };
+  shutMenu = () => { menu.remove(); at.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", off); document.removeEventListener("keydown", move); shutMenu = () => {}; };
+  document.addEventListener("pointerdown", off); document.addEventListener("keydown", off); document.addEventListener("keydown", move);
+}
+function dialog(...kids) { shutMenu(); const x = button("ib x", icon("x"), () => $("dlg").close()); x.setAttribute("aria-label", "Close"); $("dlg").replaceChildren(x, ...kids); if (!$("dlg").open) $("dlg").showModal(); }
+$("dlg").onclose = () => { if (!$("dlg").open) $("dlg").replaceChildren(); };       // a typed key does not stay on the page
+function help(e) {
+  dialog(el("h2", "", "Set up " + e.name), el("p", "soft", "Daedalus uses " + e.tool + ", a tool from " + e.maker + " that you install once."),
+    el("ol", "", el("li", "", "Install it. The steps are at ", outside(e.install), "."), el("li", "", "Sign in with " + e.plan + ": open a terminal and type ", el("code", "", e.sign_in), ". Or add your own key afterwards."), el("li", "", "Come back here.")),
+    el("div", "go", button("b k", "I have done this", () => { $("dlg").close(); start(); })));
+}
+function keyForm(e) {
+  const input = el("input"), wrong = el("p", "warn");
+  input.type = "password"; input.autocomplete = "off"; input.spellcheck = false; input.placeholder = "Paste your key"; input.setAttribute("aria-label", e.maker + " API key");
+  const save = async (key) => {
+    const r = await post("key", { engine: e.id, key }); input.value = "";
+    if (!r.ok) { wrong.textContent = "That does not look like a key. Copy it again, without spaces."; return; }
+    await arrive(r); lists.delete(e.id); $("dlg").close(); await start(); tell(key ? "Key added" : "Key removed");
+  };
+  input.onkeydown = (k) => { if (k.key === "Enter") save(input.value.trim()); };
+  dialog(el("h2", "", "Your own " + e.maker + " key"), el("p", "soft", e.maker + " charges your account for what you use. The key goes only to " + e.tool + " on this computer. It is kept until you stop Daedalus, and never saved."),
+    el("p", "soft", thread.childElementCount ? "It is used from your next chat." : ""), input, wrong,
+    el("div", "go", e.key ? button("b", "Remove key", () => save("")) : null, button("b k", "Use this key", () => save(input.value.trim()))));
+  input.focus();
+}
+
 // ---- start-up
 function gate(title, lines, again) {
-  ready = false;
+  ready = false; label();
   document.querySelector(".gate")?.remove();
   $("chat").hidden = true;
   document.querySelector("main").append(el("div", "gate", el("h2", "", title), ...lines, again ? button("b k", "Check again", start) : null));
 }
+const aiList = (skip) => el("div", "ais", ais.filter((e) => e.id !== skip).map((e) => el("div", "", el("span", "", e.name, el("small", "", "With " + e.plan + ", or your own key")), e.installed ? button("b", "Use " + e.name, () => choose(e.id, null)) : button("b", "Set up", () => help(e)))));
 async function status() {
   const r = await fetch("/api/status", { headers });
   if (r.status === 403) return gate("Open Daedalus from its link", [el("p", "", "For your safety this page only opens from the private link shown in the window where you started Daedalus. Copy that link and open it here.")]);
-  return r.json();
+  const s = await r.json();
+  ais = s.engines; ai = ais.find((e) => e.id === s.engine); model = s.model;
+  return s;
 }
 async function checkSetup() { try { const s = await status(); if (s) { setUp = s.setup_done; refresh(); } } catch { /* the stream reports a lost connection */ } }
 async function start() {
   let s;
   try { s = await status(); } catch { return gate("Daedalus is not running", [el("p", "", "Start it again in its window, then open the new link.")]); }
   if (!s) return;
-  if (!s.installed) {
-    const a = el("a", "", "code.claude.com/docs"); a.href = "https://code.claude.com/docs/en/setup"; a.target = "_blank"; a.rel = "noopener noreferrer";
-    return gate("First, install Claude Code", [el("p", "", "Daedalus uses the copy of Claude Code on your computer. The steps are at ", a, ".")], true);
+  if (!ai.installed) return gate("Which AI do you want to use?", [el("p", "", "Daedalus works with an AI tool on your computer. Set up one of these to start."), aiList()], true);
+  if (ai.signed_in === false) {
+    return gate(ai.sign_in ? "Sign in to " + ai.name : "Add a key for " + ai.name, [
+      ai.sign_in ? el("ol", "", el("li", "", "Open a new terminal window."), el("li", "", "Type ", el("code", "", ai.sign_in), " and press Enter."), el("li", "", "Follow the steps, then come back here.")) : el("p", "", ai.tool + " works with a Gemini API key. To use a Google account instead, install Antigravity CLI from ", outside("https://antigravity.google/docs/cli"), "."),
+      el("p", "", button("link", "Use your own " + ai.maker + " key", () => keyForm(ai))), el("p", "or", "Or use another AI"), aiList(ai.id)], true);
   }
-  if (s.signed_in === false) return gate("Sign in to Claude Code", [el("ol", "", el("li", "", "Open a new terminal window."), el("li", "", "Type ", el("code", "", "claude"), " and press Enter."), el("li", "", "Follow the steps to sign in, then come back here."))], true);
   document.querySelector(".gate")?.remove(); $("chat").hidden = false;
   ready = true; setUp = s.setup_done;
   $("hint").hidden = setUp;
@@ -164,8 +249,9 @@ async function start() {
   $("sugg").replaceChildren();
   refresh();
   if (!setUp) { $("sugg").hidden = false; $("sugg").append(button("b k", "Set up my team", () => post("setup", {}))); }
-  if (!small()) $("msg").focus();
+  if (!small() && !$("dlg").open) $("msg").focus();
   if (!streaming) listen();
+  if (!lists.has(ai.id)) models().catch(() => {});
 }
 
 let streaming = false;
@@ -210,9 +296,11 @@ $("box").onsubmit = async (e) => {
   const r = await post("send", { text });
   if (!r.ok && !$("msg").value) { $("msg").value = text; if (thread.childElementCount) put(note("x", "That was not sent. Try again.")); else { $("hint").hidden = false; $("hint").textContent = "That was not sent. Try again."; } refresh(); }
 };
+$("pick").onclick = openMenu;
+$("dlg").onclick = (e) => { if (e.target === $("dlg")) $("dlg").close(); };
 $("new").onclick = async () => {
   if ((busy || asks.size) && !confirm("This chat is still working. Stop it and start a new one?")) return;
-  await post("new", {}); if (small()) document.body.classList.add("shut"); $("msg").focus();
+  const r = await post("new", {}); if (r.ok) await arrive(r); if (small()) document.body.classList.add("shut"); $("msg").focus();
 };
 $("close").onclick = $("veil").onclick = () => document.body.classList.add("shut");
 $("open").onclick = () => document.body.classList.remove("shut");

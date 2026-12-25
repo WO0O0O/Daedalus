@@ -1,10 +1,17 @@
 # Daedalus app
 
-A chat page in your browser, for people who would rather not work in a terminal or a code editor. It runs on your computer and uses the Claude Code you already have.
+A chat page in your browser, for people who would rather not work in a terminal or a code editor. It runs on your computer and uses an AI tool that you install yourself: Claude, ChatGPT or Gemini.
 
 ## Start it
 
-You need Python 3.8 or newer, and Claude Code installed and signed in.
+You need Python 3.8 or newer, and one of these:
+
+| AI | Tool to install | Sign in with | Or your own key |
+|---|---|---|---|
+| Claude | [Claude Code](https://code.claude.com/docs/en/setup) | A Claude plan: run `claude` | Anthropic |
+| ChatGPT | [Codex](https://developers.openai.com/codex/cli) | A ChatGPT plan: run `codex login` | OpenAI |
+| Gemini | [Antigravity CLI](https://antigravity.google/docs/cli) | A Google account: run `agy acp --login` | Google |
+| Gemini | Gemini CLI, if you already have it | Not possible for personal accounts | Google |
 
 ```bash
 python3 app
@@ -17,6 +24,7 @@ New here? Choose **Set up my team**. It asks a few questions and builds nothing 
 ## What it does
 
 - One chat at a time. **New chat** ends the current one.
+- Choose the AI and the model from the menu in the message box. The models come from your own account. A new model carries on the same chat. Another AI starts a new one.
 - Questions and approvals appear as cards. Nothing on a card happens until you choose.
 - Some cards also offer to allow the same thing for the rest of the chat. That ends with the chat and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let Claude change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
@@ -26,22 +34,36 @@ Not here yet: old chats, several chats at once, adding files, and pages for your
 
 ## Your data and safety
 
-- The page is only served to this computer. The link holds a private key that changes at every start. Anyone with the link who is using this computer could use Claude Code as you, so do not share it.
-- The app sends nothing anywhere itself. Claude Code sends your messages, and the files it reads, to your AI provider.
-- It never sees your password or sign-in. If you are signed out, it tells you to run `claude` in a terminal.
-- Claude Code's normal rules decide what needs your approval. Some things do not, such as reading files in this folder. The app never turns approvals off.
-- **Your personal Claude Code settings (`~/.claude/settings.json`) are not used here.** That leaves out your allow rules, and also any deny rules and safety hooks you added there. Put the ones you rely on in `.claude/settings.local.json` in this folder. Rules and hooks in this folder still count.
+- The page is only served to this computer. The link holds a private key that changes at every start. Anyone with the link who is using this computer could use your AI tools as you, so do not share it.
+- The app sends nothing anywhere itself. The AI tool you choose sends your messages, and the files it reads, to its maker.
+- It never sees your password or sign-in. If you are signed out, it tells you what to type in a terminal.
+- **Your own key** is kept in memory until you stop the app. It is never saved, shown or put in a file by the app. It is handed to the one tool it belongs to, so commands that tool runs could read it. Its maker charges your account.
+- The app never turns approvals off. Each tool decides what needs your yes. Reading files usually does not. ChatGPT runs in its read-only sandbox and asks before it changes a file or runs anything but simple reading commands. Gemini must confirm that it is in the mode that asks, or the app will not use it.
+- For ChatGPT and Gemini, your personal settings for those tools do count, including any commands you always allow there.
+- For Claude, **your personal Claude Code settings (`~/.claude/settings.json`) are not used here.** That leaves out your allow rules, and also any deny rules and safety hooks you added there. Put the ones you rely on in `.claude/settings.local.json` in this folder. Rules and hooks in this folder still count.
 - For commands, the card shows the exact text that will run. Known hidden characters are made visible.
 
 ## For developers
 
 | File | Job |
 |---|---|
-| `claude.py` | Talks to `claude`. The only file that knows its message format |
+| `engines.py` | Which tools are installed, the choice you made, and keys in memory |
+| `chat.py` | One chat with any tool: events, approvals, stopping |
+| `claude.py`, `codex.py`, `acp.py` | One file for each way of talking: Claude Code, Codex's app-server, and the Agent Client Protocol for Gemini. `rpc.py` is shared by the last two |
+| `describe.py` | Plain words and exact text for the approval cards |
 | `server.py` | The local web server and its checks |
 | `static/` | The page. No outside code, fonts or pictures |
 | `tests/` | `python3 app/tests/test_app.py`, and `node app/tests/page.mjs` for the page in Chrome. They use a stand-in, so they cost nothing |
 
-Tested on a Mac with Claude Code 2.1.352, Python 3.9 and 3.14, and Chrome. Not tested on Windows or Linux, or in other browsers. It uses `--permission-prompt-tool stdio`, which the public command reference does not describe, so a Claude Code update could break approvals. The app is designed to refuse anything it cannot read.
+Tested on a Mac with Python 3.9 and 3.14, and Chrome. Not tested on Windows or Linux, or in other browsers.
 
-Daedalus is an independent project. It runs Claude Code, and is not made or endorsed by Anthropic.
+| Tool | Tested how |
+|---|---|
+| Claude Code 2.1.352 | Real chats, a full setup, approvals, changing model |
+| Gemini CLI 0.36 | Real start, model list and error with an invalid key. No real chat yet |
+| Codex | Against a stand-in written from OpenAI's published protocol. Not yet with the real tool |
+| Antigravity CLI | Against a stand-in written from Google's documentation. Not yet with the real tool |
+
+Claude Code's `--permission-prompt-tool stdio` is not in its public command reference, so an update could break approvals. The app is designed to refuse anything it cannot read.
+
+Daedalus is an independent project. It runs these tools as their makers publish them, and is not made or endorsed by Anthropic, OpenAI or Google.

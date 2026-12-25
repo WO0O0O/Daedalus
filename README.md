@@ -41,6 +41,8 @@ Then type:
 
 When setup finishes, start a new session so your tool loads the new agents.
 
+**Rather not use a terminal?** Type `python3 app` instead and work in your browser, with Claude, ChatGPT or Gemini. See [the app's notes](app/README.md).
+
 Clone it, do not fork it. You cannot push to this repository, and the author cannot see what you do here.
 
 ## What you get

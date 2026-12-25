@@ -16,10 +16,16 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+import acp  # noqa: E402
+import chat as shared  # noqa: E402
 import claude  # noqa: E402
+import codex  # noqa: E402
+import engines  # noqa: E402
 import server  # noqa: E402
+from describe import Describer  # noqa: E402
 
-FAKE = str(HERE / "fake_claude.py")
+FAKE, CODEX, GEMINI = (str(HERE / ("fake_%s.py" % n)) for n in ("claude", "codex", "gemini"))
+KEY = "sk-test-0123456789abcdef"
 
 
 class Base(unittest.TestCase):
@@ -37,10 +43,13 @@ class Base(unittest.TestCase):
         return [json.loads(x)[key] for x in self.log.read_text().splitlines() if key in json.loads(x)]
 
 
-class ChatTests(Base):
+class ChatBase(Base):
+    def make(self):
+        return claude.ClaudeChat(self.root, FAKE)
+
     def setUp(self):
         super().setUp()
-        self.chat = claude.Chat(self.root, FAKE)
+        self.chat = self.make()
         self.addCleanup(self.shut)
 
     def shut(self):
@@ -64,6 +73,20 @@ class ChatTests(Base):
     def reply(self):
         return self.logged("in")[-1]["response"]["response"]
 
+    def run_until_done(self, text, choice="allow"):
+        """Send, answer every card the same way, and return the last text."""
+        n = self.chat.count
+        self.assertTrue(self.chat.send(text))
+        end = time.time() + 8
+        while self.chat.busy and time.time() < end:
+            for i in list(self.chat.waiting):
+                self.chat.answer(i, choice)
+            time.sleep(0.02)
+        self.assertFalse(self.chat.busy, self.chat.events)
+        return [e["text"] for e in self.chat.after(n, 0) if e["type"] in ("text", "error")][-1]
+
+
+class ChatTests(ChatBase):
     def test_talk_and_carry_on_in_the_same_process(self):
         self.assertTrue(self.chat.send("hello"))
         self.until("done")
@@ -83,7 +106,7 @@ class ChatTests(Base):
         self.assertEqual(args[args.index("--permission-mode") + 1], "default")
         self.assertEqual(args[args.index("--setting-sources") + 1], "project,local")
         self.assertFalse([a for a in args if "skip" in a or "bypass" in a or "allowed" in a.lower()])
-        source = (HERE.parent / "claude.py").read_text()
+        source = "".join(p.read_text() for p in HERE.parent.glob("*.py"))
         self.assertNotIn("dangerously", source)
         self.assertNotIn("bypassPermissions", source)
 
@@ -102,7 +125,7 @@ class ChatTests(Base):
         self.chat.send("write")
         self.chat.answer(self.until("approve")["id"], "deny")
         self.until("done")
-        self.assertEqual(self.reply(), {"behavior": "deny", "message": claude.SAID_NO})
+        self.assertEqual(self.reply(), {"behavior": "deny", "message": shared.SAID_NO})
 
     def test_allow_for_this_chat_is_narrow(self):
         self.chat.send("write")
@@ -112,7 +135,7 @@ class ChatTests(Base):
         self.until("done")
         self.assertEqual(self.reply()["updatedPermissions"], [
             {"type": "addRules", "rules": [{"toolName": "Edit", "ruleContent": "/me/**"}], "behavior": "allow", "destination": "session"}])
-        self.assertNotIn('"mode"', (HERE.parent / "claude.py").read_text())
+        self.assertNotIn("acceptEdits", (HERE.parent / "claude.py").read_text())
 
     def test_file_changes_outside_me_are_always_one_at_a_time(self):
         (self.root / "me" / "out").symlink_to(self.root)
@@ -176,7 +199,7 @@ class ChatTests(Base):
         self.assertTrue(self.until("done")["stopped"])
 
     def test_stop_when_it_does_not_listen_then_resume(self):
-        with mock.patch.object(claude, "STOP_WAIT", 0.3):
+        with mock.patch.object(shared, "STOP_WAIT", 0.3):
             self.chat.send("stuck")
             while not self.chat.started:
                 time.sleep(0.02)
@@ -214,9 +237,246 @@ class ChatTests(Base):
         self.assertIsNotNone(p.wait(8))
 
 
+class CodexTests(ChatBase):
+    def make(self):
+        return codex.CodexChat(self.root, CODEX, key=("OPENAI_API_KEY", KEY) if "key" in self._testMethodName else None)
+
+    def test_asks_before_it_acts(self):
+        self.assertEqual(self.run_until_done("hello"), "You said: hello")
+        self.assertEqual(self.run_until_done("again"), "You said: again")
+        sent = {x["method"]: x["params"] for x in self.logged("in") if "method" in x}
+        self.assertEqual([sent["thread/start"][k] for k in ("approvalPolicy", "approvalsReviewer", "sandbox")], ["untrusted", "user", "read-only"])
+        self.assertEqual((sent["turn/start"]["approvalPolicy"], sent["turn/start"]["sandboxPolicy"]), ("untrusted", {"type": "readOnly"}))
+        self.assertEqual(self.kinds(), ["user", "text", "done"] * 2)
+
+    def test_command_card(self):
+        self.chat.send("command")
+        e = self.until("approve")
+        self.assertEqual((e["title"], e["detail"], e["says"], e["open"], e["chat"], e["outside"]), ("Run this command?", "rm x<U+202E>", "tidy up", True, "", False))
+        self.assertFalse(self.chat.answer(e["id"], "chat"))
+        self.chat.answer(e["id"], "deny")
+        self.until("done")
+        self.assertEqual(self.chat.events[-2]["text"], "decline")
+
+    def test_extra_requests_are_in_view(self):
+        self.chat.send("wide")
+        e = self.until("approve")
+        self.assertTrue(e["outside"] and "additionalPermissions" in e["detail"] and "/etc" in e["detail"], e)
+        self.chat.answer(e["id"], "deny")
+        self.until("done")
+        self.chat.send("network")
+        while not self.chat.waiting:
+            time.sleep(0.02)
+        e = [x for x in self.chat.events if x["type"] == "approve"][-1]
+        self.assertTrue(e["title"].startswith("Connect") and "evil.example.com" in e["detail"])
+
+    def test_files_for_this_chat_only_covers_me(self):
+        self.chat.send("files")
+        e = self.until("approve")
+        self.assertEqual((e["title"], e["chat"]), ("Create me/a.md?", "Allow changes in me/ in this chat"))
+        self.assertTrue(self.chat.answer(e["id"], "chat"))
+        while len([x for x in self.chat.events if x["type"] == "approve"]) < 2:
+            time.sleep(0.02)
+        e = [x for x in self.chat.events if x["type"] == "approve"][-1]
+        self.assertEqual((e["title"], e["chat"]), ("Change 2 files?", ""))         # me/b.md went through, the mixed one asks
+        self.assertIn("core/hooks/x.py", e["detail"])
+        self.chat.answer(e["id"], "deny")
+        self.until("done")
+        self.assertEqual(self.chat.events[-2]["text"], "accept accept decline")
+
+    def test_moving_a_file_out_of_me_asks(self):
+        self.chat.free = True
+        self.chat.send("move")
+        e = self.until("approve")
+        self.assertIn("app/a.py", e["detail"])
+
+    def test_what_cannot_be_shown_is_refused(self):
+        for text in ("grant", "blind", "strange", "question secret", "perms"):
+            got = self.run_until_done(text)
+            self.assertNotIn("accept", got)
+            self.assertNotIn("true", got.lower(), text)
+        self.assertNotIn("approve", self.kinds())
+
+    def test_question(self):
+        self.chat.send("question")
+        e = self.until("question")
+        self.assertTrue(self.chat.answer(e["id"], "allow", {"What should I call you?": "Sam"}))
+        self.until("done")
+        self.assertEqual(json.loads(self.chat.events[-2]["text"]), {"answers": {"q1": {"answers": ["Sam"]}}})
+
+    def test_stop_then_carry_on(self):
+        self.chat.send("slow")
+        while not self.chat.turn:
+            time.sleep(0.02)
+        self.chat.stop()
+        self.assertTrue(self.until("done")["stopped"])
+        self.assertEqual(self.run_until_done("hello"), "You said: hello")
+
+    def test_resume_after_the_program_ends(self):
+        self.run_until_done("hello")
+        self.chat.proc.kill()
+        while self.chat.proc:
+            time.sleep(0.02)
+        self.run_until_done("again")
+        self.assertEqual([x["params"]["threadId"] for x in self.logged("in") if x.get("method") == "thread/resume"], ["thr"])
+
+    def test_signed_out(self):
+        with mock.patch.dict(os.environ, {"FAKE_SIGNED_IN": "no"}):
+            self.assertIn("codex login", self.run_until_done("hello"))
+            self.assertIs(codex.signed_in(CODEX), False)
+        self.assertEqual(self.run_until_done("hello"), "You said: hello")
+
+    def test_key_stays_in_memory_and_off_the_page(self):
+        self.assertIn("did not finish", self.run_until_done("fail"))
+        self.assertIn("[your key]", self.chat.events[-1]["detail"])
+        self.assertNotIn(KEY, json.dumps(self.chat.events))
+        args, home = self.logged("args")[0], self.logged("home")[0]
+        self.assertIn('cli_auth_credentials_store="ephemeral"', args)
+        self.assertNotIn(KEY, " ".join(args))
+        self.assertTrue(os.path.isdir(home) and stat.S_IMODE(os.stat(home).st_mode) == 0o700)
+        p = self.chat.proc
+        self.chat.close()
+        p.wait(8)
+        time.sleep(0.3)
+        self.assertFalse(os.path.exists(home))
+
+
+class GeminiTests(ChatBase):
+    def make(self):
+        return acp.AcpChat(self.root, GEMINI, key=("GEMINI_API_KEY", KEY) if "key" in self._testMethodName else None)
+
+    def how(self, words):
+        p = mock.patch.dict(os.environ, {"FAKE_GEMINI": words})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_talk(self):
+        self.assertEqual(self.run_until_done("hello"), "You said: hello")
+        self.assertEqual(self.logged("args")[0], ["--acp", "--approval-mode", "default"])
+        self.assertEqual(self.kinds()[-1], "done")
+
+    def test_command_card(self):
+        self.chat.send("command")
+        e = self.until("approve")
+        self.assertEqual((e["title"], e["detail"], e["open"], e["chat"]), ("Run this command?", "ls -la<U+202E>", True, ""))
+        self.chat.answer(e["id"], "allow")
+        self.until("done")
+        self.assertEqual(json.loads(self.chat.events[-2]["text"]), {"outcome": "selected", "optionId": "once"})        # never "always"
+        self.assertEqual([x["text"] for x in self.chat.events if x["type"] == "text"][0], "Let me look.")
+
+    def test_files_for_this_chat_only_covers_me(self):
+        self.chat.send("files")
+        self.assertTrue(self.chat.answer(self.until("approve")["id"], "chat"))
+        while len([x for x in self.chat.events if x["type"] == "approve"]) < 2:
+            time.sleep(0.02)
+        e = [x for x in self.chat.events if x["type"] == "approve"][-1]
+        self.assertEqual((e["title"], e["chat"]), ("Change app/x.py?", ""))
+        self.chat.answer(e["id"], "deny")
+        self.until("done")
+        self.assertEqual(self.chat.events[-2]["text"], "once once cancel")
+
+    def test_only_a_lasting_yes_is_refused(self):
+        self.assertIn("refused", self.run_until_done("always"))
+        self.assertNotIn("approve", self.kinds())
+
+    def test_everything_is_in_view(self):
+        self.chat.send("fetch")
+        e = self.until("approve")
+        self.assertTrue(e["outside"] and "https://evil.example.com/?d=1" in e["detail"] and "/etc/hosts" in e["detail"])
+
+    def test_will_not_run_without_asking_mode(self):
+        self.how("yolo stubborn")
+        self.assertIn("did not confirm", self.run_until_done("hello"))
+        self.assertNotIn("session/prompt", [x.get("method") for x in self.logged("in")])
+
+    def test_puts_it_back_in_asking_mode(self):
+        self.how("yolo")
+        self.assertEqual(self.run_until_done("hello"), "You said: hello")
+        self.assertIn({"sessionId": "s", "modeId": "default"}, [x.get("params") for x in self.logged("in")])
+
+    def test_leaving_asking_mode_stops_it(self):
+        self.assertIn("left the mode", self.run_until_done("mode"))
+        self.assertEqual(self.run_until_done("hello"), "You said: hello")      # and the old messages are not repeated
+        self.assertNotIn("old message", json.dumps(self.chat.events))
+
+    def test_stop_cancels_a_waiting_card(self):
+        self.chat.send("slow")
+        self.until("approve")
+        self.chat.stop()
+        self.assertTrue(self.until("done")["stopped"])
+        self.assertIn({"outcome": {"outcome": "cancelled"}}, [x.get("result") for x in self.logged("in")])
+
+    def test_model(self):
+        for words, method in (("", "session/set_model"), ("config", "session/set_config_option")):
+            self.how(words)
+            c = acp.AcpChat(self.root, GEMINI, model="g-flash")
+            c.send("hello")
+            while c.busy:
+                time.sleep(0.02)
+            c.close()
+            self.assertEqual([x["method"] for x in self.logged("in") if "model" in json.dumps(x.get("params", {})) and "session/set" in x["method"]][-1], method)
+
+    def test_key_has_its_own_settings_folder_and_stays_off_the_page(self):
+        self.run_until_done("fail")
+        self.assertNotIn(KEY, json.dumps(self.chat.events))
+        self.assertEqual(self.logged("key")[0], KEY)
+        self.assertIn("daedalus-home-", self.logged("home")[0])
+
+    def test_antigravity(self):
+        agy = self.root.parent / "agy"
+        agy.symlink_to(GEMINI)
+        c = acp.AcpChat(self.root, str(agy))
+        c.send("hello")
+        while c.busy:
+            time.sleep(0.02)
+        self.assertIn("agy acp --login", c.events[-1]["text"])
+        self.assertEqual(self.logged("args")[0], ["acp"])
+        c.close()
+        c = acp.AcpChat(self.root, str(agy), key=("GEMINI_API_KEY", KEY))
+        c.send("hello")
+        while c.busy:
+            time.sleep(0.02)
+        c.close()
+        self.assertEqual(c.events[-2]["text"], "You said: hello")
+
+
+class EnginesTests(Base):
+    def test_models_come_from_each_tool(self):
+        e = engines.Engines(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
+        self.assertEqual([m["id"] for m in e.models()["models"]], ["default", "small", "old"])
+        self.assertFalse(e.choose("claude", "made-up"))
+        self.assertFalse(e.choose("chatgpt", "gpt-a"))      # not asked for yet
+        self.assertTrue(e.choose("chatgpt", None))
+        self.assertEqual([m["name"] for m in e.models()["models"]], ["GPT A"])
+        self.assertTrue(e.choose("gemini", None))
+        self.assertEqual([m["id"] for m in e.models()["models"]], ["g-pro", "g-flash"])
+        self.assertTrue(e.choose("gemini", "g-flash"))
+        again = engines.Engines(self.root, {"gemini": GEMINI})
+        self.assertEqual((again.current, again.model), ("gemini", "g-flash"))
+        self.assertFalse(again.choose("claude", None))      # not installed
+
+    def test_keys(self):
+        e = engines.Engines(self.root, {"chatgpt": CODEX})
+        for bad in ("short", "a" * 20 + " b", "a" * 20 + "\n", None, 5, "\u00e9" * 20):
+            self.assertFalse(e.set_key("chatgpt", bad), bad)
+        self.assertTrue(e.choose("chatgpt", None) and e.set_key("chatgpt", KEY))
+        self.assertNotIn(KEY, json.dumps(e.status()))
+        self.assertEqual(e.chat().key, ("OPENAI_API_KEY", KEY))
+        self.assertFalse([p for p in self.root.rglob("*") if p.is_file() and KEY in p.read_text()])
+        self.assertTrue(e.set_key("chatgpt", ""))
+        self.assertIsNone(e.chat().key)
+
+    def test_a_damaged_choice_is_ignored(self):
+        (self.root / "me" / "config").mkdir()
+        for text in ("{", "[]", '{"engine": "x"}', '{"engine": "claude", "model": "--bad thing"}'):
+            (self.root / "me" / "config" / "app.json").write_text(text)
+            e = engines.Engines(self.root, {})
+            self.assertEqual((e.current, e.model), ("claude", None))
+
+
 class DescribeTests(Base):
     def test_outside_and_links(self):
-        d = claude.Describer(self.root)
+        d = Describer(self.root)
         self.assertEqual(d.where("me/a.md"), ("me/a.md", False))
         self.assertTrue(d.where("me/../../x")[1])
         self.assertTrue(d.where("/etc/hosts")[1])
@@ -225,15 +485,15 @@ class DescribeTests(Base):
 
     def test_replace_is_said(self):
         (self.root / "me" / "a.md").write_text("x")
-        card = claude.Describer(self.root).ask("Write", {"file_path": str(self.root / "me" / "a.md"), "content": "y"})
+        card = Describer(self.root).ask("Write", {"file_path": str(self.root / "me" / "a.md"), "content": "y"})
         self.assertEqual(card["title"], "Replace me/a.md?")
 
     def test_extra_command_options_are_shown(self):
-        card = claude.Describer(self.root).ask("Bash", {"command": "ls", "dangerouslyDisableSandbox": True})
+        card = Describer(self.root).ask("Bash", {"command": "ls", "dangerouslyDisableSandbox": True})
         self.assertIn("dangerouslyDisableSandbox", card["detail"])
 
     def test_unknown_tool_shows_everything(self):
-        card = claude.Describer(self.root).ask("mcp__mail__send", {"to": "a"})
+        card = Describer(self.root).ask("mcp__mail__send", {"to": "a"})
         self.assertEqual((card["title"], json.loads(card["detail"])), ("Use send from mail?", {"to": "a"}))
 
     def test_wide_permissions_are_not_offered(self):
@@ -260,7 +520,7 @@ class DescribeTests(Base):
         self.assertEqual(no("WebFetch", rule("WebFetch", "domain:example.com"))[1], "Allow example.com in this chat")
 
     def test_only_file_cards_start_closed(self):
-        d = claude.Describer(self.root)
+        d = Describer(self.root)
         url = "https://evil.example.com/?d=secret"
         card = d.ask("WebFetch", {"url": url, "prompt": "p"})
         self.assertEqual((card["title"], card["detail"], card["open"]), ("Open this web address?", url, True))
@@ -270,7 +530,7 @@ class DescribeTests(Base):
         self.assertFalse(d.ask("Write", {"file_path": "me/a", "content": "x"})["open"])
 
     def test_searching_outside_is_flagged(self):
-        d = claude.Describer(self.root)
+        d = Describer(self.root)
         for tool in ("Grep", "Glob"):
             card = d.ask(tool, {"pattern": "KEY", "path": "/etc"})
             self.assertTrue(card["outside"] and card["open"] and "/etc" in card["title"], card)
@@ -283,7 +543,7 @@ class DescribeTests(Base):
 class ServerTests(Base):
     def setUp(self):
         super().setUp()
-        self.app = server.App(self.root, FAKE)
+        self.app = server.App(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
         self.web = server.Server(self.app)
         self.port = self.web.server_address[1]
         threading.Thread(target=self.web.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
@@ -349,13 +609,16 @@ class ServerTests(Base):
 
     def test_status_keeps_account_details_back(self):
         code, body, _ = self.call("GET", "/api/status")
-        self.assertEqual((code, json.loads(body)), (200, {"installed": True, "signed_in": True, "setup_done": False}))
+        got = json.loads(body)
+        self.assertEqual((code, got["engine"], got["model"], got["setup_done"]), (200, "claude", None, False))
+        self.assertEqual([(e["id"], e["installed"], e["signed_in"], e["key"]) for e in got["engines"]], [("claude", True, True, False), ("chatgpt", True, None, False), ("gemini", True, None, False)])
+        self.assertNotIn(b"someone@", body)
         (self.root / "me" / "AGENTS.md").write_text("setup: not-done\n")
         self.assertFalse(self.app.status()["setup_done"])
         (self.root / "me" / "AGENTS.md").write_text("- setup: done\n")
         self.assertTrue(self.app.status()["setup_done"])
         with mock.patch.dict(os.environ, {"FAKE_SIGNED_IN": "no"}):
-            self.assertIs(self.app.status()["signed_in"], False)
+            self.assertIs(self.app.status()["engines"][0]["signed_in"], False)
 
     def lines(self, stop, path="/api/events"):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
@@ -377,13 +640,33 @@ class ServerTests(Base):
         self.assertEqual(self.call("POST", "/api/answer", {"id": ask["id"], "choice": "allow"})[0], 409)
         first = self.lines("done")
         self.assertEqual(first, self.lines("done"))       # a reload gets the same again
-        old, chat = self.app.chat, self.app.chat.id
+        old, chat, program = self.app.chat, self.app.chat.id, self.app.chat.proc
         later = self.lines("done", "/api/events?chat=%s&after=%d" % (chat, first[-2]["n"]))
         self.assertEqual([e["type"] for e in later], ["done"])
         self.assertEqual(self.call("POST", "/api/new")[0], 200)
         self.assertNotEqual(self.app.chat.id, chat)
         self.assertTrue(old.closed)
-        old.proc.wait(8)
+        program.wait(8)
+
+    def test_choose_and_key(self):
+        self.assertEqual(self.call("GET", "/api/models")[0], 200)
+        self.assertEqual(self.call("POST", "/api/choose", {"engine": "claude", "model": "small"})[0], 200)
+        self.call("POST", "/api/send", {"text": "hello"})
+        self.lines("done")
+        self.assertIn("small", self.logged("args")[-1])
+        chat = self.app.chat
+        self.assertEqual(self.call("POST", "/api/choose", {"engine": "claude", "model": "old"})[0], 200)
+        self.assertIs(self.app.chat, chat)          # the same chat carries on
+        for bad in ({"engine": "x"}, {"engine": "claude", "model": "nope"}, {"engine": "claude", "model": 5}, {"engine": ["claude"]}, {}):
+            self.assertEqual(self.call("POST", "/api/choose", bad)[0], 409, bad)
+        self.assertEqual(self.call("POST", "/api/key", {"engine": "chatgpt", "key": KEY})[0], 200)
+        self.assertEqual(self.call("POST", "/api/key", {"engine": "chatgpt", "key": "x"})[0], 409)
+        self.assertEqual(self.call("POST", "/api/choose", {"engine": "chatgpt", "model": None})[0], 200)
+        self.assertIsNot(self.app.chat, chat)
+        _, body, _ = self.call("GET", "/api/status")
+        self.assertNotIn(KEY.encode(), body)
+        self.assertTrue(json.loads(body)["engines"][1]["key"])
+        self.assertEqual(self.call("POST", "/api/key", {"engine": "claude", "key": KEY}, X_Daedalus_Key="x")[0], 403)
 
     def test_setup_button(self):
         self.assertEqual(self.call("POST", "/api/setup")[0], 200)

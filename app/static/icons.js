@@ -2,6 +2,8 @@
 const PATHS = {
   edit: '<path d="M11 4H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"/><path d="M15.2 2.8a1.4 1.4 0 0 1 2 2L10.5 11.5 8 12l.5-2.5z"/>',
   side: '<rect x="2.500" y="3.500" width="15" height="13" rx="3"/><path d="M7.500 3.500v13"/>',
+  down: '<path d="M5.500 8l4.500 4.500L14.500 8"/>',
+  key: '<circle cx="7" cy="13" r="3.500"/><path d="M9.500 10.500L16 4M13.500 6.500l2 2"/>',
   up: '<path d="M10 16V4.500M5 9l5-5 5 5"/>',
   stop: '<rect x="6" y="6" width="8" height="8" rx="1.500" fill="currentColor"/>',
   right: '<path d="M8 5.500l4.500 4.500L8 14.500"/>',

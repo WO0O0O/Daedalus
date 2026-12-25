@@ -86,7 +86,7 @@ if [ ! -s "$tmp/files" ]; then
 fi
 binaries="$tmp/binaries"; : > "$binaries"
 
-ALLOWED_HOSTS='img\.shields\.io|www\.w3\.org|quipu\.wo0\.dev|github\.com|code\.claude\.com|docs\.claude\.com|docs\.anthropic\.com|developers\.openai\.com|opencode\.ai|ollama\.com|mermaid\.js\.org|example\.com|localhost|127\.0\.0\.1'
+ALLOWED_HOSTS='img\.shields\.io|www\.w3\.org|quipu\.wo0\.dev|github\.com|code\.claude\.com|docs\.claude\.com|docs\.anthropic\.com|developers\.openai\.com|opencode\.ai|ollama\.com|antigravity\.google|mermaid\.js\.org|example\.com|localhost|127\.0\.0\.1'
 nfiles=0
 
 while IFS= read -r f; do

@@ -58,6 +58,12 @@ QUESTIONS = [{"question": "How do you want to choose your agents?", "header": "A
 EDITS = [{"type": "addDirectories", "directories": ["/"], "destination": "session"}, {"type": "setMode", "mode": "acceptEdits", "destination": "session"}]
 while True:
     m = read()
+    if m["type"] == "control_request" and m["request"]["subtype"] == "initialize":
+        out({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": {"account": {"email": "someone@example.com"}, "models": [
+            {"value": "default", "displayName": "Default (recommended)", "description": "Big 5"}, {"value": "small", "displayName": "Small 5", "description": "Fast"},
+            {"value": "old", "displayName": "Old 4", "description": "Older", "overflow": True}]}}})
+    if m["type"] == "control_request" and m["request"]["subtype"] == "set_model":
+        out({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": {}}})
     if m["type"] != "user":
         continue
     t = m["message"]["content"]
