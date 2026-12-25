@@ -91,8 +91,8 @@ try {
   await size(390, 844); await ok("fits a phone", `document.documentElement.scrollWidth<=innerWidth`); await shot("phone"); await size(1440, 900);
   const menu = `document.querySelector(".menu")`, item = (t) => ev(`(()=>{const b=[...document.querySelectorAll(".menu button")].find(b=>b.textContent.startsWith(${JSON.stringify(t)}));if(!b)throw new Error("no menu item "+${JSON.stringify(t)});b.click()})()`);
   await until(idle); await ev(`document.getElementById("pick").click()`); await until(menu + `&&${menu}.textContent.includes("Small 5")`);
-  await ok("the menu lists this account's models", `${menu}.textContent.includes("Claude default")&&!${menu}.textContent.includes("Old 4")`); await shot("models");
-  await item("More models"); await ok("older models are one click away", `${menu}.textContent.includes("Old 4")`);
+  await ok("the menu lists this account's models", `${menu}.textContent.includes("Claude default")&&${menu}.textContent.includes("Opus 5")&&!${menu}.textContent.includes("Old 4")`); await shot("models");
+  await item("More models"); await ok("older models are one click away", `${menu}.textContent.includes("Old 4")&&${menu}.textContent.includes("Update Claude Code")`); await shot("models-all");
   await item("Small 5"); await until(`document.getElementById("pick").textContent==="Small 5"`); await ok("changing model keeps the chat", has("You said: hello"));
   await ev(`document.getElementById("pick").click()`); await item("ChatGPT"); await until(`document.getElementById("dlg").open`); await ok("a tool that is missing explains itself", `document.getElementById("dlg").textContent.includes("codex login")`); await shot("setup"); await ev(`document.querySelector("#dlg .x").click()`);
   await ev(`document.getElementById("pick").click()`); await item("Use your own Anthropic key"); await until(`document.querySelector("#dlg input")`); await shot("key");

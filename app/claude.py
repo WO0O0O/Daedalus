@@ -23,6 +23,9 @@ def signed_in(command):
     return got if isinstance(got, bool) else None
 
 
+NOW = ("opus", "sonnet", "haiku", "fable")       # the newest of each family: always in the first list, also when Claude Code would fold them away
+
+
 def for_this_chat(tool, suggestions, mine=False):
     """The narrow permission behind "Allow in this chat": (updates, label) or None. It ends with the chat.
 
@@ -121,7 +124,7 @@ class ClaudeChat(Chat):
         elif kind == "control_response":
             r = m["response"]
             if r.get("request_id") == "models":
-                self.models = [{"id": x["value"], "name": str(x["displayName"]), "about": str(x.get("description") or ""), "more": bool(x.get("overflow"))}
+                self.models = [{"id": x["value"], "name": str(x["displayName"]), "about": str(x.get("description") or ""), "more": bool(x.get("overflow")) and str(x["value"]) not in NOW}
                                for x in (r.get("response") or {}).get("models") or []]
                 self.cond.notify_all()
             elif r.get("request_id") == "model" and r.get("subtype") == "error":

@@ -61,7 +61,7 @@ while True:
     if m["type"] == "control_request" and m["request"]["subtype"] == "initialize":
         out({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": {"account": {"email": "someone@example.com"}, "models": [
             {"value": "default", "displayName": "Default (recommended)", "description": "Big 5"}, {"value": "small", "displayName": "Small 5", "description": "Fast"},
-            {"value": "old", "displayName": "Old 4", "description": "Older", "overflow": True}]}}})
+            {"value": "opus", "displayName": "Opus 5", "description": "Clever", "overflow": True}, {"value": "old", "displayName": "Old 4", "description": "Older", "overflow": True}]}}})
     if m["type"] == "control_request" and m["request"]["subtype"] == "set_model":
         out({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": {}}})
     if m["type"] != "user":

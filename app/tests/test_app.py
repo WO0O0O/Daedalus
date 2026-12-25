@@ -623,7 +623,8 @@ class OffLimitsTests(Base):
 class EnginesTests(Base):
     def test_models_come_from_each_tool(self):
         e = engines.Engines(self.root, {"claude": FAKE, "chatgpt": CODEX, "gemini": GEMINI})
-        self.assertEqual([m["id"] for m in e.models()["models"]], ["default", "small", "old"])
+        self.assertEqual([m["id"] for m in e.models()["models"]], ["default", "small", "opus", "old"])
+        self.assertEqual([m["id"] for m in e.models()["models"] if m["more"]], ["old"])
         self.assertFalse(e.choose("claude", "made-up"))
         self.assertFalse(e.choose("chatgpt", "gpt-a"))      # not asked for yet
         self.assertTrue(e.choose("chatgpt", None))

@@ -298,6 +298,7 @@ function openMenu() {
     list.replaceChildren(item(ai.name + " default", got.models.find((m) => m.id === "default")?.about || "Whatever " + ai.tool + " picks", !model, () => choose(ai.id, null)),
       ...(all ? rest : first).map((m) => item(m.name, m.about, m.id === model, () => choose(ai.id, m.id))));
     if (!all && first.length < rest.length) list.append(item("More models", "", false, () => { fill(true); list.querySelectorAll("button")[first.length + 1]?.focus(); }, null));
+    if (all || first.length === rest.length) list.append(el("p", "sm soft pad", "This list comes from " + ai.tool + " on your computer. Is a new model missing? Update " + ai.tool + ", then start Daedalus again."));
     place();
   };
   list.append(el("p", "sm soft pad", "Loading models"));
