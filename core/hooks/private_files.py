@@ -27,8 +27,9 @@ FOLDERS = {".ssh", ".aws", ".gnupg", ".kube", ".azure"}
 READS, LISTED, BROKEN = "It may hold passwords or keys", "It is on your off-limits list", "Your off-limits list cannot be read, so everything in me/ is closed"
 PLACES = {"path", "file_path", "notebook_path", "absolutepath", "targetfile", "searchpath", "directorypath", "searchdirectory"}
 CHANGES = {"Write", "Edit", "MultiEdit", "NotebookEdit", "write_file", "edit_file"}
-SEARCH = ("rg", "ag", "ack", "grep", "egrep", "fgrep", "find")
-COPY = ("tar", "zip", "cp", "rsync")
+# These can go through a whole folder. A grep at the end of a pipe only reads what it is given.
+TOOLS = re.compile(r"(?:^|[\s;|&(`'\"])(?:[^\s'\"]*/)?(rg|ag|ack|grep|egrep|fgrep|find|tar|zip|cp|rsync)(?=\s|$)")
+STDIN = re.compile(r"\|\s*grep(\s+-[ivcoEFwxn]+)*\s+('[^']*'|\"[^\"$`]*\"|[\w.]+)\s*(?=\||$)")
 WORDS = 4000        # more than this in one command is not checked word by word: it asks
 
 
@@ -104,7 +105,7 @@ def in_command(command, root, cwd=None):
     if said:
         return cwd, said
     # "cd me" and then "cat diary/a.md": look from every folder the command moves to
-    moves = [p for w in re.findall(r"(?:\bcd|\bpushd|-C)\s+['\"]?([^\s'\";|&]+)", command)[:20] for p in at(w, root, cwd)]
+    moves = [p for w in re.findall(r"(?:\bcd|\bpushd|\b(?:git|make|tar)\b[^;|&]*?\s-C)\s+['\"]?([^\s'\";|&]+)", command)[:20] for p in at(w, root, cwd)]
     for w in words:
         w = w.lstrip("@")
         for place in [cwd] + moves:
@@ -112,6 +113,8 @@ def in_command(command, root, cwd=None):
             if said:
                 return w, said
         if re.search(r"[*?\[]", w):      # what the wildcard stands for right now
+            if "**" in w and covers(at(w.split("**")[0] or ".", root, cwd, *moves), listed):
+                return w, LISTED + ", and this covers it"
             hits = [h for p in at(w, root, cwd, *moves) for h in itertools.islice(glob.iglob(p), WORDS)]
             if len(hits) >= WORDS:
                 return w, "It names too many files to check"
@@ -125,37 +128,34 @@ def in_command(command, root, cwd=None):
     for off, wrote, reason in listed:
         if " " in wrote and (same(wrote) in bare or off in bare or " " in os.path.basename(off) and os.path.basename(off) in bare):
             return wrote, reason
-    found = covers(searched(command, moves or [cwd or root]), listed) if listed else None
+    found = covers(searched(command, list(dict.fromkeys([root, cwd or root] + moves))), listed) if listed else None
     return found or ("", "")
 
 
 def searched(command, start):
-    """The folders that a command could go through, file by file."""
+    """The folders that a search or copy could go through. Only the plainest forms are narrowed. The rest count as everything."""
     try:
         parts = shlex.split(command)
-        if len(parts) > 2 and re.fullmatch(r"(.*/)?(ba|z)?sh", parts[0]) and re.fullmatch(r"-\w*c", parts[1]):
+        if len(parts) == 3 and re.fullmatch(r"(.*/)?(ba|z)?sh", parts[0]) and re.fullmatch(r"-l?c", parts[1]):
             command = parts[2]
-        lex = shlex.shlex(command, posix=True, punctuation_chars=";|&()\n")
-        lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
-        words = list(lex)
     except ValueError:
-        words = command.split()
-    out, job = [], []
-    for w in words + [";"]:
-        if not re.fullmatch(r"[;|&()\n]+", w):
-            job.append(w)
-            continue
-        names = [os.path.basename(x) for x in job]
-        n = next((k for k, x in enumerate(names) if x in SEARCH + COPY), None)
-        if n is not None:
-            flags, rest = [x for x in job[n + 1:] if x.startswith("-")], [x for x in job[n + 1:] if not x.startswith("-")]
-            if names[n] in SEARCH[:-1] and not any(re.match(r"-\w*[ef]|--regexp|--file", x) for x in flags):
-                rest = rest[1:]     # the first word is the text to look for
-            given = [h for x in rest for p in at(x, *start) for h in (itertools.islice(glob.iglob(p), WORDS) if re.search(r"[*?\[]", x) else [p]) if os.path.exists(h)]
-            deep = names[n] not in ("grep", "egrep", "fgrep") or any(re.match(r"-\w*[rR]|--recursive|--dereference-rec", x) for x in flags)
-            out += given or (start if deep and names[n] not in COPY else [])
-        job = []
-    return out
+        parts = []
+    command = STDIN.sub("", command)
+    if not TOOLS.search(command):
+        return []
+    named = [p for w in re.split(r"[\\\s'\"`;|&<>()={},]+", command) if w for p in at(w, *start) if os.path.exists(p)]
+    if not re.search(r"[;|&<>$`*?\[\]{}()\\\n]", command):
+        try:
+            words = shlex.split(command)
+        except ValueError:
+            return start + named
+        tool, rest = os.path.basename(words[0]), [w for w in words[1:] if not re.fullmatch(r"-[nrRilwHhcoFEs]+", w)]
+        paths = [[p for p in at(w, *start) if os.path.exists(p)] for w in rest[1:]]
+        if tool in ("rg", "grep") and paths and all(paths) and not any(w.startswith("-") for w in rest):
+            return [p for some in paths for p in some]
+        if tool in ("cp", "find") and named:
+            return named
+    return start + named
 
 
 def covers(folders, listed):

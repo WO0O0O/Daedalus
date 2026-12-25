@@ -10,7 +10,7 @@ A hook is code the tool runs for you, so a rule holds even when the model forget
 
 ## Claude Code
 
-`.claude/settings.json` registers `secrets-guard.py` on `Write`, `Edit`, `MultiEdit` and `Bash`. It also denies reading `.env` and the common `.env.<name>` files (local, development, production, staging, test, prod, dev, preview, docker); `.env.example` stays readable because deny rules cannot be re-allowed, so the list is explicit. `private_files.py` covers the other `.env.*` names, key files and your own list, and asks before a command such as `cat .env`. A search asks if it covers something on your list. The real control is still keeping secrets out of the folder. It is template-owned. Put your own hook settings in `.claude/settings.local.json`, which git ignores.
+`.claude/settings.json` registers `secrets-guard.py` on `Write`, `Edit`, `MultiEdit` and `Bash`. It also denies reading `.env` and the common `.env.<name>` files (local, development, production, staging, test, prod, dev, preview, docker); `.env.example` stays readable because deny rules cannot be re-allowed, so the list is explicit. `private_files.py` covers the other `.env.*` names, key files and your own list, and asks before a command such as `cat .env`. If your list has anything on it, a search or copy through a whole folder asks when the check can see it. Only the plainest forms, such as `rg word app`, are let through. The real control is still keeping secrets out of the folder. It is template-owned. Put your own hook settings in `.claude/settings.local.json`, which git ignores.
 
 Test them: `python3 scripts/test-secrets-guard.py` and `python3 scripts/test-private-files.py`.
 
