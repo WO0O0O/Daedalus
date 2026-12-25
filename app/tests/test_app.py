@@ -769,6 +769,10 @@ class ServerTests(Base):
         for path in ("/server.py", "/../server.py", "/%2e%2e/server.py", "/static/app.js", "/me/profile.md", "//etc/passwd", "/app.js/"):
             self.assertEqual(self.call("GET", path)[0], 404, path)
 
+    def test_page_never_opens_a_browser_pop_up(self):
+        for p in (HERE.parent / "static").glob("*.js"):
+            self.assertIsNone(re.search(r"\b(confirm|alert|prompt)\s*\(|beforeunload", p.read_text()), p.name)
+
     def test_page_has_no_inline_code_or_outside_files(self):
         page = (HERE.parent / "static" / "index.html").read_text()
         self.assertNotRegex(page, r"<style|style=|\son\w+=|https?://")

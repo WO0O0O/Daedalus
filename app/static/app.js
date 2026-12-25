@@ -56,8 +56,25 @@ function refresh() {
   document.title = (need ? "(" + asks.size + ") " : "") + "Daedalus";
 }
 function clear() {
+  shutSure(false);
   thread.replaceChildren(); texts.clear(); asks.clear(); steps = null; live = null; busy = false; last = 0;
   $("title").textContent = ""; $("name").textContent = "New chat";
+}
+
+// ---- a small question in the page, never a browser pop-up
+let shutSure = () => {};
+function sure(text) {
+  shutSure(false); shutMenu();
+  if (small()) document.body.classList.add("shut");
+  return new Promise((then) => {
+    const keep = button("b", "Keep this chat", () => shutSure(false)), strip = el("div", "sure", el("p", "", text), el("div", "go", keep, button("b k", "Start new chat", () => shutSure(true))));
+    strip.setAttribute("role", "group"); strip.setAttribute("aria-label", text);
+    strip.onkeydown = (k) => { if (k.key === "Escape") shutSure(false); };
+    shutSure = (yes) => { shutSure = () => {}; const here = strip.contains(document.activeElement); strip.remove(); if (here) $("msg").focus(); then(yes); };
+    const gate = document.querySelector(".gate");
+    if (gate) gate.append(strip); else $("box").before(strip);
+    keep.focus(); tell(text);
+  });
 }
 
 const note = (name, text) => el("div", "res", icon(name), text);
@@ -165,7 +182,7 @@ async function models() {
 async function choose(engine, id) {
   shutMenu();
   const other = engine !== ai.id;
-  if (other && thread.childElementCount && !confirm("Another AI cannot carry on this chat. Start a new one?")) return;
+  if (other && thread.childElementCount && !await sure(ais.find((e) => e.id === engine).name + " starts a new chat. It ends this one, and you cannot reopen it.")) return;
   const r = await post("choose", { engine, model: id });
   if (!r.ok) return void tell("That did not change. Try again when the reply has finished.");
   await arrive(r); $("dlg").close(); await start(); tell("Now using " + (id ? nameOf(id) : ai.name));
@@ -300,7 +317,7 @@ $("box").onsubmit = async (e) => {
 $("pick").onclick = openMenu;
 $("dlg").onclick = (e) => { if (e.target === $("dlg")) $("dlg").close(); };
 $("new").onclick = async () => {
-  if ((busy || asks.size) && !confirm("This chat is still working. Stop it and start a new one?")) return;
+  if ((busy || asks.size) && !await sure("Start a new chat? It stops this one, and you cannot reopen it.")) return;
   const r = await post("new", {}); if (r.ok) await arrive(r); if (small()) document.body.classList.add("shut"); $("msg").focus();
 };
 $("close").onclick = $("veil").onclick = () => document.body.classList.add("shut");

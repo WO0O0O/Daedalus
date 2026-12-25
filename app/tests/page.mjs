@@ -70,6 +70,13 @@ try {
   await say("bash"); await until(card); await ok("the command is in full view", `document.querySelector(".ask>pre").textContent==="echo hi<U+202E>; rm x"`); await shot("command");
   await click("No"); await until(idle); await ok("said no", has("You said no") + "&&" + has("deny"));
   await say("slow"); await until(`document.querySelector("#send").getAttribute("aria-label")==="Stop"&&` + has("Working")); await ev(`document.getElementById("box").requestSubmit()`); await until(idle); await ok("stopped", has("You stopped this"));
+  const strip = `document.querySelector(".sure")`;
+  await say("slow"); await until(has("Working") + `&&document.querySelector(".live")`); await click("New chat"); await until(strip); await ok("a new chat asks in the page first", `${strip}.offsetHeight<130&&!document.getElementById("dlg").open&&document.activeElement.textContent==="Keep this chat"`); await shot("sure");
+  await size(390, 844); await ok("and fits a phone", `document.documentElement.scrollWidth<=innerWidth&&${strip}.getBoundingClientRect().right<=innerWidth`); await shot("sure-phone"); await size(1440, 900);
+  await click("Keep this chat"); await ok("keeping it changes nothing", `!${strip}&&!!document.querySelector(".live")&&` + has("Saved."));
+  await ev(`document.getElementById("box").requestSubmit()`); await until(idle);
+  await ev(`document.getElementById("pick").click()`); await until(`document.querySelector(".menu")`); await ev(`[...document.querySelectorAll(".menu button")].find((b)=>b.textContent.startsWith("Gemini")).click()`); await until(strip); await ok("so does another AI", `${strip}.textContent.includes("Gemini starts a new chat")`);
+  await ev(`${strip}.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))`); await ok("Escape keeps the chat", `!${strip}&&document.getElementById("pick").textContent.includes("Claude")`);
   await say("agent"); await until(idle + "&&" + has("Done.")); await ok("steps name the agent", has("Money and Admin: Read me/profile.md"));
   await say("crash"); await until(`document.querySelector(".oops")`); await ok("a crash is shown", has("it broke")); await say("hello"); await until(has("You said: hello")); await ok("and the chat carries on", true);
   await size(390, 844); await ok("fits a phone", `document.documentElement.scrollWidth<=innerWidth`); await shot("phone"); await size(1440, 900);
@@ -84,7 +91,7 @@ try {
   await ev(`document.querySelector("#dlg input").value="nope"`); await click("Use this key"); await until(`document.querySelector("#dlg .warn").textContent`); await ok("a bad key is refused", `document.getElementById("dlg").open`);
   await ev(`document.querySelector("#dlg input").value="sk-test-0123456789abcdef"`); await click("Use this key"); await until(`!document.getElementById("dlg").open`);
   await ok("the key does not stay on the page", `!document.documentElement.outerHTML.includes("0123456789abcdef")&&!JSON.stringify({...localStorage,...sessionStorage}).includes("0123456789abcdef")`);
-  await until(idle); await click("New chat"); await until(`document.querySelector("#chat").className==="home"`); await ok("a new chat is empty", `!document.querySelector("#thread").children.length`);
+  await until(idle); await say("slow"); await until(`document.querySelector(".live")`); await click("New chat"); await click("Start new chat"); await until(`document.querySelector("#chat").className==="home"&&!${strip}`); await ok("a new chat is empty", `!document.querySelector("#thread").children.length`);
   await ev(`document.getElementById("pick").click()`); await item("Gemini"); await until(`document.querySelector(".gate")`); await ok("Gemini CLI asks for a key", `document.querySelector(".gate").textContent.includes("Add a key for Gemini")`); await shot("gate");
   await click("Use your own Google key"); await until(`document.querySelector("#dlg input")`); await ev(`document.querySelector("#dlg input").value="gm-test-0123456789abcdef"`); await click("Use this key");
   await until(`!document.querySelector(".gate")&&document.getElementById("pick").offsetParent&&document.getElementById("pick").textContent==="Gemini"`); await say("files"); await until(card);
