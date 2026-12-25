@@ -10,9 +10,12 @@ a whole folder can show lines from a key file. If this hook cannot run, or takes
 Standard library only (Python 3.8+).
 """
 import fnmatch
+import glob
+import itertools
 import json
 import os
 import re
+import shlex
 import sys
 import unicodedata
 
@@ -24,6 +27,8 @@ FOLDERS = {".ssh", ".aws", ".gnupg", ".kube", ".azure"}
 READS, LISTED, BROKEN = "It may hold passwords or keys", "It is on your off-limits list", "Your off-limits list cannot be read, so everything in me/ is closed"
 PLACES = {"path", "file_path", "notebook_path", "absolutepath", "targetfile", "searchpath", "directorypath", "searchdirectory"}
 CHANGES = {"Write", "Edit", "MultiEdit", "NotebookEdit", "write_file", "edit_file"}
+SEARCH = ("rg", "ag", "ack", "grep", "egrep", "fgrep", "find")
+COPY = ("tar", "zip", "cp", "rsync")
 WORDS = 4000        # more than this in one command is not checked word by word: it asks
 
 
@@ -42,12 +47,15 @@ def mine(root):
     """The user's own list, as [(full path, how they wrote it, why)]. If it is there but cannot be read, all of me/ is closed."""
     try:
         with open(os.path.join(root, LIST), encoding="utf-8-sig", errors="replace") as f:
-            lines = [x.strip().rstrip("/") for x in f]
+            text = f.read()
+        if "\0" in text:
+            raise ValueError("not plain text")
+        lines = [x.strip().rstrip("/") for x in text.splitlines()]
+        return [(same(os.path.realpath(p)), x, LISTED) for x in lines if x and not x.startswith("#") for p in at(x, root)]
     except FileNotFoundError:
         return []
-    except OSError:
+    except (OSError, ValueError):       # ValueError: not plain text, such as UTF-16
         return [(same(os.path.realpath(os.path.join(root, "me"))), "me", BROKEN)]
-    return [(same(os.path.realpath(p)), x, LISTED) for x in lines if x and not x.startswith("#") for p in at(x, root)]
 
 
 def is_key(path):
@@ -103,25 +111,59 @@ def in_command(command, root, cwd=None):
             said = why(w, root, listed, place)
             if said:
                 return w, said
+        if re.search(r"[*?\[]", w):      # what the wildcard stands for right now
+            hits = [h for p in at(w, root, cwd, *moves) for h in itertools.islice(glob.iglob(p), WORDS)]
+            if len(hits) >= WORDS:
+                return w, "It names too many files to check"
+            for h in hits:
+                said = why(h, root, listed)
+                if said:
+                    return w, said
         if any(same(p) == same(os.path.join(root, LIST)) for p in at(w, root, cwd, *moves)):
             return w, "It is the off-limits list itself"
     bare = same(re.sub(r"[\\'\"]", "", os.path.expandvars(command)))        # names with spaces in them
     for off, wrote, reason in listed:
         if " " in wrote and (same(wrote) in bare or off in bare or " " in os.path.basename(off) and os.path.basename(off) in bare):
             return wrote, reason
-    if listed and re.search(r"\b(rg|grep|ag|ack|tar|zip|cp|rsync)\b", command):        # these can go through a whole folder
-        named = [p for w in words for p in at(w, root, cwd, *moves) if os.path.exists(p)]
-        found = covers(named or moves or [cwd or root], listed)
-        if found:
-            return found
-    return "", ""
+    found = covers(searched(command, moves or [cwd or root]), listed) if listed else None
+    return found or ("", "")
+
+
+def searched(command, start):
+    """The folders that a command could go through, file by file."""
+    try:
+        parts = shlex.split(command)
+        if len(parts) > 2 and re.fullmatch(r"(.*/)?(ba|z)?sh", parts[0]) and re.fullmatch(r"-\w*c", parts[1]):
+            command = parts[2]
+        lex = shlex.shlex(command, posix=True, punctuation_chars=";|&()\n")
+        lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+        words = list(lex)
+    except ValueError:
+        words = command.split()
+    out, job = [], []
+    for w in words + [";"]:
+        if not re.fullmatch(r"[;|&()\n]+", w):
+            job.append(w)
+            continue
+        names = [os.path.basename(x) for x in job]
+        n = next((k for k, x in enumerate(names) if x in SEARCH + COPY), None)
+        if n is not None:
+            flags, rest = [x for x in job[n + 1:] if x.startswith("-")], [x for x in job[n + 1:] if not x.startswith("-")]
+            if names[n] in SEARCH[:-1] and not any(re.match(r"-\w*[ef]|--regexp|--file", x) for x in flags):
+                rest = rest[1:]     # the first word is the text to look for
+            given = [h for x in rest for p in at(x, *start) for h in (itertools.islice(glob.iglob(p), WORDS) if re.search(r"[*?\[]", x) else [p]) if os.path.exists(h)]
+            deep = names[n] not in ("grep", "egrep", "fgrep") or any(re.match(r"-\w*[rR]|--recursive|--dereference-rec", x) for x in flags)
+            out += given or (start if deep and names[n] not in COPY else [])
+        job = []
+    return out
 
 
 def covers(folders, listed):
     """Is something on the list inside one of these folders?"""
-    real = [same(os.path.realpath(b)) for b in folders]
+    real = [same(os.path.realpath(b)) for b in folders if not os.path.isfile(b)]
     for off, wrote, reason in listed:
-        if any(re.split(r"[*?]", off)[0].startswith(b.rstrip(os.sep) + os.sep) for b in real):
+        fixed = re.split(r"[*?]", off)[0]
+        if any(fixed.startswith(b.rstrip(os.sep) + os.sep) or fixed != off and (b + os.sep).startswith(fixed) for b in real):
             return wrote, reason + ", and this covers it"
     return None
 

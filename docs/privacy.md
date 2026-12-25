@@ -45,7 +45,7 @@ Setup asks about this too. Agents can read the list itself, so they see the name
 ## Where it can fail
 
 - It goes by name and place. A password in a file called `notes.md` is not noticed.
-- A search through a whole folder usually asks if it covers something on your list, but not always. A command with a wildcard, such as `cat me/*/*.md`, can read a listed file without asking. Searches do not ask about key files, and can show lines from one.
+- A search through a whole folder asks if the check can see that it covers something on your list. An unusual command can get past it. Searches do not ask about key files, and can show lines from one.
 - A script can open any file without naming it. If you allow a command, it runs as you and can do what you can do.
 - Tools that you add yourself (MCP) are not checked.
 - If Python 3 is missing, or the check fails or takes more than 10 seconds, nothing is blocked and you may not be told.
