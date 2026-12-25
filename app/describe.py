@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core" / "hooks"))
+import plain  # noqa: E402
 import private_files  # noqa: E402  (the same list that the tools' own hooks use)
 
 DETAIL_MAX = 200000
@@ -97,11 +98,11 @@ class Describer:
             return "Use %s from %s" % (visible(parts[-1]), visible(parts[1]))
         return "Use " + visible(tool)
 
-    def ask(self, tool, given):
+    def ask(self, tool, given, moved=False):
         """What the approval card shows. `detail` is the exact input, never a summary written by the model."""
         g = given if isinstance(given, dict) else {}
         path = g.get("file_path") or g.get("notebook_path") or g.get("path")
-        note, detail, outside, says = "", None, False, ""
+        note, detail, outside, says, words = "", None, False, "", {}
         if path:
             short, outside = self.where(path)
             exists = os.path.exists(os.path.join(str(self.root), os.path.expanduser(str(path))))
@@ -118,8 +119,9 @@ class Describer:
             else:
                 head = self.step(tool, g) + "?"
         elif tool == "Bash":
-            head, detail = "Run this command?", visible(g.get("command", ""))
-            note = "It runs on this computer, as you."
+            detail = visible(g.get("command", ""))
+            words = plain.card(g.get("command", ""), self, moved)
+            head, note = words["title"], words["note"]
             says = visible(g.get("description", ""))[:300]
         elif tool == "WebFetch":
             head, detail = "Open this web address?", visible(g.get("url", ""))
@@ -131,8 +133,10 @@ class Describer:
             note = (note + " It leads to " + self.really(path) + ".").strip()
         if detail is None or (tool in known and set(g) - known[tool]):
             detail = visible(json.dumps(given, indent=2, ensure_ascii=False))
+            words = dict(words, open=True)
         detail, cut = self.exact(detail)
-        return {"title": head, "short": self.step(tool, g), "note": note, "says": says, "outside": outside, "open": tool not in FILE_TOOLS, "warn": self.warned(tool, g),
+        warn = self.warned(tool, g)
+        return {"title": head, "short": self.step(tool, g), "note": note, "says": says, "outside": outside, "open": bool(words.get("open", tool not in FILE_TOOLS) or warn or cut), "warn": warn, "plain": words.get("plain", []),
                 "detail": detail, "cut": cut}
 
     def exact(self, text):
@@ -143,4 +147,10 @@ class Describer:
 
     def card(self, head, short, detail, note="", command="", cwd=None):
         """An open approval card for a tool that has already put its request into words."""
-        return {"title": head, "short": short, "note": note, "open": True, "detail": self.exact(detail)[0], "chat": "", "warn": self.warn(command, cwd) if command else ""}
+        out = {"title": head, "short": short, "note": note, "open": True, "detail": self.exact(detail)[0], "chat": "", "warn": self.warn(command, cwd) if command else "", "plain": []}
+        if command:
+            moved = bool(cwd) and os.path.realpath(str(cwd)) != str(self.root)
+            out.update({k: v for k, v in plain.card(command, self, moved).items() if k != "note"})
+            out["note"] = (plain.card(command, self, moved)["note"] + " " + note).strip()
+            out["open"] = out["open"] or bool(out["warn"]) or detail != command
+        return out

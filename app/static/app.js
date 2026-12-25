@@ -1,6 +1,8 @@
 import { icon } from "/icons.js";
 import { markdown } from "/markdown.js";
 import { COLOUR, COSTUMES, HAIR, ROOM, SKIN, STATE_WORDS, WORLDS, figure, look as dress, stage } from "/world.js";
+import { TIP, able, listen as hearing } from "/voice.js";
+import { welcome } from "/welcome.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.flat().filter((k) => k != null)); return e; };
@@ -162,11 +164,11 @@ function approval(e) {
   pre.tabIndex = 0;
   const many = el("p", "many", "This is long. Scroll to read it all.");
   requestAnimationFrame(() => { many.hidden = pre.scrollHeight <= pre.clientHeight + 4; });
-  const card = el("div", "ask", el("div", "t", el("h2", "", e.title), e.note ? el("p", "", e.note) : null,
+  const card = el("div", "ask", el("div", "t", el("h2", "", e.title), e.plain?.length ? el("ul", "what", e.plain.map((x) => el("li", "", x))) : null, e.note ? el("p", "", e.note) : null,
     e.says ? el("p", "", ai.name + " describes it as: " + e.says) : null,
     e.outside ? el("p", "warn", "This is outside your Daedalus folder.") : null, e.warn ? el("p", "warn", e.warn) : null),
   e.open ? many : null,
-  e.open ? pre : el("details", "", el("summary", "", "See exactly what"), pre),
+  e.open ? pre : el("details", "", el("summary", "", e.short.startsWith("Run ") ? "See the exact command" : "See exactly what"), pre),
   el("div", "go", button("b", "No", () => send(card, { id: e.id, choice: "deny" })),
     e.chat ? button("b", e.chat, () => send(card, { id: e.id, choice: "chat" })) : null,
     button("b k", "Allow once", () => send(card, { id: e.id, choice: "allow" }))));
@@ -257,6 +259,35 @@ async function visit() {
 }
 function leave() { if ($("world").hidden) return; $("world").hidden = true; document.body.classList.remove("away"); $("team").removeAttribute("aria-current"); scene?.play(false); drawList(); }
 
+// ---- speaking instead of typing
+let quiet = null;       // stops the microphone that is on
+function micFor(box, tell) {
+  const b = button("ib mic", icon("mic"), async () => {
+    if (quiet) return void quiet();
+    b.setAttribute("aria-pressed", "true");
+    quiet = await hearing(box, (text, on) => { if (text !== null) tell(text); if (!on) { quiet = null; b.setAttribute("aria-pressed", "false"); } });
+  });
+  b.setAttribute("aria-label", "Speak instead of typing"); b.setAttribute("aria-pressed", "false"); return b;
+}
+function mic(box) {     // for the welcome pages: a button if this browser can listen privately, or a tip
+  const line = el("p", "sm soft", TIP), row = el("div", "microw", line);
+  able().then((a) => { if (a === "no") return; line.textContent = "Speak instead of typing. The sound stays on this computer."; row.prepend(micFor(box, (t) => { line.textContent = t || "Speak instead of typing. The sound stays on this computer."; })); });
+  return row;
+}
+
+// ---- the first visit
+let greeting = false, later = false;
+async function greet() {
+  if (greeting) return; greeting = true; leave(); shutMenu();
+  document.querySelector(".gate")?.remove(); document.body.classList.add("new"); $("chat").hidden = true; $("welcome").hidden = false;
+  const end = async () => { quiet?.(); greeting = false; document.body.classList.remove("new"); $("welcome").hidden = true; $("welcome").replaceChildren(); $("chat").hidden = false; await start(); };
+  await welcome($("welcome"), { el, button, dress, figure, COSTUMES, mic, post, help: (e, then) => help(e, then),
+    get: async (path) => (await fetch("/api/" + path, { headers })).json(),
+    use: async (id) => { const r = await post("choose", { engine: id, model: null }); if (r.ok) await arrive(r); },
+    skip: () => { later = true; end(); },
+    done: async (talkNow) => { const r = await post("new", {}); if (r.ok) await arrive(r); later = true; await end(); if (talkNow) await post("setup", {}); } });
+}
+
 // ---- which AI and which model
 let ais = [], ai = null, model = null;
 const lists = new Map();
@@ -311,10 +342,10 @@ function openMenu() {
 }
 function dialog(...kids) { shutMenu(); const x = button("ib x", icon("x"), () => $("dlg").close()); x.setAttribute("aria-label", "Close"); $("dlg").replaceChildren(x, ...kids); if (!$("dlg").open) $("dlg").showModal(); }
 $("dlg").onclose = () => { if (!$("dlg").open) $("dlg").replaceChildren(); };       // a typed key does not stay on the page
-function help(e) {
-  dialog(el("h2", "", "Set up " + e.name), el("p", "soft", "Daedalus uses " + e.tool + ", a tool from " + e.maker + " that you install once."),
+function help(e, then) {
+  dialog(el("h2", "", "Set up " + e.name), el("p", "soft", "Daedalus uses " + e.tool + ", a tool from " + e.maker + " that you install once. " + e.cost + "."),
     el("ol", "", el("li", "", "Install it. The steps are at ", outside(e.install), "."), el("li", "", "Sign in with " + e.plan + ": open a terminal and type ", el("code", "", e.sign_in), e.can_key ? ". Or add your own key afterwards." : "."), el("li", "", "Come back here.")),
-    el("div", "go", button("b k", "I have done this", () => { $("dlg").close(); start(); })));
+    el("div", "go", button("b k", "I have done this", () => { $("dlg").close(); (then || start)(); })));
 }
 function keyForm(e) {
   const input = el("input"), wrong = el("p", "warn");
@@ -351,7 +382,8 @@ async function checkSetup() { try { const s = await status(); if (s) { setUp = s
 async function start() {
   let s;
   try { s = await status(); } catch { return gate("Daedalus is not running", [el("p", "", "Start it again in its window, then open the new link.")]); }
-  if (!s) return;
+  if (!s || greeting) return;
+  if (s.new_here && !later) return void greet();
   const old = thread.childElementCount || chats.some((c) => c.id === chat);        // an old chat can always be read
   if (!old && !ai.installed) return gate("Which AI do you want to use?", [el("p", "", "Daedalus works with an AI tool on your computer. Set up one of these to start."), aiList()], true);
   if (!old && ai.signed_in === false) {
@@ -362,10 +394,10 @@ async function start() {
   document.querySelector(".gate")?.remove(); $("chat").hidden = false;
   ready = true; setUp = s.setup_done;
   $("hint").hidden = setUp;
-  $("hint").textContent = "Set up your team first. It asks a few short questions and builds nothing until you approve the plan.";
+  $("hint").textContent = "Set up your team first. It takes about three minutes.";
   $("sugg").replaceChildren();
   refresh();
-  if (!setUp) { $("sugg").hidden = false; $("sugg").append(button("b k", "Set up my team", () => post("setup", {}))); }
+  if (!setUp) { $("sugg").hidden = false; $("sugg").append(button("b k", "Set up my team", greet)); }
   if (!small() && !$("dlg").open && !document.querySelector(".sure") && $("world").hidden) $("msg").focus();
   if (!lists.has(ai.id)) models().catch(() => {});
 }
@@ -411,6 +443,7 @@ $("box").onsubmit = async (e) => {
   if (busy) return void post("stop", {});
   const text = $("msg").value.trim();
   if (!text || !ready) return;
+  quiet?.();
   $("msg").value = ""; refresh();
   const from = chat, r = await post("send", { text });
   if (!r.ok && from !== chat) return void typed.set(from, text);        // you have moved on: keep it in the chat it belongs to
@@ -433,6 +466,7 @@ function look(p) {
 dark.onchange = () => look(localStorage.getItem("look") || "System");
 look(localStorage.getItem("look") || "System");
 
+able().then((a) => { if (a === "no") return; const m = micFor($("msg"), (t) => { $("heard").hidden = !t; $("heard").textContent = t; }); m.id = "mic"; $("mic").replaceWith(m); });
 $("mark").append(icon("mark"), "Daedalus"); $("new").append(icon("edit"), el("span", "", "New chat"));
 $("team").append(icon("team"), el("span", "", "Your team")); $("team").onclick = visit;
 $("close").append(icon("side")); $("open").append(icon("side"));

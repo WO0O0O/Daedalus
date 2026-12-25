@@ -1,7 +1,11 @@
 """The agents you have, and how they look in the team view. The looks are kept in me/config/world.json."""
+import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 NAME = re.compile(r"[a-z_][a-z0-9-]{0,60}")
@@ -27,6 +31,31 @@ def agents(root):
                 words = " ".join(w if w in ("and", "of") else w.capitalize() for w in got["name"].split("-"))
                 out.append({"id": got["name"], "name": words, "about": re.split(r"(?<=[.!?]) ", got.get("description", ""))[0][:200], "yours": yours})
     return out[:MOST]
+
+
+def builder(root):
+    """scripts/build-team.py, which makes a team from a few answers."""
+    spec = importlib.util.spec_from_file_location("build_team", str(Path(root) / "scripts" / "build-team.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def has_git():
+    """Is git really here? On a Mac without the developer tools, running the git that is there opens an installer, so it is never run to find out."""
+    found = shutil.which("git")
+    if found == "/usr/bin/git" and sys.platform == "darwin":
+        try:
+            return subprocess.run(["/usr/bin/xcode-select", "-p"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    return bool(found)
+
+
+def choices(root):
+    b = builder(root)
+    return {"choices": [{"id": i, "name": n, "about": x, "agents": some} for i, n, x, some in b.HELP],
+            "agents": [{"id": i, "name": b.heading(t).split(" (")[0], "about": b.PEOPLE.get(i) or b.about(t)} for i, t in b.library(Path(root)).items()], "git": has_git()}
 
 
 def clean(d):

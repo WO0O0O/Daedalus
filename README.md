@@ -41,7 +41,11 @@ Then type:
 
 When setup finishes, start a new session so your tool loads the new agents.
 
-**Rather not use a terminal?** Type `python3 app` instead and work in your browser, with Claude, ChatGPT or Gemini. See [the app's notes](app/README.md).
+**Rather not use a terminal?** Type `python3 app` instead and work in your browser, with Claude, ChatGPT or Gemini. It welcomes you, shows what you need, and sets up your team in about three minutes. See [the app's notes](app/README.md).
+
+**No git?** On the GitHub page, choose **Code**, then **Download ZIP**, and open it. Everything works except automatic updates and the private backup.
+
+**What it costs:** Daedalus is free. Claude Code needs a paid Claude plan or an API key. Codex works with a free ChatGPT account and Antigravity CLI with a free Google account, both up to a limit (checked December 2026; their makers can change this).
 
 Clone it, do not fork it. You cannot push to this repository, and the author cannot see what you do here.
 
@@ -53,7 +57,7 @@ Clone it, do not fork it. You cannot push to this repository, and the author can
 
 ### It asks, then builds
 
-`/initial-setup` asks a few short questions about you, your goals and your tools. It shows you a plan and builds nothing until you approve it.
+Setup asks a few short questions about you and what you want help with. It shows you your team and builds nothing until you say yes.
 
 </td>
 <td width="50%"><img src="docs/assets/setup.svg" width="100%" alt="The setup question about choosing agents: Recommend for me, Start small, or Show me everything"></td>
@@ -102,7 +106,7 @@ You talk to the main session. It sends each job to the agent that owns it, and t
 
 ## Pick your agents
 
-All 13 are off until you choose them. Setup recommends one to three from your goals. Each one you pick is copied into `me/`, so you can change or delete it freely.
+All 14 are off until you choose them. Setup recommends some from what you want help with. Each one you pick is copied into `me/`, so you can change or delete it freely.
 
 <table>
 <tr>
@@ -127,7 +131,8 @@ All 13 are off until you choose them. Setup recommends one to three from your go
 </tr>
 <tr>
 <td width="33%" align="center" valign="top"><a href="core/library/investing-analyst.md"><img src="docs/assets/agents/investing-analyst.svg" width="64" alt=""></a><br><b>Investing Analyst</b><br><sub>Company and theme research. Research only.</sub></td>
-<td width="33%" align="center" valign="top" colspan="2"><img src="docs/assets/agents/your-own.svg" width="64" alt=""><br><b>Your own</b><br><sub>Not on the list? Tell the Architect what job you want done and it builds the agent.</sub></td>
+<td width="33%" align="center" valign="top"><a href="core/library/hobbies-and-wellbeing.md"><img src="docs/assets/agents/hobbies-and-wellbeing.svg" width="64" alt=""></a><br><b>Hobbies and Wellbeing</b><br><sub>Gardening, yoga, crafts and other free time. Not medical advice.</sub></td>
+<td width="33%" align="center" valign="top"><img src="docs/assets/agents/your-own.svg" width="64" alt=""><br><b>Your own</b><br><sub>Not on the list? Tell the Architect what job you want done and it builds the agent.</sub></td>
 </tr>
 </table>
 

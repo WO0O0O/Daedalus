@@ -48,7 +48,7 @@ def at(path, *bases):
 def mine(root):
     """What is closed by place, as [(full path, name, why)]: the saved chats and the user's own list. If the list cannot be read, all of me/ is closed."""
     chats = os.path.join(root, CHATS)
-    saved = [(same(os.path.realpath(chats)), CHATS, "It holds your saved chats")] if os.path.isdir(chats) else []
+    saved = [(same(os.path.realpath(chats)), CHATS, "It could also read your saved chats")] if os.path.isdir(chats) else []
     try:
         with open(os.path.join(root, LIST), encoding="utf-8-sig", errors="replace") as f:
             text = f.read()

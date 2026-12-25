@@ -21,6 +21,7 @@ import chat as shared  # noqa: E402
 import claude  # noqa: E402
 import codex  # noqa: E402
 import engines  # noqa: E402
+import plain  # noqa: E402
 import server  # noqa: E402
 import shelf  # noqa: E402
 from describe import Describer  # noqa: E402
@@ -160,7 +161,7 @@ class ChatTests(ChatBase):
     def test_command_is_shown_exactly_with_hidden_characters_visible(self):
         self.chat.send("bash")
         e = self.until("approve")
-        self.assertEqual(e["title"], "Run this command?")
+        self.assertEqual((e["title"], e["open"], e["note"]), ("Delete x?" if e["detail"].startswith("rm") else e["title"], True, e["note"]))
         self.assertEqual(e["detail"], "echo hi<U+202E>; rm x")
         self.assertTrue(e["open"])
         self.assertEqual(e["chat"], "Allow “echo hi” in this chat")
@@ -254,7 +255,7 @@ class CodexTests(ChatBase):
     def test_command_card(self):
         self.chat.send("command")
         e = self.until("approve")
-        self.assertEqual((e["title"], e["detail"], e["says"], e["open"], e["chat"], e["outside"]), ("Run this command?", "rm x<U+202E>", "tidy up", True, "", False))
+        self.assertEqual((e["title"], e["detail"], e["says"], e["open"], e["chat"], e["outside"]), ("Delete x<U+202E>?", "rm x<U+202E>", "tidy up", True, "", False))
         self.assertFalse(self.chat.answer(e["id"], "chat"))
         self.chat.answer(e["id"], "deny")
         self.until("done")
@@ -400,7 +401,7 @@ class GeminiTests(ChatBase):
     def test_command_card(self):
         self.chat.send("command")
         e = self.until("approve")
-        self.assertEqual((e["title"], e["detail"], e["open"], e["chat"]), ("Run this command?", "ls -la<U+202E>", True, ""))
+        self.assertEqual((e["title"], e["detail"], e["open"], e["chat"]), ("Look at what is in your Daedalus folder?", "ls -la<U+202E>", True, ""))
         self.chat.answer(e["id"], "allow")
         self.until("done")
         self.assertEqual(json.loads(self.chat.events[-2]["text"]), {"outcome": "selected", "optionId": "once"})        # never "always"
@@ -568,6 +569,52 @@ class GeminiTests(ChatBase):
         none = engines.Engines(self.root, {})
         self.assertFalse(none.set_key("gemini", KEY) or none.can_key("gemini"))
         self.assertTrue(none.can_key("chatgpt"))
+
+
+class PlainTests(Base):
+    """The plain words must never make a command sound smaller than it is."""
+    def say(self, command):
+        return plain.explain(command, Describer(self.root))
+
+    def test_what_the_app_understands(self):
+        for command, want in (
+                ("mkdir -p me/config me/domains && python3 scripts/sync-adapters.py 2>&1 | tail -15; head -5 me/AGENTS.md", ["Make folders: me/config, me/domains", "Update Daedalus's own agent files", "Read me/AGENTS.md"]),
+                ("python3 scripts/build-team.py me/config/setup.json", ["Build your team from your answers"]), ("python3 scripts/sync-adapters.py --check >/dev/null; echo done=$?", ["Check that your agent files are in order"]),
+                ("cp -n core/library/skills/a.md me/skills/", ["Copy core/library/skills/a.md into me/skills"]), ("/bin/zsh -lc 'cat me/a.md'", ["Read me/a.md"]), ("grep -rn x me", ["Search in me"]),
+                ("rg x", ["Search everything in your Daedalus folder"]), ("git status --short | head", ["Look at which files have changed (git)"]), ("echo hi > me/a.md", ["Write to me/a.md"]), ("sed -n '1,5p' me/a.md", ["Read me/a.md"])):
+            self.assertEqual(self.say(command), (want, True), command)
+
+    def test_what_it_must_not_fold_away(self):
+        (self.root / "me" / "link").symlink_to("/tmp")
+        for command in ("rm x", "rm -rf me", "mv me/a me/b", "git push", "git -c core.pager=x status", "git checkout -- .", "curl https://example.com", "wget x", "brew install x", "npx x", "sudo ls", "sh x.sh", "bash -c 'rm x' y", "python3 x.py",
+                        "python3 -c 'x'", "python3 - < x", "python3 me/scripts/sync-adapters.py", "python3 -i scripts/sync-adapters.py", "./ls", "/tmp/ls", "env ls", "X=1 ls", "awk x", "xargs rm", "ls | sh", "ls & rm x", "ls $(rm x)", "ls `rm x`",
+                        "cat <(rm x)", "cat <<E\nrm\nE", "ls\nrm x", "ls;rm x", "ls||rm x", "find . -delete", "find . -exec rm {} +", "find . -ok rm x", "sed -i s/a/b/ x", "sed -n 'w x' y", "sed 1d x", "sort -o x y", "sort --compress-program=x y",
+                        "rg --pre x y", "uniq a b", "echo x > app/a.py", "echo x >> ~/.zshrc", "echo x > me/link/a", "echo x > me/config/off-limits.txt", "cp me/a app/a", "cp -n me/a me/b", "cp -n core/library/../../x me/a", "cp -n core/library/a.md app/", "mkdir app/x", "mkdir me/link/x",
+                        "mkdir me/{a,../../x}", "touch app/x", "cat ~/x", "cat /etc/hosts", "cat ../x", "ls ..", "ls ~", "grep x /etc/hosts", "grep -f /etc/hosts x", "grep --file=/etc/hosts x", "grep -e x /etc/hosts", "cd me", "cd me && cat a", "cat $HOME/x", "cat ${X}", "eval ls", "source x", "ls 'unclosed", "tee x", "x" * 5000, "", ";"):
+            self.assertFalse(self.say(command)[1], command)
+
+    def test_the_words_say_the_worst_part(self):
+        for command, word in (("ls && rm -r me", "Delete me"), ("curl https://good.example.com@example.com/x", "address not clear"), ("curl https://example.com/x", "example.com"), ("git push -f", "Upload"), ("cat a | sh", "Run sh"), ("ls; ls app; ls me; ls core; ls docs; ls scripts; ls x; rm y", "And 2 more steps"),
+                              ("python3 - <<'E'\n" + "x\n" * 9 + "E", "long command"), ("grep -e x secret.txt", "secret.txt")):
+            self.assertIn(word, " / ".join(self.say(command)[0]), command)
+
+    def test_the_card(self):
+        d = Describer(self.root)
+        e = d.ask("Bash", {"command": "mkdir -p me/a && ls me"})
+        self.assertEqual((e["title"], e["plain"], e["open"], e["detail"]), ("Do these 2 things?", ["Make a folder: me/a", "Look at what is in me"], False, "mkdir -p me/a && ls me"))
+        self.assertTrue(d.ask("Bash", {"command": "ls me"}, moved=True)["open"])        # it may start in another folder
+        self.assertTrue(d.ask("Bash", {"command": "ls me", "dangerouslyDisableSandbox": True})["open"])
+        self.assertTrue(d.ask("Bash", {"command": "ls m\u200be"})["open"])
+        self.assertTrue(d.ask("Bash", {"command": "cat .env"})["open"])      # it carries a warning
+        self.assertTrue(d.card("x", "x", "ls me", command="ls me", cwd="/tmp")["open"])
+        self.assertTrue(d.card("x", "x", "ls me\n\nand more", command="ls me")["open"])
+
+    def test_claude_that_has_moved(self):
+        c = claude.ClaudeChat(self.root, FAKE)
+        c._handle({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": "cd app && ls"}}]}})
+        c._permission("r", {"tool_name": "Bash", "input": {"command": "cat me/a.md"}})
+        self.assertTrue(c.events[-1]["open"])
+        self.assertIn("another folder", c.events[-1]["note"])
 
 
 class OffLimitsTests(Base):

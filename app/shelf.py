@@ -63,6 +63,12 @@ class Shelf:
             self.open[c.id] = c
             return c
 
+    def renew(self):
+        """Close the empty chats, so that the next one sees a team that has just been built."""
+        with self.lock:
+            for c in [c for c in self.open.values() if not c.used]:
+                self.open.pop(c.id).close()
+
     def get(self, chat_id):
         """An open chat, or a saved one, opened again. None if there is no such chat."""
         with self.lock:

@@ -6,80 +6,54 @@ manual: true
 
 # Initial setup
 
-Goal: interview the user, then build a working personal agent system in `me/`. Run this in the main session. The main session owns the question tool. Hand file work to the `architect` agent once the plan is approved, or do it as the Architect if the session is pinned to it.
+Goal: a working personal team in `me/` after four short steps. Run this in the main session. A script builds the files, so do not write them one by one.
+
+In the browser app, the app does this itself. If the user is there and has no team yet, tell them to choose **Set up my team**.
 
 ## Rules
 
-- Ask one round at a time. Keep each question short.
-- In Claude Code, use the `AskUserQuestion` tool (up to 4 questions in a call, 2 to 4 options each; the user can always type their own answer). On other runtimes, ask numbered questions in chat and accept a number or free text.
-- Tell the user first, before round 1: the files are stored on this computer, in `me/`, which git ignores. When an agent reads a file, its text goes to the AI provider they use, unless they run a local model. The answers in this chat go there too.
-- Never ask for passwords, keys or tokens. If the user offers one, refuse and explain.
-- Ask for a first name or nickname only. No surname, email or address is needed.
-- Do not build anything until the user approves the plan in round 8.
+- Many users have never used an agent or a terminal. Use plain words. Never say "round", "domain", "pack", "sync", "gate" or "frontmatter" to them.
+- Number the steps "Step 1 of 4" and so on, in order, and do not skip a number.
+- In Claude Code, use the `AskUserQuestion` tool. In other tools, ask in chat and accept a number or free text.
+- Say first: the files stay on this computer, in the `me/` folder. What they type, and the files an agent reads, go to the AI company they use, unless they run a local model.
+- Never ask for passwords, keys, a surname, an email or an address. If they offer a password or key, refuse and explain.
+- Never ask about something they have not seen yet, such as "is anyone missing from the list?" before they have the list.
+- Do not run git. It may not be installed, and setup does not need it.
 
-## Step 0: state check
+## Before you start
 
-1. Create the folders up front: `mkdir -p me/config me/domains me/agents me/skills`. Then run `python3 scripts/sync-adapters.py`. It creates `me/AGENTS.md` and the other `me/` files if missing.
-2. If `me/AGENTS.md` says `setup: done`, ask whether to change something small (route to the Architect procedures) or redo setup. Never overwrite `me/` without a yes.
+If `me/AGENTS.md` says `setup: done`, ask if they want a small change (go to the Architect) or to start again. Never replace `me/` without a yes.
 
-## Rounds
+## Steps
 
-1. **You.** What to call you. Your situation in a line (student, employed, freelance, other). Comfort with a terminal: low, medium, high.
-2. **Goals.** Up to three things you want help with in the next three months. Free text.
-3. **Agents and skill packs.** Explain in two lines: an agent is a helper with a job, a skill is a set of steps it follows. Everything can be removed later. Then ask how they want to choose:
-   - **Recommend for me** (default): pick one to three agents and one or two packs from the goals. Use the tables below. Say why, in one line each.
-   - **Start small:** Chief of Staff and the Everyday pack.
-   - **Show me everything:** ask the tables below as multi-select questions. Agents: one call, four questions. Packs: one call, two questions of three. Tell them to type "none" to skip a question.
-   Also ask if they need a helper that is not listed (free text). Warn at five or more agents or three or more packs: more choices make routing worse and use more context, most of all on small local models.
-4. **Runtime and plan.** Which tool are you using (Claude Code, Codex CLI, OpenCode, another or a local model)? If Claude Code: which plan (Pro, Max, API key, not sure)? Map to tiers:
-   - Pro, API key or not sure: `standard=sonnet`, `light=haiku`, `heavy=sonnet`.
-   - Max: same, and ask whether the Architect may use `opus` (`architect=opus`). Default no.
-   - API key: also say that each use is billed, so fewer agents and packs cost less.
-   - Codex, OpenCode or local: do not write model placeholders. Tell the user, in plain words, from `docs/runtimes.md`: (a) the tool's own settings choose the model; (b) sync writes their agents and skills for Codex CLI and OpenCode, and they start a new session to see them; on any other tool they say "act as the <name> in me/agents/<name>.md"; (c) keep the tool's approval mode and sandbox on, and install the git hook from `core/hooks/README.md`; (d) in Codex the Reviewer's read-only rule is not enforced, so review in a read-only session; (e) for a small local model, start with one or two agents and no extra packs, and check output more. Skip `me/config/models.conf` unless they also use Claude Code.
-5. **Files.** What do you already have that agents should know (CV, notes, project folders, data, spreadsheets)? Where should they live? Default: `me/domains/<domain>/inbox/`. Say again that text an agent reads goes to their AI provider, unless the model is local. Warn: no secrets, no files you could not show a friend. Then ask: is anything off limits? Write each file or folder they name to `me/config/off-limits.txt`, one a line. Say that this is a strong reminder and not a lock: the safest place for a private file is outside this folder.
-6. **Working style.** Replies: short or detailed. Approval: default safe gates (recommended) or tell me what annoys you (the Architect can adjust gates later with a logged warning).
-7. **Backup.** Recommend a private repository on the user's own GitHub account, because `me/` is only on this computer. Ask yes or no. If yes, run the `enable-private-backup` skill after the build. If no, say they can ask any time.
-8. **Plan.** Show: the agents and skill packs to turn on, the five Starter skills that are already on (ask if any should be off), the files to create, the model tiers, the gates in force, and the backup choice. Ask for approval.
+1. **You.** What to call them. What fits them best: working, retired, student, at home, looking for work, own business, or something else.
+2. **What they want help with.** Run nothing. Offer these in groups, and say that they can choose many or say it in their own words: cooking and meals (`food`), garden, yoga and hobbies (`hobby`), home and family (`home`), trips and days out (`travel`), getting organised (`organise`), bills and paperwork (`money`), writing (`write`), learning something (`learn`), finding a job (`job`), a business or club (`business`), websites and apps (`web`), looking things up (`facts`).
+3. **In their own words.** Ask them to tell you about themselves as they would tell a friend. Give examples: a normal week, what takes too much time, what they enjoy, an allergy or a bad knee, how they like to be spoken to. Ask if they want short or detailed answers. Then: "Is there anything private in this folder that your team should never open? If you are not sure, say no."
+4. **Their team.** Show the people that fit, one plain line each, from `PEOPLE` in `scripts/build-team.py`. Say that three to five is a good start, that the full list has 14, and that they can change it later. Offer to show everyone. Ask for a yes.
 
-## What to offer
+## Build (after the yes)
 
-| Question | Agents |
-|---|---|
-| Everyday life | Chief of Staff, Money and Admin, Home and Travel, Learning Tutor |
-| Words and growth | Writer, Marketer, Web Designer, Career Coach |
-| Building and facts | Software Engineer, Project Builder, Data Science, Research Analyst |
-| Anything else? | Investing Analyst (research only), No more |
+1. Write the answers to `me/config/setup.json` with your file tool, not with a shell command:
+   `{"name": "", "situation": "", "help": [], "words": "", "replies": "short", "agents": [], "off_limits": []}`
+   `words` holds what they said, as they said it. `agents` holds file names from `core/library/` without `.md`.
+2. Run `python3 scripts/build-team.py me/config/setup.json`. It makes every file, runs sync and checks it. It never replaces a file that is there.
+3. If it prints a problem, fix the answer it names and run it again. Do not build by hand.
+4. Claude Code with a Max plan only: ask if the Architect may use Opus. If yes, add `architect=opus` to `me/config/models.conf` and run `python3 scripts/sync-adapters.py`.
 
-| Pack | Good for | Goes with |
-|---|---|---|
-| `everyday` | inbox, weekly review, meetings, files, hard messages, trips, meals | Chief of Staff, Home and Travel |
-| `money` | contracts, negotiating, bills | Money and Admin |
-| `career-learning` | job applications, study plans, flashcards | Career Coach, Learning Tutor |
-| `writing-marketing` | writing in your voice, page copy, content plan | Writer, Marketer, Web Designer |
-| `code` | specs, debugging, tests, review, leaked keys, deploys | Software Engineer, Project Builder |
-| `files-data` | PDFs and scans, messy spreadsheets | Data Science, Research Analyst, Money and Admin |
+## Tell them
 
-A user can also pick single skills from a pack (`core/library/skills/`).
+In under eight short lines, with no file names or command output: who is on the team, that they can just ask, one example to try for each of the first three people, and that they can say "change my team" at any time. In Claude Code, Codex or OpenCode in a terminal, add that they should start a new session first.
 
-## Build (after approval)
+Then offer one thing: "Shall I ask you a few questions, so your team knows you better?" If yes, ask up to five, one at a time, and save the answers in the right `overview.md` files with their agreement.
 
-1. Write `me/profile.md` from `core/templates/profile.md` using the answers.
-2. Claude Code only: write `me/config/models.conf` from the tiers (start from `core/templates/models.conf`). Other users skip this step.
-3. Copy each chosen library agent from `core/library/` to `me/agents/`, then customise it with the user's goals, files and tone. Remove the `library: true` line. Use the `add-agent` skill steps.
-   Copy each chosen skill as it is: `cp -n core/library/skills/<name>.md me/skills/`. If the user wants a Starter skill off, follow `add-skill`.
-4. Create `me/domains/<domain>/overview.md` for each domain, from `core/templates/domain-overview.md`, and list the files the user named.
-5. Create `me/corrections.md` and `me/gate-changes.md` from `core/templates`.
-6. Edit `me/AGENTS.md`: set `setup: done`, keep the three include lines.
-7. Run `python3 scripts/sync-adapters.py`, then `python3 scripts/sync-adapters.py --check`. Show both outputs.
-8. Offer a Reviewer pass over `me/` (separate turn). Offer it, do not skip the offer.
+Mention an online backup only if they ask, or have used GitHub. The skill is `enable-private-backup`.
 
-## Hand-over message
+## For someone who wants more control
 
-Say, in under 12 lines: what was built, where it lives, how to talk to an agent (just ask and watch the `→ agent: task` line, or pin it with `/agent-name`, `$agent-name` in Codex CLI), how to add or remove agents and skills ("tell the Architect"), to start a new session so the tool sees them, how to update ("ask the Architect to update"), and one suggested first prompt per agent.
+`docs/adding-agents-and-skills.md` and the full lists in `core/library/` and `core/library/skills/`. The Architect can add, change or remove anything later.
 
 ## Done when
 
-- `me/AGENTS.md` says `setup: done`
-- Sync and `--check` both exit 0, output shown
-- The user has seen the plan and said yes
+- The script printed `build-team: done`
+- The user has seen their team and said yes before the build
 - No secret was written anywhere

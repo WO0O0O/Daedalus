@@ -5,6 +5,7 @@
 - Everything personal is in one folder, `me/`: your profile, agents, notes and files. Git ignores it, so it is not uploaded with the rest.
 - The maker of Daedalus cannot see your files or your chats. Nothing is sent to them. GitHub counts downloads, without names. They only see you if you star or fork the project, or open an issue.
 - The browser app saves your chats in `me/chats/`. They never go into a private backup, and agents may not open them. Deleting a chat removes it there. The AI tool (Claude Code, Codex or Antigravity) keeps its own copy, by its own rules.
+- If you speak instead of typing, the browser turns the sound into text on this computer. The sound is not sent anywhere.
 - Updates never change `me/`.
 
 ## What leaves it

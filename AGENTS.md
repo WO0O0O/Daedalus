@@ -68,6 +68,8 @@ Relaxing gates 1 to 4 is possible through the Architect. Each change is logged w
 - Prefer deterministic scripts over language-model estimates for numbers and exact work.
 - Read the agent's own files first; do not read whole folders.
 - Never inspect `.git`, `node_modules`, virtual environments or build folders.
+- Do not run git unless the task needs it. It may not be installed, and the user may not know it.
+- Prefer file tools over shell commands. Never write a script to do what a few file edits can do: the user has to approve what they cannot read.
 - Bound command output (`head`, `tail`, filters). Run package installs quietly.
 - Keep timestamps, diffs and ephemeral logs out of rule files.
 - Style: short sentences, active voice, answer first, no filler. Use a Mermaid diagram when a flow has three or more steps.

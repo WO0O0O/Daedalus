@@ -17,12 +17,17 @@ import codex
 ORDER = ("claude", "chatgpt", "gemini")
 ABOUT = {
     "claude": {"name": "Claude", "maker": "Anthropic", "commands": ("claude",), "chat": claude.ClaudeChat, "key": "ANTHROPIC_API_KEY", "setup": "/initial-setup",
-               "tool": "Claude Code", "install": "https://code.claude.com/docs/en/setup", "sign_in": "claude", "plan": "a Claude plan"},
+               "tool": "Claude Code", "install": "https://code.claude.com/docs/en/setup", "sign_in": "claude", "plan": "a paid Claude plan",
+               "cost": "Needs a paid Claude plan (Pro or higher), or pay for what you use with a key"},
     "chatgpt": {"name": "ChatGPT", "maker": "OpenAI", "commands": ("codex",), "chat": codex.CodexChat, "key": "OPENAI_API_KEY", "setup": "$initial-setup",
-                "tool": "Codex", "install": "https://developers.openai.com/codex/cli", "sign_in": "codex login", "plan": "a ChatGPT plan"},
+                "tool": "Codex", "install": "https://developers.openai.com/codex/cli", "sign_in": "codex login", "plan": "a ChatGPT account",
+                "cost": "Works with a free ChatGPT account, up to a limit. A paid plan gives you more"},
     "gemini": {"name": "Gemini", "maker": "Google", "commands": ("agy", "gemini"), "chat": acp.AcpChat, "key": "GEMINI_API_KEY",
                "setup": "Read AGENTS.md and run the initial setup in core/skills/initial-setup.md.",
-               "tool": "Antigravity CLI", "install": "https://antigravity.google/docs/cli", "sign_in": "agy acp --login", "plan": "a Google account"}}
+               "tool": "Antigravity CLI", "install": "https://antigravity.google/docs/cli", "sign_in": "agy acp --login", "plan": "a Google account",
+               "cost": "Works with a free Google account, up to a limit. A paid plan gives you more"}}
+HELLO = ("My team has just been set up. Read me/profile.md. Then get to know me: ask me up to five short questions, one at a time, in plain words, about what I want help with. "
+         "Skip what the profile already answers. At the end, tell me in a few lines what you learned. When I say yes, save it in the right overview.md files in me/domains/. You do not need to run any commands for this.")
 PLACES = ("~/.local/bin", "~/.claude/local", "/opt/homebrew/bin", "/usr/local/bin")
 
 
@@ -127,16 +132,16 @@ class Engines:
             return codex.signed_in(command)
         return None if "agy" in os.path.basename(command) or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") else False
 
-    def status(self, pick=None):
+    def status(self, pick=None, every=False):
         """What the page shows for one chat: its AI and model, and what else could be used."""
         now, model = pick or self.pick
         out = []
         for e in ORDER:
             a, command = ABOUT[e], self.command(e)
             old = bool(command) and e == "gemini" and "agy" not in os.path.basename(command)
-            out.append({"id": e, "name": a["name"], "maker": a["maker"], "tool": "Gemini CLI" if old else a["tool"], "install": a["install"], "plan": a["plan"],
+            out.append({"id": e, "name": a["name"], "maker": a["maker"], "tool": "Gemini CLI" if old else a["tool"], "install": a["install"], "plan": a["plan"], "cost": a["cost"],
                         "sign_in": "" if old else a["sign_in"], "installed": bool(command), "key": e in self.keys, "can_key": self.can_key(e),
-                        "signed_in": self.signed_in(e) if command and e == now else None})
+                        "signed_in": self.signed_in(e) if command and (every or e == now) else None})
         return {"engines": out, "engine": now, "model": model}
 
     def models(self, pick=None, wait=30):

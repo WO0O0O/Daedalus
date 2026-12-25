@@ -19,14 +19,15 @@ python3 app
 
 Run it in the Daedalus folder. Your browser opens by itself. Keep the terminal window open, and press Ctrl+C there to stop.
 
-New here? Choose **Set up my team**. It asks a few questions and builds nothing until you approve the plan.
+New here? The first pages show which AI tools you have and what they cost, ask a few questions, and let you choose your team. The app builds it itself, in about a second: no AI is used and there is nothing to approve.
 
 ## What it does
 
 - Several chats at once, up to six working at the same time. Leave one and it carries on. When many chats are quiet, the app ends the AI tool behind the oldest ones, with anything it left running, and starts it again at your next message. Chats that wait for your answer move to the top, under **Needs you**.
 - Old chats can be opened again and carried on, also after a restart. To delete one, use the cross next to its name.
 - Choose the AI and the model from the menu in the message box. The models come from your own account. A new model carries on the same chat. Another AI starts a new one.
-- Questions and approvals appear as cards. Nothing on a card happens until you choose.
+- Questions and approvals appear as cards. Nothing on a card happens until you choose. The app puts commands into plain words itself, and never relies on what the AI says about them. If it understands every part and nothing can do harm, the exact command is one click away. If not, it says so and shows the command.
+- Speak instead of typing, if your browser can turn speech into text on your own computer (Chrome and Edge can, for many languages). The app never uses a version that sends the sound away. In other browsers, use your computer's own dictation.
 - Some cards also offer to allow the same thing for the rest of the chat. It lasts until you stop the app at most, and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
 - **Your team** shows your agents as small paper people in one of three worlds: Greek myths, a fantasy quest or a space crew. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, or change their costume and colours. The same facts are in words below the picture.
@@ -47,7 +48,7 @@ Not here yet: adding files, and a page for your files.
 - Chats are saved in `me/chats/`, where only your user account can read them. Git never takes that folder, not even into a private backup, and AI tools may not open it. What you allowed in a chat is not saved, so an old chat asks again. A chat used with your own ChatGPT or Gemini CLI key can be read after a restart, but not carried on.
 - For ChatGPT and Gemini, your personal settings for those tools do count, including any commands you always allow there and any personal instructions (such as `~/.gemini/GEMINI.md`). With your own key they are left out, and so are any deny rules you set there.
 - For Claude, **your personal Claude Code settings (`~/.claude/settings.json`) are not used here.** That leaves out your allow rules, and also any deny rules and safety hooks you added there. Put the ones you rely on in `.claude/settings.local.json` in this folder. Rules and hooks in this folder still count.
-- With Claude and ChatGPT, the card for a command shows the exact text that will run. With Gemini it shows the command and what the tool says about it, except the tool's own short summary and how long it waits for the command. Known hidden characters are made visible.
+- With Claude and ChatGPT, the card for a command holds the exact text that will run. With Gemini it shows the command and what the tool says about it, except the tool's own short summary and how long it waits for the command. Known hidden characters are made visible.
 
 ## For developers
 
@@ -56,6 +57,9 @@ Not here yet: adding files, and a page for your files.
 | `engines.py` | Which tools are installed, the choice you made, and keys in memory |
 | `chat.py` | One chat with any tool: events, approvals, stopping |
 | `claude.py`, `codex.py`, `acp.py` | One file for each way of talking: Claude Code, Codex's app-server, and the Agent Client Protocol for Gemini. `rpc.py` is shared by the last two |
+| `static/welcome.js`, `../scripts/build-team.py` | The first visit: the questions, and the script that builds a team from the answers |
+| `plain.py` | Commands in plain words, and which ones may start folded away |
+| `static/voice.js` | Speech to text, only on this computer |
 | `team.py`, `static/world.js` | The team view: who is on the team, how they look, and the drawing. All drawn by code, no pictures |
 | `shelf.py` | All chats: open, saved, opened again, deleted |
 | `describe.py` | Plain words and exact text for the approval cards |

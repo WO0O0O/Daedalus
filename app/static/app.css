@@ -101,6 +101,7 @@ pre code{background:none;padding:0;font:inherit}
 .a .scroll{overflow-x:auto}.a td:not(:first-child),.a th:not(:first-child){text-align:left;padding:9px 0 9px 18px;white-space:normal}
 .ask details,.ask .t~pre{margin:0 12px 12px}.ask pre{margin-top:0}[data-theme=dark] .ask pre{background:#323232}
 .ask summary{cursor:pointer;font-size:14px;color:var(--soft);padding:0 6px 8px;width:fit-content}.ask summary:hover{color:var(--text)}
+.what{list-style:disc;padding-left:20px;margin:6px 0 2px;font-size:15px}.what li+li{margin-top:3px}
 .ask .warn{color:var(--dot);font-size:14px;margin-top:6px}
 .ask .go{padding-top:2px}.ask .b{max-width:100%;height:auto;min-height:36px;padding:7px 16px;white-space:normal;overflow-wrap:anywhere}.many{color:var(--soft);font-size:14px;padding:0 18px 8px}
 .q+.q{border-top:1px solid var(--line)}.q .t+.opt{border-top:0}
@@ -148,3 +149,23 @@ dialog ol{padding-left:22px;margin-top:16px;font-size:15px}dialog ol li{display:
 .dots,.wear{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sw{width:30px;height:30px;border-radius:50%;border:1px solid var(--ring)}.sw[aria-pressed=true]{outline:2px solid var(--text);outline-offset:2px}
 .wear button:not(.b){width:80px;height:80px;border-radius:14px;background:var(--bubble);display:grid;place-items:center}.wear button:not(.b):hover{background:var(--on)}.wear [aria-pressed=true]{outline:2px solid var(--text)}
 @media(max-width:760px){#world{padding:0 12px 30px}.two{grid-template-columns:1fr;gap:20px}#stage{border-radius:14px}}
+
+/* the first visit */
+.new .side,.new .bar,.new .veil{display:none!important}
+#welcome{flex:1;overflow:auto;padding:0 20px 48px}
+.welcome{max-width:640px;margin:0 auto;padding-top:min(12vh,96px)}.welcome h2{font-size:30px;font-weight:400;letter-spacing:-.015em;line-height:1.25;outline:0;margin-top:6px}.lead{font-size:18px;line-height:1.55;color:var(--soft);margin:10px 0 24px}
+.welcome .go{display:flex;gap:10px;justify-content:flex-end;margin-top:32px}.welcome .go .b{height:44px;border-radius:22px;padding:0 22px;font-size:16px}.welcome .go .b:first-child:not(:last-child){margin-right:auto}
+.points{display:grid;gap:14px;font-size:17px}.points b{font-weight:500}
+.good{color:#2f7d4f!important}[data-theme=dark] .good{color:#7cc79a!important}
+.field{display:block;margin-top:18px}.field>span{display:block;margin-bottom:6px}.ask-line{margin:26px 0 10px}
+.welcome input[type=text],.welcome textarea{display:block;width:100%;border:1px solid var(--ring);border-radius:14px;background:var(--box);padding:12px 14px;font-size:17px;line-height:1.5;resize:vertical}.welcome input[type=text]:focus,.welcome textarea:focus{outline:2px solid var(--text);outline-offset:-1px}.chips+input{margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}.two-up{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.chip{border:1px solid var(--ring);border-radius:16px;padding:11px 16px;min-height:46px}.chip:hover{background:var(--hover)}.chip small{display:block;color:var(--soft);font-size:14px;line-height:1.4}.chip[aria-pressed=true]{background:var(--on);outline:2px solid var(--text);outline-offset:-2px}
+.microw{display:flex;align-items:center;gap:10px;min-height:40px;margin-top:8px}.mic[aria-pressed=true]{background:var(--dot);color:#fff}
+.hintbox{background:var(--bubble);border-radius:14px;padding:12px 16px;margin:10px 0 12px}.hintbox ul{list-style:disc;padding-left:20px;font-size:15px;color:var(--soft)}
+.welcome .seg{max-width:420px}.welcome .seg button{height:38px;font-size:15px}.more{margin-top:26px}.more summary{cursor:pointer}.more p{margin:8px 0}
+.team{display:grid;gap:8px;margin-bottom:14px}.person{display:flex;align-items:center;gap:14px;width:100%;padding:10px 16px 10px 10px;border:1px solid var(--ring);border-radius:18px;opacity:.62}.person canvas{flex:none;border-radius:50%;background:var(--bubble)}.person span{flex:1;font-size:17px}.person small{display:block;color:var(--soft);font-size:15px;line-height:1.4}
+.person[aria-pressed=true]{opacity:1;background:var(--on)}.tick{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--soft);flex:none}.person[aria-pressed=true] .tick{background:var(--strong) radial-gradient(circle,var(--strong-t) 0 4px,transparent 5px);border-color:var(--strong)}
+.faces{display:flex;flex-wrap:wrap;gap:12px}.faces canvas{border-radius:50%;background:var(--bubble)}.welcome .warn{color:var(--dot);margin-top:12px;white-space:pre-wrap}
+.box #heard{padding:0 12px}.ctl .mic{margin-left:auto}.ctl .mic+.send{margin-left:4px}
+@media(max-width:760px){.welcome{padding-top:36px}.welcome h2{font-size:26px}}

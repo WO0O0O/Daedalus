@@ -147,12 +147,13 @@ class CodexChat(RpcChat):
             if net:
                 card = self.words.card("Connect to this address?", "Connect to %s" % net["host"], json.dumps(net, indent=2) + ("\n\n" + p["command"] if p.get("command") else ""))
             elif p.get("command") and p.get("kind", "command") == "command":
-                card = self.words.card("Run this command?", self.words.step("Bash", {"command": p["command"]}), p["command"], "It runs on this computer, as you.", p["command"], p.get("cwd"))
+                card = self.words.card("Run this command?", self.words.step("Bash", {"command": p["command"]}), p["command"], "", p["command"], p.get("cwd"))
             else:
                 card = self.words.card("Allow this step?", "Allow a step", json.dumps(p, indent=2, ensure_ascii=False))
             if place not in ("", "."):
                 card["note"] = (card["note"] + " It starts in %s." % place).strip()
             if odd:
+                card["open"] = True
                 card["detail"] += "\n\nIt also asks for:\n" + visible(json.dumps(odd, indent=2, ensure_ascii=False))
             self._ask("a%s" % self._next(), {"rid": rid, "questions": None, "chat": None}, "approve", **dict(card, says=says[:300], outside=outside))
         elif method == "item/fileChange/requestApproval":

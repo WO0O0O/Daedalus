@@ -4,6 +4,7 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 
 ## Unreleased
 
+- Easier to start: welcome pages in the app, a script that builds the whole team at once (`scripts/build-team.py`), commands in plain words on approval cards, speech to text that stays on your computer, and a new agent for hobbies and wellbeing.
 - New in the app: **Your team**, a view of your agents as small paper people who work, rest, or put a hand up when they need you. Three worlds and 20 costumes.
 - New: files that are off limits. Claude Code, Antigravity CLI and the app refuse to open files that usually hold passwords or keys, and anything you list in `me/config/off-limits.txt`. See `docs/privacy.md`.
 - New: the Daedalus app, a chat page in your browser that runs on your own computer (`python3 app`). Several chats at once, old chats you can open again, setup, approvals and questions as cards. Works with Claude, ChatGPT (through Codex) and Gemini (through Antigravity CLI), has a model menu, and takes your own key for Claude and ChatGPT. See `app/README.md` for what has been tested.

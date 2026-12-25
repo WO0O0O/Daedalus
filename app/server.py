@@ -8,6 +8,8 @@ import hmac
 import json
 import re
 import secrets
+import subprocess
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,7 +25,8 @@ ROOT = HERE.parent
 # The only files that can be served. Nothing from a request is ever used as a path.
 FILES = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
          "/markdown.js": ("markdown.js", "text/javascript"), "/icon.svg": ("icon.svg", "image/svg+xml"), "/icons.js": ("icons.js", "text/javascript"),
-         "/world.js": ("world.js", "text/javascript")}
+         "/world.js": ("world.js", "text/javascript"),
+         "/welcome.js": ("welcome.js", "text/javascript"), "/voice.js": ("voice.js", "text/javascript")}
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -39,6 +42,7 @@ class App:
         self.root, self.key = Path(root), secrets.token_urlsafe(32)
         self.engines = engines.Engines(root, commands, model)
         self.shelf = shelf.Shelf(root, self.engines)
+        self.building = threading.Lock()
 
     def choose(self, chat, engine, model):
         """The chat to show next, or None. Another model carries on in this chat. Another AI needs a new one, because they cannot share a chat."""
@@ -58,7 +62,8 @@ class App:
             text = (self.root / "me" / "AGENTS.md").read_text(encoding="utf-8")
         except OSError:
             text = ""
-        return dict(self.engines.status((chat.engine, chat.model) if chat else None), setup_done=bool(re.search(r"^\W*setup:\W*done\b", text, re.M | re.I)))
+        done = bool(re.search(r"^\W*setup:\W*done\b", text, re.M | re.I))
+        return dict(self.engines.status((chat.engine, chat.model) if chat else None), setup_done=done, new_here=not done and not self.shelf.list())
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -106,6 +111,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/api/status", "/api/models"):
             chat = app.shelf.get(q.get("chat", [""])[0])
             return self._reply(200, app.status(chat) if url.path == "/api/status" else app.engines.models((chat.engine, chat.model) if chat else None))
+        if url.path == "/api/welcome":
+            return self._reply(200, dict(app.engines.status(every=True), **team.choices(app.root)))
         if url.path == "/api/team":
             return self._reply(200, dict(team.load(app.root), agents=team.agents(app.root)))
         if url.path == "/api/events":
@@ -162,6 +169,17 @@ class Handler(BaseHTTPRequestHandler):
         app, path = self.server.app, self.path
         if path == "/api/new":
             return self._reply(200, {"ok": True, "chat": app.shelf.draft().id})
+        if path == "/api/build":
+            b = team.builder(app.root)
+            with app.building:
+                try:
+                    got = b.build(app.root, body.get("answers"))
+                except b.Problem as e:
+                    return self._reply(409, {"error": str(e)[:600]})
+                except (OSError, ValueError, subprocess.SubprocessError):
+                    return self._reply(500, {"error": "The files could not be written. Check that there is space on the disk, then try again."})
+            app.shelf.renew()
+            return self._reply(200, {"ok": True, "agents": got["agents"]})
         if path == "/api/look":
             ok = team.save(app.root, body)
             return self._reply(200 if ok else 409, {"ok": ok})
@@ -183,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._reply(400, {"error": "bad request"})
             ok = bool(chat.command) and chat.send(text)
         elif path == "/api/setup":
-            ok = bool(chat.command) and chat.send(engines.ABOUT[chat.engine]["setup"], shown="Set up my team")
+            ok = bool(chat.command) and (chat.send(engines.HELLO, shown="Get to know me") if app.status(chat)["setup_done"] else chat.send(engines.ABOUT[chat.engine]["setup"], shown="Set up my team"))
         elif path == "/api/answer":
             ok = isinstance(body.get("id"), str) and chat.answer(body["id"], body.get("choice"), body.get("answers"))
         elif path == "/api/stop":

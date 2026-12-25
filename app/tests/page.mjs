@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url)), app = dirname(here), pictures = process.argv[2];
 const tmp = mkdtempSync(join(tmpdir(), "daedalus-page-"));
-mkdirSync(join(tmp, "d", "me"), { recursive: true }); cpSync(join(app, "..", "core", "agents"), join(tmp, "d", "core", "agents"), { recursive: true });
+mkdirSync(join(tmp, "d", "me"), { recursive: true }); for (const f of ["core", "scripts", ".claude", ".agents", ".codex", ".opencode"]) cpSync(join(app, "..", f), join(tmp, "d", f), { recursive: true });
 const py = `import sys; sys.path.insert(0, sys.argv[1]); import server; w = server.Server(server.App(sys.argv[2], {"claude": sys.argv[3], "chatgpt": None, "gemini": sys.argv[4]})); print(w.link, flush=True); w.serve_forever()`;
 let web;
 async function serve() {
@@ -57,7 +57,19 @@ try {
   for (const d of ["Runtime", "Log", "Page"]) await cmd(d + ".enable");
   await size(1440, 900);
   await cmd("Page.navigate", { url: link });
-  await until(`document.querySelector("#sugg button")`);
+  // the first visit
+  const q = (t) => `document.querySelector("#welcome h2")?.textContent===${JSON.stringify(t)}`, press = (t) => ev(`(()=>{const b=[...document.querySelectorAll("#welcome button")].find((b)=>b.textContent.startsWith(${JSON.stringify(t)}));if(!b)throw new Error("no button "+${JSON.stringify(t)});b.click()})()`);
+  await until(q("Welcome to Daedalus")); await ok("a new person is welcomed, with nothing else on the page", `document.querySelector(".side").offsetParent===null&&document.getElementById("chat").hidden`); await shot("w0");
+  await click("Get started"); await until(q("Which AI do you want to use?")); await ok("it says what each AI costs and which are ready", `(()=>{const t=document.getElementById("welcome").textContent;return t.includes("Needs a paid Claude plan")&&t.includes("free ChatGPT account")&&t.includes("Ready. You are using this one")&&t.includes("Not on this computer yet")})()`); await shot("w1");
+  await press("Show me how"); await until(`document.getElementById("dlg").open`); await ev(`document.querySelector("#dlg .x").click()`);
+  await click("Next"); await until(q("What should we call you?")); await ev(`(()=>{const i=document.querySelector("#welcome .field input");i.value="Maria";i.oninput()})()`); await press("Retired"); await click("Next");
+  await until(q("What would you like help with?")); await press("Cooking and meals"); await press("Garden, yoga"); await shot("w3"); await click("Next");
+  await until(q("Tell your team about you")); await ev(`(()=>{const i=document.querySelector("#welcome textarea");i.value="I love roses. My knee hurts.";i.oninput()})()`); await shot("w4"); await click("Back"); await until(q("What would you like help with?")); await ok("going back keeps the answers", `document.querySelectorAll("#welcome .chip[aria-pressed=true]").length===2`); await click("Next"); await until(q("Tell your team about you")); await ok("and the words", `document.querySelector("#welcome textarea").value.includes("roses")`); await click("Next");
+  await until(q("Meet your team")); await ok("the team fits the answers", `[...document.querySelectorAll(".person[aria-pressed=true]")].map((b)=>b.querySelector("span").firstChild.textContent).join()==="Hobbies and Wellbeing,Home and Travel"`); await shot("w5");
+  await press("Show everyone"); await until(`document.querySelectorAll(".person").length===14`); await press("Writer"); await size(390, 844); await ok("and fits a phone", `document.documentElement.scrollWidth<=innerWidth&&document.elementFromPoint(200,300).closest("#welcome")!==null`); await shot("w5-phone"); await size(1440, 900);
+  await press("Build my team"); await until(q("Your team is ready, Maria")); await shot("w6"); await press("Get to know me"); await until(has("You said: My team has just been set up")); await until(idle); await ok("the team is built, and the AI starts by asking", `document.querySelector(".u").textContent==="Get to know me"&&document.querySelector(".side").offsetParent!==null`);
+  await cmd("Page.reload"); await sleep(300); await until(has("Get to know me")); await ok("the welcome does not come back", `document.getElementById("welcome").hidden`);
+  rmSync(join(tmp, "d", "me"), { recursive: true }); mkdirSync(join(tmp, "d", "me")); await ev(`[...document.querySelectorAll(".bin")][0].click()`); await click("Delete"); await until(q("Welcome to Daedalus")); await click("Skip for now"); await until(`document.querySelector("#sugg button")`);
   await ok("the key leaves the address bar", `location.pathname==="/"&&!location.hash`);
   await shot("home");
   const shown = await ev(`import("/markdown.js").then(({markdown})=>${JSON.stringify(LINKS.map((l) => l[0]))}.map(t=>{const d=document.createElement("div");d.append(...markdown(t));return [d.textContent,d.querySelectorAll("a").length]}))`);

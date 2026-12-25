@@ -225,7 +225,7 @@ class AcpChat(RpcChat):
             set(raw) <= {"CommandLine", "WaitMsBeforeAsync", "toolSummary"}
         if raw is not None and not plain:       # plain: the command again, and how long to wait for it
             said.append(json.dumps(act["rawInput"], indent=2, ensure_ascii=False))
-        card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), ("It runs on this computer, as you." if run else "") + (" This is all that %s says about it." % self.tool if len(said) == 1 and not places and raw is None else ""),
+        card = self.words.card("Run this command?" if run else "Allow this step?", self._name(act), "\n\n".join([x for x in said if x] + places), (" This is all that %s says about it." % self.tool if len(said) == 1 and not places and raw is None else "").strip(),
                                str(given.get("CommandLine") or act.get("title") or "") if run else "", given.get("Cwd") if isinstance(given.get("Cwd"), str) else None)
         self._ask("a%s" % self._next(), {"rid": rid, "questions": None, "chat": None, "ids": ids, "item": now["toolCallId"]}, "approve", **dict(card, outside=any(self.words.where(x)[1] for x in places)))
 

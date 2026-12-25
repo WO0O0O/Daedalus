@@ -71,6 +71,7 @@ class ClaudeChat(Chat):
 
     def __init__(self, *args, **more):
         super().__init__(*args, **more)
+        self.moved = False      # has a command gone to another folder? Then short paths may mean something else
         self.started, self.agents, self.models, self.trouble = False, {}, None, ""
 
     def restore(self, chat_id, about, events):
@@ -145,6 +146,8 @@ class ClaudeChat(Chat):
                     given = b.get("input") or {}
                     if b["name"] in ("Task", "Agent"):
                         self.agents[b["id"]] = visible(title(given.get("subagent_type") or "helper"))
+                    if b["name"] == "Bash" and re.search(r"\b(cd|pushd|popd)\b", str(given.get("command"))):
+                        self.moved = True
                     if b["name"] != "AskUserQuestion":
                         self.emit("step", text=self.words.step(b["name"], given), who=self.agents.get(inner, ""))
         elif kind == "user" and isinstance((m.get("message") or {}).get("content"), list):
@@ -174,7 +177,7 @@ class ClaudeChat(Chat):
             return self._ask(rid, {"rid": rid, "input": given, "questions": names, "chat": None}, "question", questions=shown)
         if self._guard({"rid": rid, "input": given, "questions": None}, [given[k] for k in ("file_path", "notebook_path", "path") if isinstance(given.get(k), str)]):
             return
-        card = self.words.ask(tool, given)
+        card = self.words.ask(tool, given, self.moved)
         extra = None if card["outside"] or card["cut"] else for_this_chat(
             tool, r.get("permission_suggestions"), self.words.mine(given.get("file_path") or "/"))
         self._ask(rid, {"rid": rid, "input": given, "questions": None, "chat": extra}, "approve", chat=extra[1] if extra else "",

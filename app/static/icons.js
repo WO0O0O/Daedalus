@@ -4,6 +4,7 @@ const PATHS = {
   side: '<rect x="2.500" y="3.500" width="15" height="13" rx="3"/><path d="M7.500 3.500v13"/>',
   down: '<path d="M5.500 8l4.500 4.500L14.500 8"/>',
   team: '<circle cx="7" cy="7" r="3"/><path d="M1.800 16c.4-3.200 2.400-4.800 5.200-4.800s4.800 1.600 5.200 4.800M13 4.300a3 3 0 0 1 0 5.500M14.600 11.700c2 .5 3.300 2 3.600 4.300"/>',
+  mic: '<rect x="7" y="2.500" width="6" height="9.500" rx="3"/><path d="M4 9.500a6 6 0 0 0 12 0M10 15.500v2.500"/>',
   key: '<circle cx="7" cy="13" r="3.500"/><path d="M9.500 10.500L16 4M13.500 6.500l2 2"/>',
   up: '<path d="M10 16V4.500M5 9l5-5 5 5"/>',
   stop: '<rect x="6" y="6" width="8" height="8" rx="1.500" fill="currentColor"/>',
