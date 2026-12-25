@@ -1,6 +1,6 @@
 import { icon } from "/icons.js";
 import { markdown } from "/markdown.js";
-import { COLOUR, COSTUMES, HAIR, SKIN, STATE_WORDS, WORLDS, figure, look as dress, stage } from "/world.js";
+import { COLOUR, COSTUMES, HAIR, ROOM, SKIN, STATE_WORDS, WORLDS, figure, look as dress, stage } from "/world.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.flat().filter((k) => k != null)); return e; };
@@ -220,7 +220,10 @@ function portrait(choice, size, face) {
 function drawTeam() {
   if ($("world").hidden || !crew) return;
   const all = [...crew.agents.filter((a) => !a.yours), GUIDE, ...crew.agents.filter((a) => a.yours)], now = document.activeElement?.dataset?.agent;
-  scene.show(crew.world, all.map((a) => ({ id: a.id, name: a.name, look: dress(lookOf(a.id)), state: doing(a.id).state })), picked);
+  // when not everybody fits, the ones who need you come first, then the ones at work
+  const rank = { need: 0, work: 1, rest: 2 }, seen = all.length > ROOM ? [...all].sort((a, b) => rank[doing(a.id).state] - rank[doing(b.id).state]) : all;
+  $("more").textContent = all.length > ROOM ? all.length - ROOM + " more are in the list below." : "";
+  scene.show(crew.world, seen.map((a) => ({ id: a.id, name: a.name, look: dress(lookOf(a.id)), state: doing(a.id).state })), picked);
   $("worlds").replaceChildren(...Object.entries(WORLDS).map(([w, name]) => { const b = button("", name, () => { crew.world = w; keepLooks(); }); b.setAttribute("aria-pressed", w === crew.world); return b; }));
   $("people").replaceChildren(...all.map((a) => {
     const d = doing(a.id), b = button("it", [portrait(lookOf(a.id), 44, true), el("span", "", a.name, el("small", "", STATE_WORDS[d.state] + (d.chat ? ": " + d.chat.title : ""))), d.state === "rest" ? null : el("i", d.state === "need" ? "dot" : "spin")], () => { picked = a.id; every = false; drawTeam(); });
@@ -241,7 +244,7 @@ function drawTeam() {
 async function keepLooks() { drawTeam(); const r = await post("look", { world: crew.world, looks: crew.looks }); if (!r.ok) $("legend").textContent = "That was not saved. Try again."; }
 async function talk(a) {
   const r = await post("new", {}); if (!r.ok) return;
-  await arrive(r); $("msg").value = a === GUIDE ? "" : "Ask the " + a.name + " to "; refresh(); $("msg").focus();
+  await arrive(r); if (a !== GUIDE) $("msg").value = "Ask the " + a.name + " to " + $("msg").value; refresh();      // never lose what was typed $("msg").focus();
 }
 async function visit() {
   shutMenu(); shutSure(false);

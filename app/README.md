@@ -32,7 +32,7 @@ New here? Choose **Set up my team**. It asks a few questions and builds nothing 
 - **Your team** shows your agents as small paper people in one of three worlds: Greek myths, a fantasy quest or a space crew. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, or change their costume and colours. The same facts are in words below the picture.
 - Light, dark or the same as your computer.
 
-The team view shows an agent as working when the AI tool or the reply names it. When nobody is named, the work belongs to the Guide, the AI that you talk to.
+The team view shows an agent as working when the AI tool or the reply names it. When nobody is named, the work belongs to the Guide, the AI that you talk to. An agent that the reply names is shown as working until the reply ends. If a chat names two agents and waits for you, both have a hand up, because the app cannot tell which one asked.
 
 Not here yet: adding files, and a page for your files.
 

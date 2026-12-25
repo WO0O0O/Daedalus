@@ -17,7 +17,7 @@ export const COSTUMES = {
   warden: { world: "quest", name: "Gate warden", body: "tunic", hat: "hood", beard: 1, prop: "sword", colour: 0, trim: "#8a6a3a", hair: 0, skin: 1, cape: "#2f4d37" },
   archer: { world: "quest", name: "Forest archer", body: "tunic", hat: "circlet", cut: "long", ears: 1, prop: "bow", colour: 1, trim: "#c9ccd2", hair: 4, skin: 0, cape: "#5d7f78" },
   smith: { world: "quest", name: "Mountain smith", body: "tunic", hat: "iron", beard: 3, prop: "axe", colour: 2, trim: "#b98a4b", hair: 3, skin: 1, size: 0.82 },
-  small: { world: "quest", name: "Little traveller", body: "tunic", cut: "curls", bare: 1, prop: "lantern", colour: 4, trim: "#5b4632", hair: 2, skin: 1, size: 0.74, apron: "#4f7a4a" },
+  small: { world: "quest", name: "Little traveller", body: "tunic", cut: "curls", prop: "lantern", colour: 4, trim: "#5b4632", hair: 2, skin: 1, size: 0.74, apron: "#4f7a4a" },
   queen: { world: "quest", name: "Shield queen", body: "robe", hat: "crown", cut: "long", prop: "sword", colour: 8, trim: "#d2a23c", hair: 3, skin: 0, cape: "#7a2f3a" },
   engineer: { world: "space", name: "Engineer", body: "suit", hat: "helmet", prop: "spanner", colour: 4, trim: "#f2f2f2", hair: 0, skin: 3 },
   captain: { world: "space", name: "Captain", body: "suit", hat: "cap", prop: "tablet", colour: 5, trim: "#e6c15a", hair: 1, skin: 2 },
@@ -100,7 +100,7 @@ export function figure(c, l, doing, t) {
   for (const f of [-1, 1]) {
     const k = f * s * 7;
     p.poly(f < 0 ? shade(legs, 0.82) : legs, [[f * 5 - 4.4, -21], [f * 5 + 4.4, -21], [f * 5 + 3.8 + k, up - 2], [f * 5 - 3.8 + k, up - 2]], 1);
-    p.box(l.bare ? l.skin : robot ? "#59636e" : "#3a2c22", f * 5 - 4.6 + k, up - 5, 12, 5.4, 2.7, 1);
+    p.box(robot ? "#59636e" : "#3a2c22", f * 5 - 4.6 + k, up - 5, 12, 5.4, 2.7, 1);
   }
   const arm = (f, a, front) => {
     c.save(); c.translate(f * 10, -42); c.rotate(a);
@@ -142,6 +142,7 @@ export function figure(c, l, doing, t) {
 
 // ---- places. The floor starts at 330 of 600. Desks stand at SPOTS.
 export const W = 1200, H = 600;
+export const ROOM = 12;     // how many people fit in the picture
 const SPOTS = [[190, 415], [430, 395], [770, 395], [1010, 415], [310, 520], [890, 520], [600, 410], [600, 545], [90, 530], [1110, 530], [480, 560], [730, 560]];
 const hill = (p, col, y, amp, n, off = 0) => p.cut(col, () => { p.c.moveTo(-10, H); p.c.lineTo(-10, y); for (let x = 0; x <= W + 60; x += 20) p.c.lineTo(x, y - Math.sin((x / W) * Math.PI * n + off) * amp); p.c.lineTo(W + 60, H); }, 3);
 const tree = (p, x, y, k, col, tall) => { p.box("#7a5a3c", x - 4 * k, y - 30 * k, 8 * k, 32 * k, 2); tall ? p.oval(col, x, y - 78 * k, 15 * k, 54 * k, 0, 3) : [[-15, -48, 22], [15, -50, 22], [0, -68, 25]].forEach(([a, b, r]) => p.oval(col, x + a * k, y + b * k, r * k, r * k, 0, 2)); };
@@ -164,7 +165,9 @@ const PLACES = {
     hill(p, "#c3cb9a", 290, 34, 3); hill(p, "#a3b87c", 336, 20, 2, 1.2); hill(p, "#8fa96b", 452, 9, 4);
     p.box("#9a6b4b", 262, 246, 18, 44, 2, 2);
     p.cut("#7f9b5c", () => { p.c.moveTo(60, 352); p.c.quadraticCurveTo(210, 190, 370, 352); }, 4);
-    p.oval("#c7a067", 214, 318, 37, 37, 0, 2); p.oval("#3f7a55", 214, 318, 30, 30, 0, 0); p.oval("#e6c15a", 214, 318, 3.4, 3.4, 0, 0); for (const x of [132, 296]) { p.oval("#c7a067", x, 324, 15, 15, 0, 2); p.oval("#ffe39c", x, 324, 11, 11, 0, 0); p.line("#c7a067", 2, () => { p.c.moveTo(x - 11, 324); p.c.lineTo(x + 11, 324); p.c.moveTo(x, 313); p.c.lineTo(x, 335); }); }
+    const arch = (col, w, top, lift) => p.cut(col, () => { p.c.moveTo(214 - w, 352); p.c.lineTo(214 - w, top + w); p.c.arc(214, top + w, w, Math.PI, 0); p.c.lineTo(214 + w, 352); }, lift);
+    arch("#b9b4a6", 31, 276, 2); arch("#8a5a34", 24, 284, 0); p.line("#6d4526", 1.6, () => { for (const x of [202, 214, 226]) { p.c.moveTo(x, 292); p.c.lineTo(x, 351); } }); p.oval("#e6c15a", 231, 326, 2.8, 2.8, 0, 0);
+    for (const x of [132, 296]) { p.oval("#c7a067", x, 324, 15, 15, 0, 2); p.oval("#ffe39c", x, 324, 11, 11, 0, 0); p.line("#c7a067", 2, () => { p.c.moveTo(x - 11, 324); p.c.lineTo(x + 11, 324); p.c.moveTo(x, 313); p.c.lineTo(x, 335); }); }
     for (const [x, y, k] of [[1000, 352, 1.3], [1080, 372, 1.6], [1160, 348, 1.4], [500, 346, 0.9]]) tree(p, x, y, k, k > 1.35 ? "#4f7350" : "#5f8659");
     p.cut("#d8c193", () => { p.c.moveTo(196, 352); p.c.quadraticCurveTo(260, 420, 560, 440); p.c.quadraticCurveTo(900, 460, 980, 600); p.c.lineTo(860, 600); p.c.quadraticCurveTo(800, 500, 540, 474); p.c.quadraticCurveTo(230, 440, 232, 352); }, 0);
   },
@@ -246,7 +249,7 @@ export function stage(canvas, onPick) {
   const now = () => { if (still.matches && on) { move(1); paint(1); } };
   addEventListener("resize", now); still.onchange = () => { if (on) requestAnimationFrame(frame); };
   return {
-    show(w, list, pick) { world = PLACES[w] ? w : "myth"; people = list.slice(0, SPOTS.length); chosen = pick; now(); },
+    show(w, list, pick) { world = PLACES[w] ? w : "myth"; people = list.slice(0, ROOM); chosen = pick; now(); },
     play(yes) { if (yes === on) return; on = yes; if (on) { last = performance.now(); move(0.01); paint(clock); requestAnimationFrame(frame); } },
     where: (id) => at.get(id),
   };
