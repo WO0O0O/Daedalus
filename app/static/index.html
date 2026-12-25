@@ -12,6 +12,7 @@
 <aside class="side" aria-label="Chats">
   <div class="head"><span class="mark" id="mark"></span><button type="button" class="ib" id="close" aria-label="Hide sidebar"></button></div>
   <button type="button" class="it" id="new"></button>
+  <button type="button" class="it" id="team"></button>
   <nav class="hist" id="list" aria-label="Your chats"></nav>
   <div class="look"><p class="sm soft">Appearance</p><div class="seg" id="look"></div></div>
 </aside>
@@ -28,6 +29,13 @@
       <p class="fine">Agents can make mistakes. Check anything important.</p></div>
     <div class="sugg" id="sugg" hidden></div>
   </div>
+  <section id="world" hidden aria-label="Your team">
+    <div class="wide">
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <div class="under"><div class="seg" id="worlds" role="group" aria-label="World"></div><p class="sm soft" id="legend">At a desk: working. Hand up: needs you. Walking about: free.</p></div>
+      <div class="two"><div id="people" role="group" aria-label="Your agents"></div><div id="person"></div></div>
+    </div>
+  </section>
 </main>
 <dialog id="dlg"></dialog>
 <div id="live" class="off" role="status"></div>

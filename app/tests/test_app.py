@@ -828,7 +828,7 @@ class ServerTests(Base):
     def test_page_has_no_inline_code_or_outside_files(self):
         page = (HERE.parent / "static" / "index.html").read_text()
         self.assertNotRegex(page, r"<style|style=|\son\w+=|https?://")
-        js = "".join((HERE.parent / "static" / n).read_text() for n in ("app.js", "markdown.js"))
+        js = "".join((HERE.parent / "static" / n).read_text() for n in ("app.js", "markdown.js", "world.js"))
         self.assertNotRegex(js, r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function")
 
     def test_bad_bodies(self):
@@ -902,6 +902,26 @@ class ServerTests(Base):
         self.assertNotIn(KEY.encode(), body)
         self.assertTrue(json.loads(body)["engines"][1]["key"])
         self.assertEqual(self.call("POST", "/api/key", {"engine": "claude", "key": KEY}, X_Daedalus_Key="x")[0], 403)
+
+    def test_team_and_looks(self):
+        (self.root / "core" / "agents").mkdir(parents=True)
+        (self.root / "me" / "agents").mkdir()
+        (self.root / "core" / "agents" / "reviewer.md").write_text("---\nname: reviewer\ndescription: Checks work. Use it last.\n---\n")
+        (self.root / "me" / "agents" / "a.md").write_text("---\nname: money-and-admin\ndescription: Bills.\n---\nname: not-this\n")
+        for n, text in enumerate(("", "---\nname: ../x\n---", "---\nname: reviewer\n---", "name: <b>\n")):
+            (self.root / "me" / "agents" / ("z%d.md" % n)).write_text(text)
+        got = json.loads(self.call("GET", "/api/team")[1])
+        self.assertEqual([(a["id"], a["name"], a["about"], a["yours"]) for a in got["agents"]], [("reviewer", "Reviewer", "Checks work.", False), ("money-and-admin", "Money and Admin", "Bills.", True)])
+        self.assertEqual(got["world"], "myth")
+        look = {"world": "space", "looks": {"space": {"reviewer": {"costume": "robot", "skin": 1, "hair": True, "colour": -1, "x": "y"}, "../a": {}}, "B": {}}}
+        self.assertEqual(self.call("POST", "/api/look", look)[0], 200)
+        got = json.loads(self.call("GET", "/api/team")[1])
+        self.assertEqual((got["world"], got["looks"]), ("space", {"space": {"reviewer": {"costume": "robot", "skin": 1}}}))
+        for bad in ({}, {"world": 1, "looks": {}}, {"world": "x", "looks": []}, {"world": "../x", "looks": {}}):
+            self.assertEqual(self.call("POST", "/api/look", bad)[0], 409, bad)
+        (self.root / "me" / "config" / "world.json").write_text("[")
+        self.assertEqual(json.loads(self.call("GET", "/api/team")[1])["looks"], {})
+        self.assertEqual(self.call("GET", "/api/team", X_Daedalus_Key="x")[0], 403)
 
     def test_setup_button(self):
         self.assertEqual(self.call("POST", "/api/setup")[0], 200)

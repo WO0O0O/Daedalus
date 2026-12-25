@@ -1,14 +1,14 @@
 // Drives the real page in Chrome against the stand-in, so it costs nothing.  node app/tests/page.mjs [folder for pictures]
 // Needs Node 22+ and Google Chrome (or CHROME=/path/to/chrome).
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url)), app = dirname(here), pictures = process.argv[2];
 const tmp = mkdtempSync(join(tmpdir(), "daedalus-page-"));
-mkdirSync(join(tmp, "d", "me"), { recursive: true });
+mkdirSync(join(tmp, "d", "me"), { recursive: true }); cpSync(join(app, "..", "core", "agents"), join(tmp, "d", "core", "agents"), { recursive: true });
 const py = `import sys; sys.path.insert(0, sys.argv[1]); import server; w = server.Server(server.App(sys.argv[2], {"claude": sys.argv[3], "chatgpt": None, "gemini": sys.argv[4]})); print(w.link, flush=True); w.serve_forever()`;
 let web;
 async function serve() {
@@ -105,9 +105,19 @@ try {
   await click("Use your own Google key"); await until(`document.querySelector("#dlg input")`); await ev(`document.querySelector("#dlg input").value="gm-test-0123456789abcdef"`); await click("Use this key");
   await until(`!document.querySelector(".gate")&&document.getElementById("pick").offsetParent&&document.getElementById("pick").textContent==="Gemini"`); await say("files"); await until(card);
   await ok("Gemini asks in the same way", `${card}.textContent.includes("Create me/a.md?")&&${card}.textContent.includes("Allow changes in me/ in this chat")`); await click("No"); await until(card); await click("No"); await until(card + `?.textContent.includes("app/x.py")`); await click("No"); await until(idle); await ok("and hears the same no", has("cancel cancel cancel"));
+  // the team view shows what is going on, and only that
+  await until(idle); await ev(`document.getElementById("team").click()`); const people = `[...document.querySelectorAll("#people .it")].map((b)=>b.textContent)`;
+  await until(people + `.length===3`); await ok("the team, and nobody is busy", people + `.join("|")==="ArchitectFree|ReviewerFree|GuideFree"&&document.getElementById("chat").offsetParent===null`); await sleep(400); await shot("team");
+  await ok("the picture is drawn", `(()=>{const c=document.getElementById("stage"),d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;const s=new Set();for(let i=0;i<d.length;i+=4001*4)s.add(d[i]+","+d[i+1]+","+d[i+2]);return c.width>500&&s.size>8})()`);
+  await click("Space crew"); await ev(`document.querySelector("[data-agent=reviewer]").click()`); await until(`document.querySelector("#person h2")`); await ev(`document.querySelector("#person [aria-label=Robot]").click()`); await ev(`document.querySelector("#person [aria-label='Main colour 3']").click()`); await sleep(300); await shot("team-space");
+  await ok("a costume and a colour are kept", `fetch("/api/team",{headers:{"X-Daedalus-Key":sessionStorage.getItem("key")}}).then((r)=>r.json()).then((t)=>t.world==="space"&&JSON.stringify(t.looks.space.reviewer)==='{"colour":2,"costume":"robot"}')`);
+  await click("Talk to the Reviewer"); await until(`!document.getElementById("chat").hidden&&document.getElementById("world").hidden`); await ok("talking to someone starts a chat", `document.getElementById("msg").value==="Ask the Reviewer to "`);
+  await until(`document.getElementById("pick").offsetParent`); await ev(`document.getElementById("pick").click()`); await item("Claude"); await until(`document.getElementById("pick").textContent.includes("Claude")||document.getElementById("pick").textContent==="Small 5"`); await until(home); await say("helper"); await until(card); await ev(`document.getElementById("team").click()`); await until(people + `.join("|").includes("ReviewerNeeds you: helper")`); await ok("the right agent puts a hand up", people + `[2]==="GuideFree"`); await sleep(2500); await shot("team-needs");
+  await ev(`document.querySelector("[data-agent=reviewer]").click()`); await click("Answer"); await until(card); await click("No"); await until(idle); await ok("and is free again after your answer", `document.getElementById("world").hidden`);
+  await click("Dark"); await ev(`document.getElementById("team").click()`); await click("Fantasy quest"); await size(390, 844); await ev(`document.body.classList.add("shut")`); await sleep(300); await ok("the team fits a phone", `document.documentElement.scrollWidth<=innerWidth&&document.getElementById("stage").getBoundingClientRect().right<=innerWidth`); await shot("team-phone"); await size(1440, 900); await ev(`document.body.classList.remove("shut")`); await click("New chat"); await until(home);
   // stop the app, start it again, and carry on an old chat
   web.kill(); await sleep(400); problems.length = 0; await cmd("Page.navigate", { url: "about:blank" }); await cmd("Page.navigate", { url: await serve() }); await until(`${rows}.length>0`);
-  await row("rich text"); await until(`document.querySelector(".a table")&&document.getElementById("pick").offsetParent`); const before = await ev(`document.querySelectorAll("#thread>*").length`);
+  await row("rich text"); await until(has("You said: hello") + "&&" + idle + `&&document.getElementById("pick").offsetParent`); await sleep(300); const before = await ev(`document.querySelectorAll("#thread>*").length`);
   await say("after the restart"); await until(has("You said: after the restart") + "&&" + idle); await ok("an old chat carries on, and keeps every old reply", `document.querySelector(".a table")&&document.querySelectorAll("#thread>*").length===${before + 2}&&document.querySelector("#thread").lastElementChild.textContent==="You said: after the restart"`);
   await click("Dark"); await ok("dark", `document.documentElement.dataset.theme==="dark"`); await shot("dark");
   await ok("no errors on the page " + problems.join(" | "), !problems.length);

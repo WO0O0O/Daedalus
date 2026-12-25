@@ -16,12 +16,14 @@ from urllib.parse import parse_qs, urlsplit
 import chat as shared
 import engines
 import shelf
+import team
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 # The only files that can be served. Nothing from a request is ever used as a path.
 FILES = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
-         "/markdown.js": ("markdown.js", "text/javascript"), "/icon.svg": ("icon.svg", "image/svg+xml"), "/icons.js": ("icons.js", "text/javascript")}
+         "/markdown.js": ("markdown.js", "text/javascript"), "/icon.svg": ("icon.svg", "image/svg+xml"), "/icons.js": ("icons.js", "text/javascript"),
+         "/world.js": ("world.js", "text/javascript")}
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -104,6 +106,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/api/status", "/api/models"):
             chat = app.shelf.get(q.get("chat", [""])[0])
             return self._reply(200, app.status(chat) if url.path == "/api/status" else app.engines.models((chat.engine, chat.model) if chat else None))
+        if url.path == "/api/team":
+            return self._reply(200, dict(team.load(app.root), agents=team.agents(app.root)))
         if url.path == "/api/events":
             after = q.get("after", ["0"])[0]
             return self._stream(q.get("chat", [""])[0], int(after) if re.fullmatch(r"\d{1,9}", after) else 0)
@@ -158,6 +162,9 @@ class Handler(BaseHTTPRequestHandler):
         app, path = self.server.app, self.path
         if path == "/api/new":
             return self._reply(200, {"ok": True, "chat": app.shelf.draft().id})
+        if path == "/api/look":
+            ok = team.save(app.root, body)
+            return self._reply(200 if ok else 409, {"ok": ok})
         if path == "/api/delete":       # by its name, so a chat that cannot be opened can still be deleted
             ok = isinstance(body.get("chat"), str) and app.shelf.delete(body["chat"])
             return self._reply(200 if ok else 409, {"ok": bool(ok)})

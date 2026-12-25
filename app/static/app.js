@@ -1,5 +1,6 @@
 import { icon } from "/icons.js";
 import { markdown } from "/markdown.js";
+import { COLOUR, COSTUMES, HAIR, SKIN, STATE_WORDS, WORLDS, figure, look as dress, stage } from "/world.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.flat().filter((k) => k != null)); return e; };
@@ -21,6 +22,7 @@ let chat = sessionStorage.getItem("chat") || "", chats = [], last = 0, busy = fa
 const texts = new Map(), asks = new Map(), typed = new Map();        // typed: what is still in the message box of each chat
 
 function show(id) {     // go to another chat. The one you leave carries on by itself
+  leave();
   if (id === chat) return;
   typed.set(chat, $("msg").value); follow(id);
   $("msg").value = typed.get(id) || ""; stream?.abort();
@@ -42,13 +44,14 @@ function drawList() {
     const words = c.state === "need" ? "needs you" : c.state === "busy" ? "working" : "";
     const go = button("it", [el("span", "", c.title), words ? el("i", c.state === "need" ? "dot" : "spin") : null], () => { if (small()) document.body.classList.add("shut"); show(c.id); });
     go.dataset.chat = c.id; go.setAttribute("aria-label", c.title + (words ? ", " + words : ""));
-    if (c.id === chat) go.setAttribute("aria-current", "page");
+    if (c.id === chat && $("world").hidden) go.setAttribute("aria-current", "page");
     const bin = button("ib bin", icon("x"), () => remove(c)); bin.setAttribute("aria-label", "Delete " + c.title);
     return el("div", "chatrow", go, bin);
   })]));
   if (at) document.querySelector(`[data-chat="${at}"]`)?.focus();
 }
 async function remove(c) {
+  leave();
   if (!await sure("Delete “" + c.title + "”? You cannot get it back.", "Keep it", "Delete")) return;
   const r = await post("delete", { chat: c.id });
   if (!r.ok) return void say("That chat was not deleted. Try again.");
@@ -57,7 +60,7 @@ async function remove(c) {
 function hear(now) {        // the server's list of chats has changed
   const waited = new Set(chats.filter((c) => c.state === "need").map((c) => c.id));
   for (const c of now) if (c.state === "need" && !waited.has(c.id) && c.id !== chat) tell("Needs you: " + c.title);
-  chats = now; drawList();
+  chats = now; drawList(); drawTeam();
 }
 
 const atEnd = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 90;
@@ -196,6 +199,61 @@ function questions(e) {
   return card;
 }
 
+// ---- your team, as people you can see. They only show what is going on in your chats
+const GUIDE = { id: "_guide", name: "Guide", about: "The AI that you talk to. It hands work to the others, and does small jobs itself." };
+let crew = null, scene = null, picked = null, every = false;
+function doing(id) {        // {state, chat}: what this agent does now, from the list of chats
+  const known = new Set(crew.agents.map((a) => a.id));
+  const mine = chats.filter((c) => c.state && (id === GUIDE.id ? !c.agents.some((a) => known.has(a)) : c.agents.includes(id)));
+  const c = mine.find((x) => x.state === "need") || mine[0];
+  return { state: !c ? "rest" : c.state === "need" ? "need" : "work", chat: c };
+}
+function lookOf(id) {
+  const own = crew.looks[crew.world]?.[id] || {}, set = Object.keys(COSTUMES).filter((k) => COSTUMES[k].world === crew.world);
+  const n = Math.max(0, [...crew.agents.filter((a) => !a.yours), GUIDE, ...crew.agents.filter((a) => a.yours)].findIndex((a) => a.id === id));
+  return { ...own, costume: COSTUMES[own.costume] ? own.costume : set[n % set.length] };
+}
+function portrait(choice, size, face) {
+  const c = el("canvas"), g = c.getContext("2d"), k = 2; c.width = c.height = size * k; c.style.width = c.style.height = size + "px";
+  const l = dress(choice); const z = (size * k) / (face ? 58 : 112); g.scale(z, z); g.translate(face ? 28 : 54, (face ? 92 : 107) * (l.size || 1)); figure(g, l, "rest", 1); return c;
+}
+function drawTeam() {
+  if ($("world").hidden || !crew) return;
+  const all = [...crew.agents.filter((a) => !a.yours), GUIDE, ...crew.agents.filter((a) => a.yours)], now = document.activeElement?.dataset?.agent;
+  scene.show(crew.world, all.map((a) => ({ id: a.id, name: a.name, look: dress(lookOf(a.id)), state: doing(a.id).state })), picked);
+  $("worlds").replaceChildren(...Object.entries(WORLDS).map(([w, name]) => { const b = button("", name, () => { crew.world = w; keepLooks(); }); b.setAttribute("aria-pressed", w === crew.world); return b; }));
+  $("people").replaceChildren(...all.map((a) => {
+    const d = doing(a.id), b = button("it", [portrait(lookOf(a.id), 44, true), el("span", "", a.name, el("small", "", STATE_WORDS[d.state] + (d.chat ? ": " + d.chat.title : ""))), d.state === "rest" ? null : el("i", d.state === "need" ? "dot" : "spin")], () => { picked = a.id; every = false; drawTeam(); });
+    b.dataset.agent = a.id; b.setAttribute("aria-pressed", a.id === picked); return b;
+  }));
+  if (now) document.querySelector(`[data-agent="${now}"]`)?.focus();
+  const a = all.find((x) => x.id === picked), d = a && doing(a.id);
+  if (!a) return void $("person").replaceChildren(el("p", "soft", "Choose someone to talk to them or change how they look."));
+  const own = lookOf(a.id), set = (more) => { const w = crew.looks[crew.world] ||= {}; w[a.id] = { ...w[a.id], ...more }; keepLooks(); };
+  const row = (title, list, key, now_) => el("div", "row", el("p", "sm soft", title), el("div", "dots", list.map((col, i) => { const b = button("sw", "", () => set({ [key]: i })); b.style.background = col; b.setAttribute("aria-label", title + " " + (i + 1)); b.setAttribute("aria-pressed", i === now_); return b; })));
+  const k = COSTUMES[own.costume], shown = Object.keys(COSTUMES).filter((x) => every || COSTUMES[x].world === crew.world || x === own.costume), at = document.activeElement?.getAttribute("aria-label");
+  $("person").replaceChildren(el("h2", "", a.name), el("p", "soft", a.about),
+    el("div", "go", d.chat ? button("b k", d.state === "need" ? "Answer" : "Open the chat", () => show(d.chat.id)) : button("b k", "Talk to the " + a.name, () => talk(a)), button("b", "Surprise me", () => set({ costume: Object.keys(COSTUMES)[Math.random() * Object.keys(COSTUMES).length | 0], skin: Math.random() * 5 | 0, hair: Math.random() * HAIR.length | 0, colour: Math.random() * COLOUR.length | 0 }))),
+    el("div", "row", el("p", "sm soft", "Costume"), el("div", "wear", shown.map((x) => { const b = button("", portrait({ costume: x }, 76), () => set({ costume: x, skin: undefined, hair: undefined, colour: undefined })); b.title = COSTUMES[x].name; b.setAttribute("aria-label", COSTUMES[x].name); b.setAttribute("aria-pressed", x === own.costume); return b; }), every ? null : button("b", "From every world", () => { every = true; drawTeam(); }))),
+    row("Main colour", COLOUR, "colour", own.colour ?? k.colour), row("Skin", SKIN, "skin", own.skin ?? k.skin), row("Hair", HAIR, "hair", own.hair ?? k.hair));
+  if (at) [...$("person").querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === at)?.focus();
+}
+async function keepLooks() { drawTeam(); const r = await post("look", { world: crew.world, looks: crew.looks }); if (!r.ok) $("legend").textContent = "That was not saved. Try again."; }
+async function talk(a) {
+  const r = await post("new", {}); if (!r.ok) return;
+  await arrive(r); $("msg").value = a === GUIDE ? "" : "Ask the " + a.name + " to "; refresh(); $("msg").focus();
+}
+async function visit() {
+  shutMenu(); shutSure(false);
+  let got; try { got = await (await fetch("/api/team", { headers })).json(); } catch { return tell("Daedalus is not answering."); }
+  crew = got; if (!WORLDS[crew.world]) crew.world = "myth";
+  document.body.classList.add("away"); if (small()) document.body.classList.add("shut");
+  $("world").hidden = false; $("team").setAttribute("aria-current", "page"); drawList();
+  scene ||= stage($("stage"), (id) => { picked = id; every = false; drawTeam(); $("person").scrollIntoView({ block: "nearest" }); });
+  drawTeam(); scene.play(true);
+}
+function leave() { if ($("world").hidden) return; $("world").hidden = true; document.body.classList.remove("away"); $("team").removeAttribute("aria-current"); scene?.play(false); drawList(); }
+
 // ---- which AI and which model
 let ais = [], ai = null, model = null;
 const lists = new Map();
@@ -304,7 +362,7 @@ async function start() {
   $("sugg").replaceChildren();
   refresh();
   if (!setUp) { $("sugg").hidden = false; $("sugg").append(button("b k", "Set up my team", () => post("setup", {}))); }
-  if (!small() && !$("dlg").open) $("msg").focus();
+  if (!small() && !$("dlg").open && !document.querySelector(".sure") && $("world").hidden) $("msg").focus();
   if (!lists.has(ai.id)) models().catch(() => {});
 }
 
@@ -372,6 +430,7 @@ dark.onchange = () => look(localStorage.getItem("look") || "System");
 look(localStorage.getItem("look") || "System");
 
 $("mark").append(icon("mark"), "Daedalus"); $("new").append(icon("edit"), el("span", "", "New chat"));
+$("team").append(icon("team"), el("span", "", "Your team")); $("team").onclick = visit;
 $("close").append(icon("side")); $("open").append(icon("side"));
 if (small()) document.body.classList.add("shut");
 refresh(); listen(); if (chat) start();       // with no chat yet, the server names one and we start then

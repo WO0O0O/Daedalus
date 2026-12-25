@@ -29,9 +29,12 @@ New here? Choose **Set up my team**. It asks a few questions and builds nothing 
 - Questions and approvals appear as cards. Nothing on a card happens until you choose.
 - Some cards also offer to allow the same thing for the rest of the chat. It lasts until you stop the app at most, and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
+- **Your team** shows your agents as small paper people in one of three worlds: Greek myths, a fantasy quest or a space crew. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, or change their costume and colours. The same facts are in words below the picture.
 - Light, dark or the same as your computer.
 
-Not here yet: adding files, and pages for your team and files.
+The team view shows an agent as working when the AI tool or the reply names it. When nobody is named, the work belongs to the Guide, the AI that you talk to.
+
+Not here yet: adding files, and a page for your files.
 
 ## Your data and safety
 
@@ -53,6 +56,7 @@ Not here yet: adding files, and pages for your team and files.
 | `engines.py` | Which tools are installed, the choice you made, and keys in memory |
 | `chat.py` | One chat with any tool: events, approvals, stopping |
 | `claude.py`, `codex.py`, `acp.py` | One file for each way of talking: Claude Code, Codex's app-server, and the Agent Client Protocol for Gemini. `rpc.py` is shared by the last two |
+| `team.py`, `static/world.js` | The team view: who is on the team, how they look, and the drawing. All drawn by code, no pictures |
 | `shelf.py` | All chats: open, saved, opened again, deleted |
 | `describe.py` | Plain words and exact text for the approval cards |
 | `server.py` | The local web server and its checks |

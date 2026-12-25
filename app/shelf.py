@@ -29,7 +29,10 @@ class Shelf:
         try:
             files = [p for p in self.folder.glob("*.json") if ID.fullmatch(p.stem) and not p.is_symlink()]
             for p in self.folder.glob("*.new"):     # left by a crash in the middle of a save
-                p.unlink()
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
         except OSError:
             files = []
         for p in files:
@@ -38,7 +41,7 @@ class Shelf:
                     about = self._about(json.loads(f.readline(100000)))
                 if about:
                     self.info[p.stem] = about
-            except (OSError, ValueError, RecursionError):
+            except (OSError, ValueError, RecursionError, OverflowError):
                 pass        # not one of ours, or damaged: leave it alone
 
     def _about(self, d):
@@ -123,7 +126,10 @@ class Shelf:
                     (self.folder / (chat_id + end)).unlink()
                 except FileNotFoundError:
                     pass
-                except OSError:
+                except OSError:     # still there: show it again
+                    self.gone.discard(chat_id)
+                    if known:
+                        self.info[chat_id] = known
                     return False
             self.info.pop(chat_id, None)
         return True

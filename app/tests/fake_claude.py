@@ -106,6 +106,10 @@ while True:
     elif t.startswith("crash"):
         sys.stderr.write("it broke\n")
         sys.exit(3)
+    elif t.startswith("helper"):
+        use("Task", {"subagent_type": "reviewer", "prompt": "p"}, "h1")
+        ask("Write", {"file_path": "me/budget.md", "content": "# Budget\n"}, EDITS)
+        done()
     elif t.startswith("agent"):
         use("Task", {"subagent_type": "money-and-admin", "prompt": "p"}, "a1")
         use("Read", {"file_path": "me/profile.md"}, "a2", parent="a1")
