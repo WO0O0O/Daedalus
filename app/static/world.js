@@ -24,7 +24,7 @@ export const COSTUMES = {
 export const STATE_WORDS = { work: "Working", need: "Needs you", rest: "Free" };
 // who wears what until you change it
 const USUAL = { architect: "builder", reviewer: "wisdom", _guide: "messenger", "chief-of-staff": "thunder", "home-and-travel": "hearth", "hobbies-and-wellbeing": "hunter", "money-and-admin": "sea", "learning-tutor": "oracle", writer: "poet", "career-coach": "hero", marketer: "gorgon", "web-designer": "thread", "software-engineer": "forge", "project-builder": "bull", "data-science": "oracle", "research-analyst": "wisdom", "investing-analyst": "sea" };
-export const usual = (id) => USUAL[id] || Object.keys(COSTUMES)[[...id].reduce((n, x) => (n * 31 + x.charCodeAt(0)) >>> 0, 7) % Object.keys(COSTUMES).length];
+export const usual = (id) => Object.hasOwn(USUAL, id) ? USUAL[id] : Object.keys(COSTUMES)[[...id].reduce((n, x) => (n * 31 + x.charCodeAt(0)) >>> 0, 7) % Object.keys(COSTUMES).length];
 export function look(choice) {      // a saved choice, made safe and complete
   const id = Object.hasOwn(COSTUMES, choice?.costume || "") ? choice.costume : "builder", k = COSTUMES[id], pick = (list, n, d) => list[Number.isInteger(n) && list[n] ? n : d];
   return { ...k, id, skin: pick(SKIN, choice?.skin, k.skin), hair: pick(HAIR, choice?.hair, k.hair), top: pick(COLOUR, choice?.colour, k.colour) };
@@ -135,8 +135,9 @@ export function portrait(l, size, face) {
 }
 
 // ---- the courtyard. People move on a floor of 1200 by 600; the picture is 480 by 240
-export const W = 1200, H = 600, ROOM = 12;     // ROOM: how many people fit in the picture
-const PW = 480, PH = 240, Z = PW / W, LAND = 132;
+const W = 1200, H = 600;
+export const ROOM = 12;     // ROOM: how many people fit in the picture
+const PW = 480, PH = 240, Z = PW / W;
 const SPOTS = [[190, 425], [430, 405], [770, 405], [1010, 425], [310, 525], [890, 525], [600, 415], [600, 550], [90, 535], [1110, 535], [480, 565], [730, 565]];
 let yard = null;
 function courtyard() {
@@ -223,12 +224,11 @@ export function stage(canvas, onPick) {
   const hit = (e) => { const r = canvas.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H; return people.filter((q) => { const a = at.get(q.id); return a && Math.abs(a.x - x) < 30 && y < a.y + 34 && y > a.y - 112; }).sort((a, b) => at.get(b.id).y - at.get(a.id).y)[0]; };
   canvas.onclick = (e) => { const q = hit(e); if (q) onPick(q.id); };
   canvas.onpointermove = (e) => { canvas.style.cursor = hit(e) ? "pointer" : ""; };
-  const now = () => { if (still.matches && on) { move(1); paint(1); } };
+  const now = () => { if (was && !canvas.isConnected) return void removeEventListener("resize", now); was = canvas.isConnected; if (still.matches && on) { move(1); paint(1); } }; let was = false;
   addEventListener("resize", now); still.onchange = () => { if (on) requestAnimationFrame(frame); };
   return {
     show(list, pick) { people = list.slice(0, ROOM); chosen = pick; now(); },
     play(yes) { if (yes === on) return; on = yes; if (on) { last = performance.now(); move(0.01); paint(clock); requestAnimationFrame(frame); } },
-    where: (id) => at.get(id),
   };
 }
 /** The new team, side by side in the courtyard. */

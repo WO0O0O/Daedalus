@@ -58,9 +58,11 @@ function boat(g, f) {
 const WING = [[[2, -1], [4, -3], [7, -6], [10, -9], [13, -11], [17, -13], [22, -13]], [[2, -1], [5, -2], [8, -3], [11, -4], [14, -5], [19, -4], [24, -1]], [[2, 0], [4, 2], [7, 4], [10, 6], [12, 8], [14, 10], [15, 13]]];
 const MAN = ["....hhhh......", "...hhhhhh.....", "...uuuuuuu....", "...hhsssss....", "...hhsskss....", "...bbsssss....", "....bbbbbs....", "....bbbbb.....", "...ttttttl....", "..atttttttaa..", "..a.tttttl.aas", ".aa.ttttll....", ".s..ggggg.....", "....tttttl....", "....ttttttl...", "....ttttttl...", "....aa..aaa...", "....aa...aa...", "...aa.....aa..", "...kk.....kkk.", "..kk.......kk."];
 const DYE = { h: "#4a2b2f", b: "#5b3532", u: "#3f8fa0", s: "#f0b68c", k: "#3a2349", t: "#e9d3b0", l: "#fff6dc", a: "#d99a78", g: "#a8643c" };
-function flyer(g, f, tall) {
-  const x = Math.round(((f * 0.45) % (W + 90)) - 40), y0 = tall ? 92 : 62, sway = (n) => Math.sin(n * 0.042) * 7, y = Math.round(y0 + sway(f)), k = [0, 1, 2, 1][((f / 5) | 0) % 4], P = (a, b, col) => { g.fillStyle = col; g.fillRect(x + a, y + b, 1, 1); };
-  for (let i = 0; i < 150 && x - 9 - i >= 0; i++) P(-9 - i, Math.round(4 + sway(f - i / 0.45) - sway(f) + Math.sin(i * 0.11 - f * 0.07) * Math.min(4, i * 0.05)), i % 9 === 8 && i > 60 ? "#8a2f45" : "#e5484d");
+/** How high Daedalus flies at x. He glides down past the sun, clear of the words on the right: sooner in a narrow window. */
+export const flight = (x, tall, narrow) => { const k = Math.max(0, Math.min(1, (x - (narrow ? 50 : 112)) / 80)); return tall ? 92 : 62 + 58 * k * k * (3 - 2 * k); };
+function flyer(g, f, tall, narrow) {
+  const x = Math.round(((f * 0.45) % (W + 90)) - 40), sway = (n) => Math.sin(n * 0.042) * (tall ? 7 : 5), high = (at, n) => flight(at, tall, narrow) + sway(n), y = Math.round(high(x, f)), k = [0, 1, 2, 1][((f / 5) | 0) % 4], P = (a, b, col) => { g.fillStyle = col; g.fillRect(x + a, y + b, 1, 1); };
+  for (let i = 0; i < 150 && x - 9 - i >= 0; i++) P(-9 - i, Math.round(4 + high(x - 9 - i, f - i / 0.45) - high(x, f) + Math.sin(i * 0.11 - f * 0.07) * Math.min(4, i * 0.05)), i % 9 === 8 && i > 60 ? "#8a2f45" : "#e5484d");
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
     const [a, b] = WING[k][i], [c, d] = WING[k][i + 1], len = Math.round((k === 2 ? 7 : 9) * (1 - Math.abs(i / 6 - 0.35) * 0.7));
     for (let q = a; q <= c; q++) for (let l = 0, yy = Math.round(b + ((d - b) * (q - a)) / (c - a)); l < len; l++) if (l <= len - 3 || q % 3) P(s * (q + 3) - (l >> 2), yy + l - 1, l === 0 ? "#e0a24e" : l < 3 ? (s > 0 ? "#fff6dc" : "#f2d5ae") : q % 3 === 1 ? "#a8728a" : s > 0 ? "#f7dcb0" : "#d6a596");
@@ -72,7 +74,7 @@ export function opening(canvas) {
   film(canvas, (f) => {
     g.drawImage(back, 0, 0);
     for (let i = 0; i < 4; i++) { const x = 196 + i * 8 - ((f * 0.07) % 50 | 0), y = 106 + ((i * 4) % 9) + (i & 1) * 5, u = ((f / 8 + i) | 0) % 2; g.fillStyle = INK; g.fillRect(x, y, 1, 1); for (const a of [-2, -1, 1, 2]) g.fillRect(x + a, y - u, 1, 1); }
-    sea(g, img, f); boat(g, f); flyer(g, f, canvas.clientWidth < canvas.clientHeight); g.drawImage(front, 0, 0);
+    sea(g, img, f); boat(g, f); flyer(g, f, canvas.clientWidth < canvas.clientHeight, canvas.clientWidth < 1300); g.drawImage(front, 0, 0);
     const h = 9 + ((f >> 2) % 3); g.fillStyle = "#fff1b8"; g.fillRect(62, 105 - h + 5, 2, h);
   });
 }

@@ -18,14 +18,14 @@ async function post(path, body) {
   try { return await fetch("/api/" + path, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ chat, ...body }) }); } catch { return { ok: false, status: 0 }; }
 }
 
-const arrive = async (r) => show((await r.json()).chat);
+const arrive = async (r, mine = going) => { const id = (await r.json()).chat, late = mine !== going; show(id, late); return late; };      // late: you have opened something else since
 
 // ---- state, rebuilt from the server's events, so a reload loses nothing
 let chat = sessionStorage.getItem("chat") || "", chats = [], last = 0, busy = false, ready = false, setUp = true, steps = null, live = null;
 const texts = new Map(), asks = new Map(), typed = new Map();        // typed: what is still in the message box of each chat
 
-function show(id) {     // go to another chat. The one you leave carries on by itself
-  leave();
+function show(id, stay) {     // go to another chat. The one you leave carries on by itself. stay: keep the view that is open
+  if (!stay) leave();
   if (id === chat) return;
   typed.set(chat, $("msg").value); follow(id);
   $("msg").value = typed.get(id) || ""; stream?.abort();
@@ -248,15 +248,17 @@ async function talk(a) {
 }
 async function visit() {
   if (document.body.classList.contains("touring")) leaveTour();
-  shutMenu(); shutSure(false); hush();
-  let got; try { got = await (await fetch("/api/team", { headers })).json(); } catch { return tell("Daedalus is not answering."); }
+  shutMenu(); shutSure(false); hush(); const mine = ++going;
+  await saving; let got; try { got = await (await fetch("/api/team", { headers })).json(); } catch { return tell("Daedalus is not answering."); }
+  if (mine !== going) return;       // you have chosen something else since
   crew = got;
   document.body.classList.add("away"); if (small()) document.body.classList.add("shut");
   $("world").hidden = false; $("team").setAttribute("aria-current", "page"); drawList();
   scene ||= stage($("stage"), (id) => { picked = id; drawTeam(); $("person").scrollIntoView({ block: "nearest" }); });
   drawTeam(); scene.play(true);
 }
-function leave() { if (document.body.classList.contains("touring")) leaveTour(); if ($("world").hidden) return; $("world").hidden = true; document.body.classList.remove("away"); $("team").removeAttribute("aria-current"); scene?.play(false); drawList(); }
+let going = 0;      // counts every change of view, so that a slow answer never opens an old one
+function leave() { going++; if (document.body.classList.contains("touring")) leaveTour(); if ($("world").hidden) return; $("world").hidden = true; document.body.classList.remove("away"); $("team").removeAttribute("aria-current"); scene?.play(false); drawList(); }
 
 // ---- speaking instead of typing
 let quiet = null;       // stops the microphone that is on
@@ -289,8 +291,9 @@ async function greet() {
 }
 /** The little guide. fresh: straight after setup, so it ends with the offer to get to know them. */
 async function tour(people, fresh = false) {
-  leave(); hush(); shutMenu(); shutSure(false); if (small()) document.body.classList.add("shut");
+  leave(); hush(); shutMenu(); shutSure(false); if (small()) document.body.classList.add("shut"); const mine = going;
   if (!people) { try { people = (await (await fetch("/api/team", { headers })).json()).agents.filter((a) => a.yours).map((a) => a.id); } catch { people = []; } }
+  if (mine !== going) return;
   greeting = true; $("chat").hidden = true; $("welcome").hidden = false; document.body.classList.add("touring");
   const end = async () => { greeting = false; document.body.classList.remove("touring"); $("welcome").hidden = true; $("welcome").onkeydown = null; $("welcome").replaceChildren(); $("chat").hidden = false; await start(); };
   const stop = guide($("welcome"), { el, button, icon, people, fresh, wears: usual, ai: ai?.maker || "the AI company you chose",
@@ -464,7 +467,9 @@ $("box").onsubmit = async (e) => {
 $("pick").onclick = openMenu;
 $("dlg").onclick = (e) => { if (e.target === $("dlg")) $("dlg").close(); };
 $("new").onclick = async () => {
-  const r = await post("new", {}); if (r.ok) await arrive(r); if (small()) document.body.classList.add("shut"); $("msg").focus();
+  leave(); const mine = going, r = await post("new", {});
+  if (r.ok ? await arrive(r, mine) : mine !== going) return;
+  if (small()) document.body.classList.add("shut"); $("msg").focus();
 };
 $("close").onclick = $("veil").onclick = () => document.body.classList.add("shut");
 $("open").onclick = () => document.body.classList.remove("shut");

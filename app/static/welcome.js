@@ -17,7 +17,7 @@ export async function welcome(root, kit) {
   function page(title, lead, body, { next = "Next", go, back = true, extra, top } = {}) {
     kit.hush();     // a microphone never outlives the page it belongs to
     const on = button("b k", next, async () => { on.disabled = true; try { if (go) await go(); else move(1); } finally { on.disabled = false; } });
-    const bar = el("div", "steps", ...Array.from({ length: STEPS }, (_, i) => el("i", i < step ? "on" : ""))), path = step > STEPS ? null : el("div", "", el("p", "sm soft", `Step ${step} of ${STEPS}`), bar); bar.setAttribute("aria-hidden", "true");
+    const bar = el("div", "progress", ...Array.from({ length: STEPS }, (_, i) => el("i", i < step ? "on" : ""))), path = step > STEPS ? null : el("div", "", el("p", "sm soft", `Step ${step} of ${STEPS}`), bar); bar.setAttribute("aria-hidden", "true");
     root.replaceChildren(el("div", "welcome", path, top || null, el("h2", "", title), lead ? el("p", "lead", lead) : null, ...body,
       el("div", "go", back ? button("b", "Back", () => move(-1)) : null, extra || null, on)));
     root.scrollTop = 0; const h = root.querySelector("h2"); h.tabIndex = -1; h.focus();

@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { inflateSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -43,6 +44,21 @@ const say = (t) => ev(`(()=>{const m=document.getElementById("msg");m.value=${JS
 const click = (t) => until(`(()=>{const b=[...document.querySelectorAll("button")].filter(b=>b.offsetParent&&!b.disabled&&b.textContent.trim()===${JSON.stringify(t)}).pop();b?.click();return !!b})()`);
 const has = (t) => `document.querySelector("#thread").textContent.includes(${JSON.stringify(t)})`;
 const idle = `!document.querySelector(".live")`, card = `document.querySelector(".ask")`;
+/** The weakest contrast between some words and the picture behind them. The words are hidden first; the 3% worst dots are left out. */
+async function contrast(sel) {
+  const boxes = await ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})];const b=e.map((x)=>{const r=document.createRange();r.selectNodeContents(x);const q=r.getBoundingClientRect();return[q.x,q.y,q.width,q.height]});return b})()`);
+  const light = (r, g, b) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }, ink = light(0xfd, 0xec, 0xcb); let worst = 99;
+  await ev(`document.querySelector(".sign").hidden=true`);
+  for (const [x, y, width, height] of boxes) {
+    const png = Buffer.from((await cmd("Page.captureScreenshot", { clip: { x, y, width, height, scale: 1 } })).result.data, "base64"), w = png.readUInt32BE(16), h = png.readUInt32BE(20), n = png[25] === 6 ? 4 : 3, parts = [];
+    for (let i = 8; i < png.length; i += 12 + png.readUInt32BE(i)) if (png.toString("latin1", i + 4, i + 8) === "IDAT") parts.push(png.subarray(i + 8, i + 8 + png.readUInt32BE(i)));
+    const raw = inflateSync(Buffer.concat(parts)), row = w * n, out = Buffer.alloc(row * h), all = [];
+    for (let j = 0; j < h; j++) for (let i = 0; i < row; i++) { const a = i >= n ? out[j * row + i - n] : 0, b = j ? out[(j - 1) * row + i] : 0, c = i >= n && j ? out[(j - 1) * row + i - n] : 0, p = a + b - c, t = raw[j * (row + 1)]; const near = Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c) ? a : Math.abs(p - b) <= Math.abs(p - c) ? b : c; out[j * row + i] = raw[j * (row + 1) + 1 + i] + [0, a, b, (a + b) >> 1, near][t]; }
+    for (let i = 0; i < out.length; i += n) all.push((ink + 0.05) / (light(out[i], out[i + 1], out[i + 2]) + 0.05));
+    worst = Math.min(worst, all.sort((a, b) => a - b)[(all.length * 0.03) | 0]);
+  }
+  await ev(`document.querySelector(".sign").hidden=false`); return worst;
+}
 async function shot(name) { if (pictures) { mkdirSync(pictures, { recursive: true }); writeFileSync(join(pictures, name + ".png"), Buffer.from((await cmd("Page.captureScreenshot")).result.data, "base64")); } }
 
 // [what the reply says, what must be shown, how many links]
@@ -66,6 +82,8 @@ try {
   await ok("the scene is drawn", seen(".sky") + ">25");
   await cmd("Performance.enable"); const load = async () => Object.fromEntries((await cmd("Performance.getMetrics")).result.metrics.map((m) => [m.name, m.value])).TaskDuration, l0 = await load(); await sleep(2000); const used = Math.round((await load() - l0) / 2 * 100); await ok("the scene leaves the computer room to breathe (" + used + "% of one thread)", used < 45);
   await size(390, 844); await sleep(500); await ok("the welcome fits a phone", `document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll(".sign button")].every((b)=>b.getBoundingClientRect().bottom<innerHeight&&b.getBoundingClientRect().right<=innerWidth)`); await shot("w0-phone"); await size(1440, 900);
+  for (const [w, h] of [[1440, 900], [1440, 770], [1280, 650], [1920, 950], [1024, 700], [768, 1024], [390, 844]]) { await size(w, h); await sleep(250); const got = await contrast(".sign h2+p,.sign .sm"); await ok(`the opening words can be read at ${w} by ${h} (${got.toFixed(1)} to 1)`, got >= 4.5); await shot(`w0-${w}x${h}`); }
+  await size(1440, 900); await ok("and Daedalus flies below them", `import("/scene.js").then((m)=>[...Array(160)].every((_,i)=>m.flight(200+i)-20>=98&&m.flight(138+i,false,true)-20>=98))`);
   // someone who asked their computer for less motion gets a still picture
   await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await cmd("Page.reload"); await sleep(400); await until(q("Daedalus")); await sleep(500);
   const still = `document.querySelector(".sky").toDataURL()`, one = await ev(still); await sleep(400); await ok("with less motion the scene is drawn once and stays still", `${seen(".sky")}>25&&${still}===${JSON.stringify(one)}`); await shot("w0-still");
@@ -146,6 +164,8 @@ try {
   await ev(`document.getElementById("how").click()`); await until(q("Just say what you need")); for (const h of ["They ask first", "See who is doing what", "Ask for more than one thing", "Keep your secrets", "Now try one"]) { await press("Next"); await until(q(h)); } await ev(`document.querySelector(".ideas .idea").click()`); await until(home); await sleep(400); await ok("an idea lands under what was typed, not sent", `/^my long message\\n\\n.{10}/.test(document.getElementById("msg").value)&&!document.querySelector("#thread").children.length`); await ev(`(()=>{const m=document.getElementById("msg");m.value="";m.oninput()})()`);
   await ev(`document.getElementById("how").click()`); await until(q("Just say what you need")); await ev(`document.querySelector(".chatrow .it").click()`); await until(`document.getElementById("welcome").hidden&&document.querySelectorAll("#thread>*").length>0`); await ok("choosing a chat leaves the guide", `!document.body.classList.contains("touring")`);
   // the team view shows what is going on, and only that
+  await ok("an odd name still gets a costume", `import("/world.js").then((w)=>["constructor","toString","x"].every((n)=>Object.hasOwn(w.COSTUMES,w.usual(n))))`);
+  await ok("a look from an older version is kept", `fetch("/api/look",{method:"POST",headers:{"X-Daedalus-Key":sessionStorage.getItem("key"),"Content-Type":"application/json"},body:JSON.stringify({world:"quest",looks:{myth:{reviewer:{costume:"mage",colour:2}}}})}).then((r)=>r.ok)`);
   await until(idle); await ev(`document.getElementById("team").click()`); await until(`document.body.classList.contains("away")`); const people = `[...document.querySelectorAll("#people .it")].map((b)=>b.textContent)`;
   await until(people + `.length===3`); await ok("the team, and nobody is busy", people + `.join("|")==="ArchitectFree|ReviewerFree|GuideFree"&&document.getElementById("chat").offsetParent===null`); await sleep(400); await shot("team");
   await ok("the picture is drawn", `(()=>{const c=document.getElementById("stage"),d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;const s=new Set();for(let i=0;i<d.length;i+=4001*4)s.add(d[i]+","+d[i+1]+","+d[i+2]);return c.width>500&&s.size>8})()`);
@@ -165,6 +185,10 @@ try {
   web.kill(); await sleep(400); problems.length = 0; await cmd("Page.navigate", { url: "about:blank" }); await cmd("Page.navigate", { url: await serve() }); await until(`${rows}.length>0`);
   await row("rich text"); await until(has("You said: hello") + "&&" + idle + `&&document.getElementById("pick").offsetParent`); await sleep(300); const before = await ev(`document.querySelectorAll("#thread>*").length`);
   await say("after the restart"); await until(has("You said: after the restart") + "&&" + idle); await ok("an old chat carries on, and keeps every old reply", `document.querySelector(".a table")&&document.querySelectorAll("#thread>*").length===${before + 2}&&document.querySelector("#thread").lastElementChild.textContent==="You said: after the restart"`);
+  await click("Light"); await ok("the line of steps stands in the same column as the reply", `(()=>{const e=document.querySelector("#thread .steps"),a=document.querySelector("#thread .a");return !!e&&!!a&&Math.abs(e.getBoundingClientRect().left-a.getBoundingClientRect().left)<2})()`); await shot("light");
+  await ev(`document.querySelector("#thread .steps").open=true`); await ok("and opens downwards", `(()=>{const e=document.querySelector("#thread .steps");return e.querySelector("ul").getBoundingClientRect().top>=e.querySelector("summary").getBoundingClientRect().bottom-1})()`); await shot("light-steps"); await ev(`document.querySelector("#thread .steps").open=false`);
+  await ev(`document.getElementById("how").click()`); await until(q("Just say what you need")); await press("Next"); await until(q("They ask first")); await shot("light-guide"); await press("Skip the guide"); await until(`document.getElementById("welcome").hidden`);
+  await ev(`document.getElementById("team").click()`); await until(`document.body.classList.contains("away")`); await sleep(300); await shot("light-team"); await ev(`document.querySelector(".chatrow .it").click()`); await until(`document.getElementById("world").hidden`);
   await click("Dark"); await ok("dark", `document.documentElement.dataset.theme==="dark"`); await shot("dark");
   await ok("no errors on the page " + problems.join(" | "), !problems.length);
 } catch (e) { failed++; console.log("FAIL  " + e.message); await shot("failed"); }
