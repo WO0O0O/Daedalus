@@ -44,11 +44,11 @@ const say = (t) => ev(`(()=>{const m=document.getElementById("msg");m.value=${JS
 const click = (t) => until(`(()=>{const b=[...document.querySelectorAll("button")].filter(b=>b.offsetParent&&!b.disabled&&b.textContent.trim()===${JSON.stringify(t)}).pop();b?.click();return !!b})()`);
 const has = (t) => `document.querySelector("#thread").textContent.includes(${JSON.stringify(t)})`;
 const idle = `!document.querySelector(".live")`, card = `document.querySelector(".ask")`;
-/** The weakest contrast between some words and the picture behind them. The words are hidden first; the 3% worst dots are left out. */
+/** The weakest contrast between some words and the picture behind them. The letters are made clear first, and what lies behind them stays; the 3% worst dots are left out. */
 async function contrast(sel) {
   const boxes = await ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})];const b=e.map((x)=>{const r=document.createRange();r.selectNodeContents(x);const q=r.getBoundingClientRect();return[q.x,q.y,q.width,q.height]});return b})()`);
   const light = (r, g, b) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }, ink = light(0xfd, 0xec, 0xcb); let worst = 99;
-  await ev(`document.querySelector(".sign").hidden=true`);
+  const letters = (css) => ev(`document.querySelectorAll(".sign h2,.sign p").forEach((e)=>{e.style.color="${css}"})`); await letters("transparent");
   for (const [x, y, width, height] of boxes) {
     const png = Buffer.from((await cmd("Page.captureScreenshot", { clip: { x, y, width, height, scale: 1 } })).result.data, "base64"), w = png.readUInt32BE(16), h = png.readUInt32BE(20), n = png[25] === 6 ? 4 : 3, parts = [];
     for (let i = 8; i < png.length; i += 12 + png.readUInt32BE(i)) if (png.toString("latin1", i + 4, i + 8) === "IDAT") parts.push(png.subarray(i + 8, i + 8 + png.readUInt32BE(i)));
@@ -57,7 +57,7 @@ async function contrast(sel) {
     for (let i = 0; i < out.length; i += n) all.push((ink + 0.05) / (light(out[i], out[i + 1], out[i + 2]) + 0.05));
     worst = Math.min(worst, all.sort((a, b) => a - b)[(all.length * 0.03) | 0]);
   }
-  await ev(`document.querySelector(".sign").hidden=false`); return worst;
+  await letters(""); return worst;
 }
 async function shot(name) { if (pictures) { mkdirSync(pictures, { recursive: true }); writeFileSync(join(pictures, name + ".png"), Buffer.from((await cmd("Page.captureScreenshot")).result.data, "base64")); } }
 

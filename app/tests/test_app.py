@@ -952,7 +952,7 @@ class ServerTests(Base):
         self.assertEqual(self.call("POST", "/api/answer", {"id": ask["id"], "choice": "allow"})[0], 200)
         self.assertEqual(self.call("POST", "/api/answer", {"id": ask["id"], "choice": "allow"})[0], 409)
         first = self.lines("done")
-        self.assertEqual(first, self.lines("done"))       # a reload gets the same again
+        self.assertEqual([e for e in first if e["type"] != "delta"], self.lines("done"))       # a reload gets the same again, with the live pieces folded into the finished text
         chat = self.chat
         later = self.lines("done", "/api/events?chat=%s&after=%d" % (chat, first[-2]["n"]))
         self.assertEqual([e["type"] for e in later], ["done"])

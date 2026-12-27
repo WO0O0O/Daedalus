@@ -172,9 +172,9 @@ dialog ol{padding-left:22px;margin-top:16px;font-size:15px}dialog ol li{display:
 
 /* the opening scene and the guide */
 #welcome:has(.open){padding:0;overflow:hidden auto}
-.open{position:relative;height:100%;min-height:440px;overflow:hidden;background:#1b1838}.sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;image-rendering:pixelated}.open::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 62% 74% at 82% 10%,rgba(24,18,48,.82) 45%,transparent)}
+.open{position:relative;height:100%;min-height:440px;overflow:hidden;background:#1b1838}.sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;image-rendering:pixelated}
 .sign{position:relative;z-index:1;margin-left:auto;max-width:640px;padding:max(48px,9vh) 7vw 0;color:#fdeccb}
-.sign h2{font:400 clamp(46px,6vw,88px)/1 "Iowan Old Style",Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif;letter-spacing:-.01em;outline:0}.sign h2+p{font-size:18px;line-height:1.5;margin-top:14px;max-width:32ch}
+.sign::before{content:"";position:absolute;z-index:-1;inset:-90px -90px -36px 4px;background:rgba(27,18,50,.76);filter:blur(34px);pointer-events:none}.sign h2{font:400 clamp(46px,6vw,88px)/1 "Iowan Old Style",Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif;letter-spacing:-.01em;outline:0}.sign h2+p{font-size:18px;line-height:1.5;margin-top:14px;max-width:32ch}
 .sign .go{display:flex;gap:10px;margin:22px 0 12px}.sign .b{height:46px;padding:0 22px;border-radius:23px;font-size:16px}
 .b.big{background:#fdeccb;color:#241a3a;border-color:transparent}.b.big:hover{background:#fff}.b.glass{color:#fdeccb;background:rgba(27,24,56,.55);border-color:rgba(253,236,203,.4)}.b.glass:hover{background:rgba(27,24,56,.85)}.sign :focus-visible{outline-color:#fdeccb}
 .welcome{padding-top:min(6vh,44px)}.progress{display:flex;gap:6px;margin:10px 0 30px}.progress i{flex:1;height:3px;border-radius:2px;background:var(--on)}.progress .on{background:var(--dot)}
@@ -184,4 +184,4 @@ dialog ol{padding-left:22px;margin-top:16px;font-size:15px}dialog ol li{display:
 .demo.rows{padding:0;background:var(--box);overflow:hidden}.demorow{display:flex;align-items:center;gap:12px;padding:16px 20px}.demorow+.demorow{border-top:1px solid var(--line)}.demorow span{flex:1}.demorow small{display:block;color:var(--soft);font-size:15px}
 .ideas{display:grid;gap:8px}.idea{display:flex;align-items:center;gap:14px;width:100%;border:1px solid var(--ring);border-radius:16px;padding:9px 16px 9px 10px}.idea:hover{background:var(--hover)}.idea canvas{flex:none;border-radius:50%;background:var(--face)}
 .touring .bar h1,.touring .gate{display:none!important}
-@media(max-width:760px){.sign{padding:44px 24px 0;margin:0}.open::after{background:linear-gradient(rgba(24,18,48,.72) 24%,transparent 46%)}.demo{padding:24px 14px}.tour .lead{font-size:16px}}
+@media(max-width:760px){.sign{padding:44px 24px 0;margin:0}.sign::before{inset:-90px -90px -30px}.demo{padding:24px 14px}.tour .lead{font-size:16px}}
