@@ -19,7 +19,7 @@ from describe import private_files
 
 BOX = "me/files"
 SIZE_MAX, SHOWN, TEXT_MAX, INSIDE = 25_000_000, 500, 400_000, 40_000      # INSIDE: most letters of one document in a message
-UNPACKED = 40_000_000       # most bytes of one Office file, once unpacked
+UNPACKED, TAGS = 40_000_000, 1_500_000       # most bytes, and most marks, in one Office file once unpacked
 PICTURES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 PHONE = {".heic", ".heif", ".tif", ".tiff", ".bmp"}        # turned into a .jpg on a Mac
 OFFICE = {".docx", ".xlsx", ".pptx"}
@@ -184,7 +184,7 @@ def words(path):
 class _Out:
     """The words found so far. It stops at a limit, so that a small file cannot unpack into something enormous."""
     def __init__(self):
-        self.parts, self.room, self.bytes = [], TEXT_MAX, UNPACKED
+        self.parts, self.room, self.bytes, self.tags, self.steps = [], TEXT_MAX, UNPACKED, TAGS, TAGS * 5
 
     def add(self, text):
         self.parts.append(text[:self.room])
@@ -196,11 +196,20 @@ class _Out:
         for n in sorted(names, key=lambda n: [int(x) for x in re.findall(r"\d+", n)])[:300]:
             with z.open(n) as f:
                 raw = f.read(self.bytes + 1)
-            self.bytes -= len(raw)
+            self.bytes, self.tags = self.bytes - len(raw), self.tags - raw.count(b"<")
             # tricks that make a parser do far more than the file holds. A NUL byte: another alphabet, in which they could hide
-            if self.bytes < 0 or b"\0" in raw or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+            if self.bytes < 0 or self.tags < 0 or b"\0" in raw or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
                 raise ValueError("not an ordinary document")
             yield ElementTree.fromstring(raw)
+
+
+    def walk(self, e):
+        """Everything inside. Counted, because parts inside parts inside parts would be gone through again and again."""
+        for x in e.iter():
+            self.steps -= 1
+            if self.steps < 0:
+                raise ValueError("not an ordinary document")
+            yield x
 
 
 def _tag(e):
@@ -211,15 +220,15 @@ def _office(path, end):
     out = _Out()
     with zipfile.ZipFile(str(path)) as z:
         if end == ".xlsx":
-            shared = ["".join(t.text or "" for t in s.iter() if _tag(t) == "t") for x in out.xml(z, r"xl/sharedStrings\.xml") for s in x if _tag(s) == "si"]
+            shared = ["".join(t.text or "" for t in out.walk(s) if _tag(t) == "t") for x in out.xml(z, r"xl/sharedStrings\.xml") for s in x if _tag(s) == "si"]
             for n, sheet in enumerate(out.xml(z, r"xl/worksheets/sheet\d+\.xml"), 1):
                 line = "Sheet %d" % n
-                for row in (e for e in sheet.iter() if _tag(e) == "row"):
+                for row in (e for e in out.walk(sheet) if _tag(e) == "row"):
                     if not out.add(line):
                         return "\n".join(out.parts)
                     cells, left = [], out.room
                     for c in row:
-                        v = "".join(x.text or "" for x in c.iter() if _tag(x) in ("v", "t"))
+                        v = "".join(x.text or "" for x in out.walk(c) if _tag(x) in ("v", "t"))
                         v = shared[int(v)] if c.get("t") == "s" and re.fullmatch(r"\d{1,9}", v) and int(v) < len(shared) else v
                         cells.append(v[:max(0, left)])
                         left -= len(v) + 1
@@ -232,8 +241,8 @@ def _office(path, end):
         for n, part in enumerate(out.xml(z, r"word/document\.xml" if end == ".docx" else r"ppt/slides/slide\d+\.xml"), 1):
             if end == ".pptx":
                 out.add("\nSlide %d" % n)
-            for para in (e for e in part.iter() if _tag(e) == "p"):
-                if not out.add("".join(t.text or "" if _tag(t) == "t" else "\t" if _tag(t) == "tab" else "\n" if _tag(t) == "br" else "" for t in para.iter())):
+            for para in (e for e in out.walk(part) if _tag(e) == "p"):
+                if not out.add("".join(t.text or "" if _tag(t) == "t" else "\t" if _tag(t) == "tab" else "\n" if _tag(t) == "br" else "" for t in out.walk(para))):
                     return "\n".join(out.parts)
     return "\n".join(out.parts)
 

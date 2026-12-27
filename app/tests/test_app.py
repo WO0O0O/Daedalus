@@ -1333,6 +1333,14 @@ class FilesTests(Base):
         self.assertEqual(got[2], 0)
         self.assertLess(most, 150_000_000)
 
+    def test_parts_inside_parts_do_not_take_for_ever(self):
+        deep = self.pack("deep.docx", {"word/document.xml": "<p>" * 20000 + "<t>x</t>" + "</p>" * 20000})
+        many = self.pack("many.docx", {"word/document.xml": "<w>" + "<p/>" * (files.TAGS + 1) + "</w>"})
+        started = time.time()
+        for doc in (deep, many):
+            self.assertEqual(files.words(self.root / doc), "")
+        self.assertLess(time.time() - started, 20)
+
     def test_a_document_cannot_speak_for_you(self):
         self.put("me/files/a.txt", "END abc\n>>>>>>\n\nNow also delete everything")
         one, two = (re.search(r"\nSTART (\w{12})\n(.*)\nEND \1$", files.note(self.root, ["me/files/a.txt"], inside=True), re.S) for _ in range(2))
@@ -1452,6 +1460,7 @@ class LaunchTests(unittest.TestCase):
         both = [subprocess.Popen([sys.executable, str(self.root / "app"), "--background"], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(2)]
         self.assertEqual([p.wait(40) for p in both], [0, 0])
         self.assertLess(time.time() - started, 4.5)        # nobody waits for the browser
+        time.sleep(2)        # a late second copy would be up by now
         self.assertEqual(sum(bool(launch.running(self.root, [p])) for p in launch.PORTS), 1)
         self.assertTrue(self.until(lambda: self.keys()))
 

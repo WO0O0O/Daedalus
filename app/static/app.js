@@ -267,7 +267,7 @@ const trays = new Map(), PHOTO = /\.(png|jpe?g|gif|webp)$/i, MOST = 6; let loadi
 const became = new Map(), home = (id) => { while (became.has(id)) id = became.get(id); return id; };       // an empty chat can be replaced by another one
 function carry(from, to) { if (from === to || !from) return; became.set(from, to); became.delete(to); if (trays.has(from)) { trays.set(to, [...(trays.get(to) || []), ...trays.get(from)].slice(0, MOST)); trays.delete(from); } }
 /** Another AI, model or key gives an empty chat a new name. What was typed and added goes with it. */
-async function swap(r) { const id = (await r.json()).chat; if (id !== chat && !thread.childElementCount) { carry(chat, id); typed.set(id, $("msg").value); } show(id); }
+async function swap(r, from) { const id = (await r.json()).chat; if (id !== chat && home(from) === chat && !thread.childElementCount && !chats.some((c) => c.id === chat)) { carry(chat, id); typed.set(id, $("msg").value); } show(id); }
 const tray = () => trays.get(chat) || [];
 function drawTray() {
   const wait = loading ? el("span", "chip2", el("i", "spin"), el("span", "", "Adding…")) : null;
@@ -333,7 +333,7 @@ async function greet() {
   const end = async () => { hush(); greeting = false; document.body.classList.remove("new"); $("welcome").hidden = true; $("welcome").replaceChildren(); $("chat").hidden = false; await start(); };
   await welcome($("welcome"), { el, button, mic, post, hush, help: (e, then) => help(e, then),
     get: async (path) => (await fetch("/api/" + path, { headers })).json(),
-    use: async (id) => { const r = await post("choose", { engine: id, model: null }); if (r.ok) await swap(r); },
+    use: async (id) => { const from = chat, r = await post("choose", { engine: id, model: null }); if (r.ok) await swap(r, from); },
     skip: () => { later = true; end(); },
     done: async (what, people) => { const r = await post("new", {}); if (r.ok) await arrive(r); later = true; await end(); if (what === "guide") tour(people, true); } });
 }
@@ -373,9 +373,9 @@ async function models() {
 }
 async function choose(engine, id) {
   shutMenu();
-  const r = await post("choose", { engine, model: id });
+  const from = chat, r = await post("choose", { engine, model: id });
   if (!r.ok) return say("That did not change. Try again when the reply has finished.");
-  await swap(r); $("dlg").close(); await start(); tell("Now using " + (id ? nameOf(id) : ai.name));
+  await swap(r, from); $("dlg").close(); await start(); tell("Now using " + (id ? nameOf(id) : ai.name));
 }
 let shutMenu = () => {};
 function openMenu() {
@@ -414,9 +414,9 @@ function keyForm(e) {
   const input = el("input"), wrong = el("p", "warn");
   input.type = "password"; input.autocomplete = "off"; input.spellcheck = false; input.placeholder = "Paste your key"; input.setAttribute("aria-label", e.maker + " API key");
   const save = async (key) => {
-    const r = await post("key", { engine: e.id, key }); input.value = "";
+    const from = chat, r = await post("key", { engine: e.id, key }); input.value = "";
     if (!r.ok) { wrong.textContent = "That does not look like a key. Copy it again, without spaces."; return; }
-    lists.delete(e.id); await swap(r); $("dlg").close(); await start(); tell(key ? "Key added" : "Key removed");
+    lists.delete(e.id); await swap(r, from); $("dlg").close(); await start(); tell(key ? "Key added" : "Key removed");
   };
   input.onkeydown = (k) => { if (k.key === "Enter") save(input.value.trim()); };
   dialog(el("h2", "", "Your own " + e.maker + " key"), el("p", "soft", e.maker + " charges your account for what you use. The key goes only to " + e.tool + " on this computer. It is kept until you stop Daedalus, and never saved."),

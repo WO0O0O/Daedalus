@@ -39,6 +39,9 @@ def bind(app, port, ask, found=False):
             return server.Server(app, port), None
         except OSError:
             sys.exit("Port %d is in use. Choose another, or leave --port out." % port)
+    there = launch.running(app.root) if ask else None       # it may be on a later port than the first free one
+    if there:
+        return None, there
     for p in launch.PORTS:
         try:
             return server.Server(app, p), None
