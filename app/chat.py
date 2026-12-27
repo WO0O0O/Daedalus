@@ -14,8 +14,10 @@ import tempfile
 import threading
 import time
 import uuid
+from pathlib import Path
 
 from describe import Describer, visible
+from files import PICTURES, note as notes
 
 STOP_WAIT = 10
 LOST = re.compile(r"no conversation found|no rollout found|session not found", re.I)
@@ -45,6 +47,7 @@ def sweep():
 class Chat:
     tool = "the tool"
     key_in_env = True
+    asks_to_read = False        # must it ask before it reads a file in this folder?
     other_keys = ()     # more names for a key or sign-in that this tool reads. A typed key takes their place too
 
     def __init__(self, root, command, model=None, key=None):
@@ -57,7 +60,7 @@ class Chat:
         self.errors, self.outbox, self.private = "", None, None
         self.before, self.refused = None, None      # the model to go back to, and who to tell
         self.engine, self.title, self.at, self.keep = "", "", time.time(), None     # keep: saves the chat
-        self.session, self.named, self.helpers = None, "", {}       # helpers: the agents at work, {id: name}
+        self.session, self.named, self.helpers, self.pictures = None, "", {}, []       # helpers: the agents at work, {id: name}
 
     # ---- what each tool's file fills in
     def _args(self):
@@ -180,14 +183,17 @@ class Chat:
             self.emit("done", stopped=stopped)
 
     # ---- what the page can do
-    def send(self, text, shown=None):
+    def send(self, text, shown=None, files=()):
+        """files: paths in this folder that came with the message, already checked."""
+        tell = text + (notes(self.root, files, self.asks_to_read) if files else "")
         with self.cond:
             if self.closed or self.busy:
                 return False
             self.busy = self.used = True
-            self.emit("user", text=shown or text)
+            self.emit("user", text=shown or text, **({"files": list(files)} if files else {}))
+            self.pictures = [f for f in files if Path(f).suffix.lower() in PICTURES]
             if self._ensure():
-                self._begin(text)
+                self._begin(tell)
             return True
 
     def _ensure(self):

@@ -13,8 +13,10 @@
   <div class="head"><span class="mark" id="mark"></span><button type="button" class="ib" id="close" aria-label="Hide sidebar"></button></div>
   <button type="button" class="it" id="new"></button>
   <button type="button" class="it" id="team"></button>
+  <button type="button" class="it" id="files"></button>
   <button type="button" class="it" id="how"></button>
   <nav class="hist" id="list" aria-label="Your chats"></nav>
+  <div class="foot"><button type="button" class="it" id="icon" hidden></button><button type="button" class="it" id="quit"></button></div>
   <div class="look"><p class="sm soft">Appearance</p><div class="seg" id="look"></div></div>
 </aside>
 <div class="veil" id="veil"></div>
@@ -24,10 +26,11 @@
     <div class="thread" id="thread"></div>
     <div class="hello" id="hello"><h2>What do you need done?</h2><p id="hint" hidden></p></div>
     <div class="wrap"><form class="box" id="box">
+      <div class="tray" id="tray" hidden></div>
       <textarea id="msg" rows="1" maxlength="100000" aria-label="Your message" placeholder="Ask your team anything"></textarea>
       <p class="sm soft" id="full" hidden>That is the longest message this app can send. The rest was left out. For more, save it as a file in your Daedalus folder.</p>
       <p class="sm soft" id="heard" role="status" hidden></p>
-      <div class="ctl"><button type="button" class="pick" id="pick" aria-haspopup="menu" aria-expanded="false" hidden></button><button type="button" class="ib" id="mic" hidden></button><button class="send" id="send" aria-label="Send" disabled></button></div></form>
+      <div class="ctl"><button type="button" class="ib" id="add" aria-label="Add photos or documents"></button><input type="file" id="chosen" multiple hidden><button type="button" class="pick" id="pick" aria-haspopup="menu" aria-expanded="false" hidden></button><button type="button" class="ib" id="mic" hidden></button><button class="send" id="send" aria-label="Send" disabled></button></div></form>
       <p class="fine">Agents can make mistakes. Check anything important.</p></div>
     <div class="sugg" id="sugg" hidden></div>
   </div>
@@ -39,6 +42,7 @@
       <div class="two"><div id="people" role="group" aria-label="Your agents"></div><div id="person"></div></div>
     </div>
   </section>
+  <section id="papers" hidden aria-label="Your files"></section>
 </main>
 <dialog id="dlg"></dialog>
 <div id="live" class="off" role="status"></div>

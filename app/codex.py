@@ -5,6 +5,7 @@ that Codex asks before it changes a file or runs anything but simple reading com
 """
 import json
 import subprocess
+from pathlib import Path
 
 from describe import visible
 from rpc import RpcChat
@@ -19,6 +20,7 @@ def signed_in(command):
 
 class CodexChat(RpcChat):
     tool = "Codex"
+    asks_to_read = True
     other_keys = ("CODEX_API_KEY", "CODEX_ACCESS_TOKEN")
     key_in_env = False      # it gets the key by message. From the environment, it would copy it into a file
 
@@ -70,7 +72,7 @@ class CodexChat(RpcChat):
         self._go()
 
     def _turn(self, text):
-        params = {"threadId": self.session, "input": [{"type": "text", "text": text}], "approvalPolicy": "untrusted", "sandboxPolicy": {"type": "readOnly"}}
+        params = {"threadId": self.session, "input": [{"type": "text", "text": text}] + [{"type": "localImage", "path": str(Path(self.root) / p)} for p in self.pictures], "approvalPolicy": "untrusted", "sandboxPolicy": {"type": "readOnly"}}
         if self.model or self.first:        # Codex keeps the last one it was given, so always say which
             params["model"] = self.model or self.first
 

@@ -10,16 +10,46 @@
 </p>
 
 <p align="center">
-<a href="#quick-start"><b>Quick start</b></a> ·
+<a href="#start-the-app"><b>Start the app</b></a> ·
+<a href="#quick-start-in-a-terminal">In a terminal</a> ·
 <a href="#pick-your-agents">Agents</a> ·
 <a href="#skills">Skills</a> ·
 <a href="#your-data">Your data</a> ·
 <a href="#docs">Docs</a>
 </p>
 
-Clone Daedalus, open it in your AI coding tool and type one command. The Architect asks about you and your goals, then builds a personal set of agents and skills. You don't need to have used agents before, only to be comfortable with a terminal.
+A small team of AI helpers that works on your own files, on your own computer. It uses the Claude, ChatGPT or Gemini account you already have. You approve each change in plain words, and everything it makes is an ordinary file that you keep.
 
-## Quick start
+Use it as an app in your browser, or inside Claude Code and other coding tools.
+
+<p align="center">
+<img src="docs/assets/app/opening.png" width="100%" alt="The app's first page: a pixel-art Greek temple above the sea at sunset, with Daedalus flying past, and a button called Build my team">
+</p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/app/chat.png" width="100%" alt="A chat that plans three dinners. A card asks: Create shopping-list.md? The buttons are No, Allow changes in this chat, and Allow once"><br><b>They ask first.</b> <sub>A change waits for your yes, in plain words.</sub></td>
+<td width="50%" valign="top"><img src="docs/assets/app/team.png" width="100%" alt="Your team as pixel people in a Greek courtyard. One raises a hand because it needs an answer, one works at a desk, the others walk about"><br><b>See who is doing what.</b> <sub>At a desk: working. Hand up: needs you.</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/app/files.png" width="100%" alt="The page Your files, with the shopping list that the team made open beside the list of files"><br><b>Keep what they make.</b> <sub>Ordinary files on your computer.</sub></td>
+<td width="50%" valign="middle"><b>Also in the app</b><br><br>Add photos, PDFs and Office files to a message<br>Several chats at once, saved on your computer<br>Setup in about three minutes, with no commands<br>Light and dark</td>
+</tr>
+</table>
+
+<sub>These are real screenshots of the app, with a stand-in AI and a made-up example. <a href="docs/assets/app/make.mjs">This script</a> takes them.</sub>
+
+## Start the app
+
+1. Install one AI tool and sign in: [Claude Code](https://code.claude.com/docs/en/setup), [Codex](https://developers.openai.com/codex/cli) for ChatGPT, or [Antigravity CLI](https://antigravity.google/docs/cli) for Gemini. This is the only step that needs a terminal.
+2. On this page choose **Code**, then **Download ZIP**, and open it. Or clone it.
+3. On a Mac, double-click **Start Daedalus.command**. On Windows, **Start Daedalus.bat** (not tested yet). On Linux, run `python3 app`.
+
+The first time, a Mac blocks a file that came from the internet. Open **System Settings**, then **Privacy & Security**, and choose **Open Anyway**. If Python is missing, the file tells you how to get it.
+
+Then choose **Add app icon** in the sidebar, and Daedalus opens from your Applications folder. More in [the app's notes](app/README.md).
+
+## Quick start in a terminal
 
 You need `git`, `python3` (3.8 or newer), and one of Claude Code, Codex CLI or OpenCode (which can run a local model).
 
@@ -41,9 +71,7 @@ Then type:
 
 When setup finishes, start a new session so your tool loads the new agents.
 
-**Rather not use a terminal?** Type `python3 app` instead and work in your browser, with Claude, ChatGPT or Gemini. It welcomes you, shows what you need, and sets up your team in about three minutes. See [the app's notes](app/README.md).
-
-**No git?** On the GitHub page, choose **Code**, then **Download ZIP**, and open it. Everything works except automatic updates and the private backup.
+**No git?** The ZIP works too, except for automatic updates and the private backup.
 
 **What it costs:** Daedalus is free. Claude Code [needs a paid Claude plan](https://code.claude.com/docs/en/setup) or an API key. Codex [works with a free ChatGPT account](https://help.openai.com/en/articles/11369540) and Antigravity CLI [with a free personal Google account](https://antigravity.google/docs/plans/?app=cli), both up to a limit. Checked on 25 December 2026. Their makers can change this.
 
@@ -94,7 +122,7 @@ Everything personal lives in `me/`, which git ignores. Template updates land eve
 </tr>
 </table>
 
-<sub>Pictures are illustrations, not screenshots.</sub>
+<sub>The pictures in this part are illustrations, not screenshots.</sub>
 
 Also on by default: no live trading, and a secrets check before you push a backup. In Claude Code, a hook blocks common key formats from being written to files. In other tools, install the [git hook](core/hooks/README.md).
 

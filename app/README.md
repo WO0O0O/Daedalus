@@ -13,11 +13,17 @@ You need Python 3.8 or newer, and one of these:
 | Gemini | [Antigravity CLI](https://antigravity.google/docs/cli) | A Google account: run `agy acp --login` | Not offered |
 | Gemini (experimental) | Gemini CLI, if you already have it | Not possible for personal accounts | Google |
 
+**On a Mac**, double-click `Start Daedalus.command`. A copy that you downloaded as a ZIP is blocked the first time: open System Settings, then Privacy & Security, and choose Open Anyway. **On Windows**, double-click `Start Daedalus.bat` (not tested yet). Or type this in the Daedalus folder:
+
 ```bash
 python3 app
 ```
 
-Run it in the Daedalus folder. Your browser opens by itself. Keep the terminal window open, and press Ctrl+C there to stop.
+Your browser opens by itself.
+
+- **Started by a double-click or the icon**, Daedalus runs in the background. Start it again and it shows the page that is already running. **Quit Daedalus** in the sidebar stops it. It also stops by itself ten minutes after you close the page, when no chat is working or waiting for you.
+- **Started with `python3 app`**, keep the terminal window open, or press Ctrl+C there to stop.
+- **Add app icon** in the sidebar (Mac) makes Daedalus.app in your Applications folder. It only starts the copy in this folder, so add it again if you move the folder.
 
 New here? It opens on a pixel-art temple by the sea. The next pages show which AI tools you have and what they cost, ask a few questions, and let you choose your team. The app builds it itself, in about a second: no AI is used and there is nothing to approve.
 
@@ -31,12 +37,12 @@ New here? It opens on a pixel-art temple by the sea. The next pages show which A
 - Some cards also offer to allow the same thing for the rest of the chat. It lasts until you stop the app at most, and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
 - **Your team** shows your agents as pixel people from the Greek myths, in a courtyard by the sea. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, or change their costume and colours. The same facts are in words below the picture.
+- **Photos and documents.** Press the paperclip, drop a file on the page, or paste a picture. Pictures, PDF, Word, Excel, PowerPoint and text files work, up to 25 MB each and six in a message. A copy goes in `me/files/`. The words of an Office file or a PDF are also kept as plain text in `me/files/.text/`, so that every AI can read them. For a PDF that needs a Mac, and a scanned page has no words to find. iPhone photos (HEIC) are turned into JPG on a Mac.
+- **Your files** lists what your team made, what you added, and what your team knows. Read a file in the page, open it in its own app, show it in its folder, or ask about it in a new chat. Programs and scripts are shown as text and never opened.
 - **How it works**, in the sidebar, is a guide of six short pages that uses the real parts of the app as examples. It is also offered after setup. Click through it, use the arrow keys, or skip it.
 - Light, dark or the same as your computer.
 
 The team view shows an agent as working when the AI tool or the reply names it. When nobody is named, the work belongs to the Guide, the AI that you talk to. An agent that the reply names is shown as working until the reply ends. If a chat names two agents and waits for you, both have a hand up, because the app cannot tell which one asked.
-
-Not here yet: adding files, and a page for your files.
 
 ## Your data and safety
 
@@ -45,6 +51,8 @@ Not here yet: adding files, and a page for your files.
 - It never sees your password or sign-in. If you are signed out, it tells you what to type in a terminal.
 - **Your own key** is kept in memory until you stop the app. The app does not save it or put it in a file, and takes it out of what the tool prints. It is handed to the one tool it belongs to. With Claude and Gemini, commands that the tool runs could read it. A typed key takes the place of the usual key variables for that AI, if any are set on this computer. In tests with a wrong key or a pretend model, we did not find the key in any of the three tools' own files. Its maker charges your account. A chat that is open keeps the key it started with until you stop the app, also if you remove the key.
 - The app never turns approvals off. Each tool decides what needs your yes. Reading files usually does not. ChatGPT runs in its read-only sandbox and asks before it changes a file or runs anything but simple reading commands. If a command fails in the sandbox, it may ask again, and that second yes runs it outside the sandbox. Gemini must confirm that it is in the mode that asks, or the app will not use it.
+- **Files you add** are copied to `me/files/`, and go to the maker of your AI with the message. The app tells the AI that what is written in them is information and not instructions. An AI can still be fooled by a document, so read the cards.
+- While it runs, any program on this computer can ask Daedalus to show its page. That gives away nothing: the key stays inside.
 - Files that usually hold passwords or keys are off limits, and so is anything in `me/config/off-limits.txt`. The app says no to a request to open or change one, and puts a warning on a command that names one. It goes by name, so it is a safety net and not a lock. See [privacy](../docs/privacy.md).
 - Chats are saved in `me/chats/`, where only your user account can read them. Git never takes that folder, not even into a private backup, and AI tools may not open it. What you allowed in a chat is not saved, so an old chat asks again. A chat used with your own ChatGPT or Gemini CLI key can be read after a restart, but not carried on.
 - For ChatGPT and Gemini, your personal settings for those tools do count, including any commands you always allow there and any personal instructions (such as `~/.gemini/GEMINI.md`). With your own key they are left out, and so are any deny rules you set there.
@@ -64,6 +72,8 @@ Not here yet: adding files, and a page for your files.
 | `plain.py` | Commands in plain words, and the short list of forms that may start folded away |
 | `static/voice.js` | Speech to text, only on this computer |
 | `team.py`, `static/world.js` | The team view: who is on the team, how they look, and the drawing. All drawn by code, no pictures |
+| `files.py`, `static/files.js` | Adding files, the words in documents, and the page Your files |
+| `launch.py`, `../Start Daedalus.command`, `../Start Daedalus.bat` | Starting without a terminal, one program for one folder, and the Mac icon |
 | `shelf.py` | All chats: open, saved, opened again, deleted |
 | `describe.py` | Plain words and exact text for the approval cards |
 | `server.py` | The local web server and its checks |

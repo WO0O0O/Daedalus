@@ -12,10 +12,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import chat as shared
 import engines
+import files
+import launch
 import shelf
 import team
 
@@ -27,12 +29,13 @@ FILES = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), 
          "/world.js": ("world.js", "text/javascript"),
          "/welcome.js": ("welcome.js", "text/javascript"), "/voice.js": ("voice.js", "text/javascript"),
          "/pixel.js": ("pixel.js", "text/javascript"), "/scene.js": ("scene.js", "text/javascript"),
-         "/guide.js": ("guide.js", "text/javascript")}
+         "/guide.js": ("guide.js", "text/javascript"), "/files.js": ("files.js", "text/javascript")}
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
     "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin"}
+FILES_MAX = 6       # files with one message
 BODY_MAX, TEXT_MAX, BEAT = 400000, 100000, 15       # BEAT: seconds between signs of life
 LOOK = 0.7          # how often an open page hears about the other chats
 
@@ -44,6 +47,7 @@ class App:
         self.engines = engines.Engines(root, commands, model)
         self.shelf = shelf.Shelf(root, self.engines)
         self.building = threading.Lock()
+        self.fresh = set()      # files added in the page and not sent yet: only these can be taken off again
 
     def choose(self, chat, engine, model):
         """The chat to show next, or None. Another model carries on in this chat. Another AI needs a new one, because they cannot share a chat."""
@@ -105,15 +109,25 @@ class Handler(BaseHTTPRequestHandler):
         api = url.path.startswith("/api/")
         if not self._allowed(api):
             return self._reply(403, {"error": "not allowed"})
+        if url.path == "/hello":        # lets a second start find this one. It says nothing that is private
+            return self._reply(200, {"daedalus": launch.name(self.server.app.root)})
         if url.path in FILES:
             name, kind = FILES[url.path]
             return self._reply(200, (HERE / "static" / name).read_bytes(), kind)
         app, q = self.server.app, parse_qs(url.query)
         if url.path in ("/api/status", "/api/models"):
             chat = app.shelf.get(q.get("chat", [""])[0])
-            return self._reply(200, app.status(chat) if url.path == "/api/status" else app.engines.models((chat.engine, chat.model) if chat else None))
+            return self._reply(200, dict(app.status(chat), icon=launch.has_icon(app.root)) if url.path == "/api/status" else app.engines.models((chat.engine, chat.model) if chat else None))
         if url.path == "/api/welcome":
             return self._reply(200, dict(app.engines.status(every=True), **team.choices(app.root)))
+        if url.path == "/api/files":
+            return self._reply(200, {"files": files.listed(app.root)})
+        if url.path == "/api/file":
+            try:
+                got = files.read(app.root, q.get("path", [""])[0])
+            except OSError:
+                got = None
+            return self._reply(404, {"error": "not found"}) if got is None else self._reply(200, got, "application/octet-stream")
         if url.path == "/api/team":
             return self._reply(200, dict(team.load(app.root), agents=team.agents(app.root)))
         if url.path == "/api/events":
@@ -127,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
         self._common()
         try:
+            self.server.page(1)
             box, shown, beat = self.server.app.shelf, None, time.time()
             while not self.server.closing:
                 chat = box.get(chat_id)
@@ -149,14 +164,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
         except OSError:
             pass
+        finally:
+            self.server.page(-1)
 
     def _line(self, e):
         self.wfile.write(json.dumps(e).encode() + b"\n")
 
     def do_POST(self):
+        if self.path == "/open":        # a second start: show the page again. The key stays here, and other sites are refused
+            ok = self._allowed(False, post=True) and self.server.show()
+            return self._reply(200 if ok else 403, {"ok": bool(ok)})
         if not self._allowed(True, post=True):
             return self._reply(403, {"error": "not allowed"})
         size = self.headers.get("Content-Length") or ""
+        if self.path == "/api/add":
+            return self._add(size)
         if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json" or not re.fullmatch(r"\d{1,9}", size):
             return self._reply(400, {"error": "bad request"})
         if int(size) > BODY_MAX:
@@ -182,6 +204,22 @@ class Handler(BaseHTTPRequestHandler):
                     return self._reply(500, {"error": "That did not work. Check that there is space on the disk, then try again."})
             app.shelf.renew()
             return self._reply(200, {"ok": True, "agents": got["agents"], "kept": got["kept"]})
+        if path == "/api/drop":         # taken off again before it was sent
+            f = body.get("path")
+            ok = isinstance(f, str) and f in app.fresh and files.find(app.root, f)
+            if ok:
+                app.fresh.discard(f)
+                (app.root / f).unlink()
+            return self._reply(200 if ok else 409, {"ok": bool(ok)})
+        if path in ("/api/open", "/api/reveal"):
+            ok = files.show(app.root, body.get("path"), folder=path == "/api/reveal")
+            return self._reply(200 if ok else 409, {"ok": ok})
+        if path == "/api/quit":
+            self._reply(200, {"ok": True})
+            return self.server.leave()
+        if path == "/api/icon":
+            wrong = launch.add_icon(app.root)
+            return self._reply(409 if wrong else 200, {"error": wrong} if wrong else {"ok": True})
         if path == "/api/look":
             ok = team.save(app.root, body)
             return self._reply(200 if ok else 409, {"ok": ok})
@@ -201,7 +239,12 @@ class Handler(BaseHTTPRequestHandler):
             text = body.get("text")
             if not isinstance(text, str) or not text.strip() or len(text) > TEXT_MAX:
                 return self._reply(400, {"error": "bad request"})
-            ok = bool(chat.command) and chat.send(text)
+            given = body.get("files") or []
+            if not isinstance(given, list) or len(given) > FILES_MAX or not all(files.find(app.root, f) for f in given):
+                return self._reply(400, {"error": "One of those files is no longer there. Take it off and try again."})
+            ok = bool(chat.command) and chat.send(text, files=list(dict.fromkeys(given)))
+            if ok:
+                app.fresh -= set(given)
         elif path == "/api/setup":
             ok = bool(chat.command) and (chat.send(engines.HELLO, shown="Get to know me") if app.status(chat)["setup_done"] else chat.send(engines.ABOUT[chat.engine]["setup"], shown="Set up my team"))
         elif path == "/api/answer":
@@ -213,13 +256,55 @@ class Handler(BaseHTTPRequestHandler):
         return self._reply(200 if ok else 409, {"ok": bool(ok)})
 
 
+    def _add(self, size):
+        """One file, as it is. Its name is in a header."""
+        if (self.headers.get("Content-Type") or "") != "application/octet-stream" or not re.fullmatch(r"\d{1,9}", size):
+            return self._reply(400, {"error": "bad request"})
+        name = unquote(self.headers.get("X-Name") or "")[:300] or "file"
+        if int(size) > files.SIZE_MAX:
+            return self._reply(413, {"error": "%s is too big. The most is %d MB." % (files.plain_name(name), files.SIZE_MAX // 1_000_000)})
+        data = self.rfile.read(int(size))
+        if len(data) != int(size):
+            return self._reply(400, {"error": "bad request"})
+        try:
+            path = files.add(self.server.app.root, name, data)
+        except files.Problem as e:
+            return self._reply(409, {"error": str(e)})
+        self.server.app.fresh.add(path)
+        return self._reply(200, {"ok": True, "path": path, "name": path.rsplit("/", 1)[-1]})
+
+
 class Server(ThreadingHTTPServer):
     daemon_threads, allow_reuse_address, closing = True, False, False
     request_queue_size = 128        # the usual 5 is too few: a browser asks for every file of the page at once, and one refused file is a blank page
 
     def __init__(self, app, port=0):
-        self.app = app
+        self.app, self.opener, self.shown = app, None, 0.0       # opener: shows the page in the browser
+        self.pages, self.empty, self.count = 0, time.monotonic(), threading.Lock()
         super().__init__(("127.0.0.1", port), Handler)
+
+    def page(self, n):
+        """A page has come (1) or gone (-1)."""
+        with self.count:
+            self.pages += n
+            self.empty = time.monotonic()
+
+    def show(self):
+        with self.count:
+            if not self.opener or time.monotonic() - self.shown < 2:        # two quick double-clicks open one page
+                return bool(self.opener)
+            self.shown = time.monotonic()
+        threading.Thread(target=self.opener, daemon=True).start()
+        return True
+
+    def leave(self):
+        threading.Thread(target=self.shutdown, daemon=True).start()
+
+    def alone(self, idle):
+        """Nobody has had a page open for this many seconds, and no chat is working or waiting for an answer."""
+        with self.count:
+            gone = not self.pages and time.monotonic() - self.empty > idle
+        return gone and not any(c["state"] for c in self.app.shelf.list())
 
     def handle_error(self, request, client_address):
         pass        # a browser that went away

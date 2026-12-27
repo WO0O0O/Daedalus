@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import signal
 import stat
 import subprocess
@@ -11,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -21,6 +23,8 @@ import chat as shared  # noqa: E402
 import claude  # noqa: E402
 import codex  # noqa: E402
 import engines  # noqa: E402
+import files  # noqa: E402
+import launch  # noqa: E402
 import plain  # noqa: E402
 import server  # noqa: E402
 import shelf  # noqa: E402
@@ -878,6 +882,37 @@ class ServerTests(Base):
         for path in ("/server.py", "/../server.py", "/%2e%2e/server.py", "/static/app.js", "/me/profile.md", "//etc/passwd", "/app.js/"):
             self.assertEqual(self.call("GET", path)[0], 404, path)
 
+    def raw(self, name, data, **more):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        head = {"Content-Type": "application/octet-stream", "X-Name": name, "X-Daedalus-Key": self.app.key, "Origin": "http://127.0.0.1:%d" % self.port}
+        head.update({k.replace("_", "-"): v for k, v in more.items()})
+        c.request("POST", "/api/add", body=data, headers=head)
+        r = c.getresponse()
+        got = json.loads(r.read())
+        c.close()
+        return r.status, got
+
+    def test_files_with_a_message(self):
+        code, got = self.raw("my%20note.txt", b"hello")
+        self.assertEqual((code, got["path"]), (200, "me/files/my note.txt"))
+        self.assertEqual(self.raw("a.txt", b"x", X_Daedalus_Key="no")[0], 403)
+        self.assertEqual(self.raw("a.txt", b"x", Origin="https://evil.example.com")[0], 403)
+        self.assertEqual(self.raw("a.exe", b"x")[0], 409)
+        other = self.raw("off.txt", b"x")[1]["path"]
+        self.assertEqual(self.call("POST", "/api/drop", {"path": other})[0], 200)
+        self.assertFalse((self.root / other).exists())
+        (self.root / "me" / "plan.md").write_text("mine")
+        self.assertEqual(self.call("POST", "/api/drop", {"path": "me/plan.md"})[0], 409)       # only what was just added in the page
+        for bad in (["me/nothing.txt"], ["../x"], "me/plan.md", ["me/plan.md"] * 7, [3]):
+            self.assertEqual(self.call("POST", "/api/send", {"text": "hello", "files": bad})[0], 400, bad)
+        self.assertEqual(self.call("POST", "/api/send", {"text": "hello", "files": [got["path"], "me/plan.md"]})[0], 200)
+        said = [e for e in self.lines("done") if e["type"] == "user"][0]
+        self.assertEqual((said["text"], said["files"]), ("hello", ["me/files/my note.txt", "me/plan.md"]))
+        self.assertEqual(self.call("POST", "/api/drop", {"path": got["path"]})[0], 409)        # it has been sent
+        self.assertEqual(self.call("GET", "/api/file?path=me%2Fplan.md")[1], b"mine")
+        self.assertEqual(self.call("GET", "/api/file?path=app%2Fserver.py")[0], 404)
+        self.assertEqual(self.call("GET", "/api/file?path=me%2Fplan.md", X_Daedalus_Key="x")[0], 403)
+
     def test_a_browser_may_ask_for_every_file_at_once(self):
         busy, callers, answered = server.Server(self.app), [], 0
         self.addCleanup(busy.server_close)
@@ -906,7 +941,7 @@ class ServerTests(Base):
     def test_page_has_no_inline_code_or_outside_files(self):
         page = (HERE.parent / "static" / "index.html").read_text()
         self.assertNotRegex(page, r"<style|style=|\son\w+=|https?://")
-        js = "".join((HERE.parent / "static" / n).read_text() for n in ("app.js", "markdown.js", "world.js", "pixel.js", "scene.js", "guide.js", "welcome.js", "voice.js"))
+        js = "".join((HERE.parent / "static" / n).read_text() for n in ("app.js", "markdown.js", "world.js", "pixel.js", "scene.js", "guide.js", "files.js", "welcome.js", "voice.js"))
         self.assertNotRegex(js, r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function")
 
     def test_bad_bodies(self):
@@ -1211,6 +1246,203 @@ class StartTests(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(os.stat(name).st_mode), 0o600)
         finally:
             os.unlink(name)
+
+
+class FilesTests(Base):
+    def put(self, path, text="x"):
+        p = self.root / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(text if isinstance(text, bytes) else text.encode())
+        return p
+
+    def names(self):
+        return {f["path"]: f["group"] for f in files.listed(self.root)}
+
+    def test_only_what_is_yours_is_listed(self):
+        outside = self.put("secret.txt")
+        self.put("me/domains/garden/plan.md")
+        self.put("me/domains/garden/overview.md")
+        self.put("me/files/a.png")
+        self.put("me/profile.md")
+        for hidden in ("me/chats/x.json", "me/config/app.json", "me/agents/a.md", "me/skills/s/SKILL.md", "me/.hidden", "me/files/.text/a.txt", "me/.env", "me/passwords.kdbx", "me/diary/day.md", "me/domains/garden/inbox/README.md"):
+            self.put(hidden)
+        self.put("me/config/off-limits.txt", "me/diary\n")
+        if hasattr(os, "symlink"):
+            (self.root / "me" / "link.txt").symlink_to(outside)
+            (self.root / "me" / "folder").symlink_to(self.root / "core", target_is_directory=True)
+        self.assertEqual(self.names(), {"me/domains/garden/plan.md": "made", "me/domains/garden/overview.md": "notes", "me/files/a.png": "added", "me/profile.md": "notes"})
+        for bad in ("secret.txt", "me/../secret.txt", "me/link.txt", "me/diary/day.md", "me/config/app.json", "me/.env", str(outside), "", None, 3, ["me/profile.md"]):
+            self.assertIsNone(files.find(self.root, bad), bad)
+            self.assertIsNone(files.read(self.root, bad), bad)
+            self.assertFalse(files.show(self.root, bad), bad)
+        self.assertEqual(files.read(self.root, "me/profile.md"), b"x")
+
+    def test_only_documents_open(self):
+        for n in ("run.command", "run.sh", "x.py", "x.app", "x.js", "noend"):
+            self.put("me/" + n)
+        self.put("me/a.pdf")
+        with mock.patch.object(files.subprocess, "Popen") as run:
+            for n in ("run.command", "run.sh", "x.py", "x.app", "x.js", "noend"):
+                self.assertFalse(files.show(self.root, "me/" + n), n)
+            run.assert_not_called()
+            if os.name != "nt":
+                self.assertTrue(files.show(self.root, "me/a.pdf"))
+                self.assertEqual(run.call_args[0][0][-1], str(self.root / "me/a.pdf"))
+
+    def test_adding(self):
+        (self.root / "me").mkdir(exist_ok=True)
+        self.assertEqual(files.add(self.root, "my note.txt", b"one"), "me/files/my note.txt")
+        self.assertEqual(files.add(self.root, "my note.txt", b"two"), "me/files/my note 2.txt")        # never writes over a file
+        self.assertEqual((self.root / "me/files/my note.txt").read_bytes(), b"one")
+        for name, want in (("../../evil.txt", "evil.txt"), ("a/b\\c.txt", "c.txt"), ("  .txt", "txt"), ("con.txt", "file con.txt"), ("x\n<b>.md", "x--b.md"), ("é" * 200 + ".PNG", "é" * 80 + ".png"), ("..", "file")):
+            self.assertEqual(files.plain_name(name), want)
+        for name, data in ((".env", b"x"), ("id_rsa.pem", b"x"), ("a.key", b"x"), ("credentials.json", b"{}"), ("a.exe", b"x"), ("noend", b"x"), ("a.txt", b""), ("a.txt", b"a\0b"), ("a.png", b"x" * (files.SIZE_MAX + 1))):
+            with self.assertRaises(files.Problem, msg=name):
+                files.add(self.root, name, data)
+        self.put("me/config/off-limits.txt", "me/files\n")
+        with self.assertRaises(files.Problem):
+            files.add(self.root, "b.txt", b"x")
+        if hasattr(os, "symlink"):
+            shutil.rmtree(str(self.root / "me" / "files"))
+            (self.root / "me/config/off-limits.txt").unlink()
+            (self.root / "away").mkdir()
+            (self.root / "me/files").symlink_to(self.root / "away", target_is_directory=True)
+            with self.assertRaises(files.Problem):
+                files.add(self.root, "b.txt", b"x")
+            self.assertEqual(list((self.root / "away").iterdir()), [])
+
+    def pack(self, name, parts):
+        p = self.put("me/files/" + name)
+        with zipfile.ZipFile(str(p), "w") as z:
+            for k, v in parts.items():
+                z.writestr(k, v)
+        return "me/files/" + name
+
+    def test_words_out_of_documents(self):
+        w = 'xmlns:w="urn:w"'
+        doc = self.pack("letter.docx", {"word/document.xml": "<w:document %s><w:p><w:r><w:t>Dear </w:t></w:r><w:r><w:t>Maria</w:t></w:r></w:p><w:p><w:r><w:t>Pay by Friday</w:t></w:r></w:p></w:document>" % w})
+        self.assertEqual(files.words(self.root / doc), "Dear Maria\nPay by Friday")
+        xls = self.pack("costs.xlsx", {"xl/sharedStrings.xml": "<sst><si><t>Rent</t></si></sst>", "xl/worksheets/sheet1.xml": '<worksheet><row><c t="s"><v>0</v></c><c><v>900</v></c></row></worksheet>'})
+        self.assertEqual(files.words(self.root / xls), "Sheet 1\nRent\t900")
+        ppt = self.pack("talk.pptx", {"ppt/slides/slide10.xml": "<s><p><t>Last</t></p></s>", "ppt/slides/slide2.xml": "<s><p><t>First</t></p></s>"})
+        self.assertEqual(files.words(self.root / ppt), "Slide 1\nFirst\n\nSlide 2\nLast")
+        bomb = self.pack("bomb.docx", {"word/document.xml": '<!DOCTYPE x [<!ENTITY a "aaaa">]><x><p><t>&a;</t></p></x>'})
+        self.assertEqual(files.words(self.root / bomb), "")
+        self.assertEqual(files.words(self.put("me/files/broken.docx", "not a zip")), "")
+        told = files.note(self.root, [doc])
+        text = re.search(r"plain text: (me/files/\.text/\S+)\)", told).group(1)
+        self.assertEqual((self.root / text).read_text(), "Dear Maria\nPay by Friday")
+        self.assertNotIn(text, self.names())
+        self.assertIn("<<<<<<\nDear Maria\nPay by Friday\n>>>>>>", files.note(self.root, [doc], inside=True))
+        self.put("me/files/long.txt", "a" * (files.INSIDE + 1))
+        self.assertNotIn("aaaa", files.note(self.root, ["me/files/long.txt"], inside=True))
+
+
+@unittest.skipIf(os.name == "nt", "the stand-in browser is a shell script")
+class LaunchTests(unittest.TestCase):
+    """The real program, started as an icon starts it. The browser is a script that writes down what it was asked to open."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve() / "it's a folder"
+        for part in ("app", "core", "scripts"):
+            shutil.copytree(str(HERE.parent.parent / part), str(self.root / part), ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        (self.root / "me").mkdir()
+        self.log, browser = self.root / "opened", self.root / "browser"
+        browser.write_text('#!/bin/sh\np=$(printf %%s "$1" | sed "s|file://||;s|%%20| |g;s|%%27|\\x27|g")\ncat "$p" >> "%s"\necho >> "%s"\n' % (self.log, self.log))
+        browser.chmod(0o755)
+        self.env = dict(os.environ, BROWSER=str(browser).replace("'", "\\'").replace(" ", "\\ ") + " %s", SHELL="/bin/sh")
+        self.addCleanup(self.end)
+
+    def end(self):
+        port = launch.running(self.root)
+        if port and self.keys():
+            self.post(port, "/api/quit", self.keys()[-1])
+            self.until(lambda: not launch.running(self.root))
+
+    def until(self, ready, wait=12):
+        end = time.time() + wait
+        while time.time() < end:
+            if ready():
+                return True
+            time.sleep(0.05)
+        return False
+
+    def keys(self):
+        return re.findall(r"127\.0\.0\.1:\d+/#([\w-]+)", self.log.read_text()) if self.log.exists() else []
+
+    def post(self, port, path, key="", origin=None):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.request("POST", path, body="{}", headers={"Content-Type": "application/json", "X-Daedalus-Key": key, "Origin": origin or "http://127.0.0.1:%d" % port})
+        r = c.getresponse()
+        r.read()
+        c.close()
+        return r.status
+
+    def start(self, how="--background"):
+        return subprocess.run([sys.executable, str(self.root / "app"), how], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=40)
+
+    def test_one_program_however_often_it_is_started(self):
+        self.assertEqual(self.start().returncode, 0)
+        port = launch.running(self.root)
+        self.assertTrue(port)
+        self.assertTrue(self.until(lambda: len(self.keys()) == 1))
+        time.sleep(2.1)
+        self.assertEqual(self.start().returncode, 0)        # a second double-click
+        self.assertTrue(self.until(lambda: len(self.keys()) == 2))
+        self.assertEqual(self.keys()[0], self.keys()[1])
+        self.assertEqual(launch.running(self.root), port)
+        self.assertEqual(self.post(port, "/open", origin="https://evil.example.com"), 403)
+        self.assertEqual(self.post(port, "/api/quit", "wrong"), 403)
+        self.assertTrue(launch.running(self.root))
+        self.assertEqual(self.post(port, "/api/quit", self.keys()[0]), 200)
+        self.assertTrue(self.until(lambda: not launch.running(self.root)))
+
+    @unittest.skipUnless(sys.platform == "darwin", "a Mac app")
+    def test_mac_icon(self):
+        where = self.root / "Applications"
+        self.assertFalse(launch.has_icon(self.root, where))
+        self.assertEqual(launch.add_icon(self.root, where, show=False), "")
+        self.assertTrue(launch.has_icon(self.root, where))
+        self.assertEqual([p.name for p in where.iterdir()], ["Daedalus.app"])
+        self.assertGreater((where / "Daedalus.app/Contents/Resources/icon.icns").stat().st_size, 1000)
+        self.assertEqual(launch.add_icon(self.root, where, show=False), "")       # again: it takes the place of the old one
+        run = subprocess.run([str(where / "Daedalus.app/Contents/MacOS/Daedalus")], env=dict(self.env, PATH="/usr/bin:/bin"), timeout=40)
+        self.assertEqual(run.returncode, 0)
+        self.assertTrue(launch.running(self.root))
+        self.assertTrue(self.until(lambda: self.keys()))
+        self.end()
+        self.assertFalse(launch.has_icon(self.root / "elsewhere", where))
+        other = where / "Daedalus.app/Contents/Info.plist"
+        other.write_text(other.read_text().replace(launch.BUNDLE, "com.example.other"))
+        self.assertIn("another app", launch.add_icon(self.root, where, show=False))        # never touch somebody else's app
+        self.assertIn("com.example.other", other.read_text())
+
+
+class AloneTests(Base):
+    def test_ends_only_when_nobody_is_there(self):
+        web = server.Server(server.App(self.root, {"claude": None, "chatgpt": None, "gemini": None}))
+        self.addCleanup(web.shut)
+        self.assertFalse(web.alone(60))
+        web.empty -= 61
+        self.assertTrue(web.alone(60))
+        web.page(1)
+        web.empty -= 61
+        self.assertFalse(web.alone(60))
+        web.page(-1)
+        web.empty -= 61
+        with mock.patch.object(web.app.shelf, "list", return_value=[{"state": "need"}]):
+            self.assertFalse(web.alone(60))
+        self.assertTrue(web.alone(60))
+
+    def test_path_from_the_users_shell(self):
+        shell = self.root / "sh"
+        shell.write_text("#!/bin/sh\necho hello from my settings\nPATH=/one:relative:/two; export PATH\nshift; eval \"$1\"\n")
+        shell.chmod(0o755)
+        with mock.patch.dict(os.environ, {"SHELL": str(shell), "PATH": "/bin"}):
+            got = launch.full_path().split(":")
+        self.assertEqual(got[:3], ["/bin", "/one", "/two"])
+        self.assertNotIn("relative", got)
 
 
 if __name__ == "__main__":

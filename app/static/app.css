@@ -43,8 +43,8 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;position
 #chat{flex:1;display:flex;flex-direction:column;min-height:0}
 .thread{flex:1;overflow:auto;padding:20px 24px 28px;scrollbar-gutter:stable both-edges}
 .thread>*{max-width:720px;margin:0 auto}
-.u{display:flex;justify-content:flex-end;margin-bottom:28px}
-.u div{background:var(--bubble);border-radius:20px;padding:9px 16px;max-width:76%;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{display:flex;flex-direction:column;align-items:flex-end;margin-bottom:28px}
+.u>div:first-child{background:var(--bubble);border-radius:20px;padding:9px 16px;max-width:76%;white-space:pre-wrap;overflow-wrap:anywhere}
 .a{margin-bottom:20px}.a p+p{margin-top:14px}
 .steps{margin-bottom:12px;color:var(--soft);font-size:14px}
 .steps summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:4px}.steps summary::-webkit-details-marker{display:none}
@@ -185,3 +185,12 @@ dialog ol{padding-left:22px;margin-top:16px;font-size:15px}dialog ol li{display:
 .ideas{display:grid;gap:8px}.idea{display:flex;align-items:center;gap:14px;width:100%;border:1px solid var(--ring);border-radius:16px;padding:9px 16px 9px 10px}.idea:hover{background:var(--hover)}.idea canvas{flex:none;border-radius:50%;background:var(--face)}
 .touring .bar h1,.touring .gate{display:none!important}
 @media(max-width:760px){.sign{padding:44px 24px 0;margin:0}.sign::before{inset:-90px -90px -30px}.demo{padding:24px 14px}.tour .lead{font-size:16px}}
+.foot{padding:8px 0;border-top:1px solid var(--line)}.tip{padding:6px 12px 10px;color:var(--soft)}
+/* photos and documents */
+.tray,.sent{display:flex;flex-wrap:wrap;gap:8px}.tray{padding:4px 6px 6px}.sent{justify-content:flex-end;margin-top:6px}
+.chip2{display:inline-flex;align-items:center;gap:8px;max-width:260px;height:44px;padding:0 12px 0 6px;border:1px solid var(--ring);border-radius:12px;font-size:14px;background:var(--box)}.chip2>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip2 canvas{border-radius:8px;flex:none}.chip2>.i{width:18px;height:18px;margin-left:4px;color:var(--soft)}.chip2 .ib{width:26px;height:26px;margin-right:-6px}.chip2 .ib .i{width:14px;height:14px}.chip2 .spin{margin-left:6px}
+button.chip2:hover{background:var(--hover)}.box.drop{outline:2px dashed var(--soft);outline-offset:4px}
+#papers{flex:1;overflow:auto;padding:0 24px 40px}#papers h1{font-size:26px;font-weight:400;letter-spacing:-.015em}#papers .two{margin-top:22px}.find{width:100%;border:1px solid var(--ring);border-radius:12px;padding:9px 14px;background:var(--box);margin-bottom:6px}
+.filelist h2{font-size:14px;font-weight:400;color:var(--soft);padding:16px 10px 4px}.filelist .it{min-height:52px;align-items:center}.filelist .it span{overflow:hidden;text-overflow:ellipsis}.filelist small{display:block;color:var(--soft);font-size:13px;overflow:hidden;text-overflow:ellipsis}.filelist .it[aria-pressed=true]{background:var(--on)}.filelist .it .i{color:var(--soft)}.filelist>p{padding:12px 10px}.filelist summary{cursor:pointer;font-size:14px;color:var(--soft);padding:16px 10px 6px}.filelist summary:hover{color:var(--text)}
+.filepane{min-width:0}.filepane>h2{font-size:20px;overflow-wrap:anywhere}.filepane>p{overflow-wrap:anywhere}.filepane .go{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.filepane .warn{color:var(--dot);font-size:14px}.filebody{border:1px solid var(--line);border-radius:16px;padding:18px 20px;min-width:0}.filebody canvas{max-width:100%;border-radius:8px;display:block}.filebody pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+@media(max-width:760px){#papers{padding:0 12px 30px}}

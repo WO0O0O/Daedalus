@@ -2,6 +2,7 @@ import { icon } from "/icons.js";
 import { markdown } from "/markdown.js";
 import { COLOUR, COSTUMES, HAIR, ROOM, SKIN, STATE_WORDS, look as dress, portrait, stage, usual } from "/world.js";
 import { TIP, able, listen as hearing } from "/voice.js";
+import { drawn, filesPage } from "/files.js";
 import { guide } from "/guide.js";
 import { welcome } from "/welcome.js";
 
@@ -28,7 +29,7 @@ function show(id, stay) {     // go to another chat. The one you leave carries o
   if (!stay) leave();
   if (id === chat) return;
   typed.set(chat, $("msg").value); follow(id);
-  $("msg").value = typed.get(id) || ""; stream?.abort();
+  $("msg").value = typed.get(id) || ""; drawTray(); stream?.abort();
 }
 function follow(id) { hush(); chat = id; sessionStorage.setItem("chat", id); clear(); document.querySelector(".gate")?.remove(); $("chat").hidden = greeting; start(); drawList(); }
 
@@ -47,7 +48,7 @@ function drawList() {
     const words = c.state === "need" ? "needs you" : c.state === "busy" ? "working" : "";
     const go = button("it", [el("span", "", c.title), words ? el("i", c.state === "need" ? "dot" : "spin") : null], () => { if (small()) document.body.classList.add("shut"); show(c.id); });
     go.dataset.chat = c.id; go.setAttribute("aria-label", c.title + (words ? ", " + words : ""));
-    if (c.id === chat && $("world").hidden) go.setAttribute("aria-current", "page");
+    if (c.id === chat && !document.body.classList.contains("away")) go.setAttribute("aria-current", "page");
     const bin = button("ib bin", icon("x"), () => remove(c)); bin.setAttribute("aria-label", "Delete " + c.title);
     return el("div", "chatrow", go, bin);
   })]));
@@ -58,7 +59,7 @@ async function remove(c) {
   if (!await sure("Delete “" + c.title + "”? You cannot get it back.", "Keep it", "Delete")) return;
   const r = await post("delete", { chat: c.id });
   if (!r.ok) return void say("That chat was not deleted. Try again.");
-  typed.delete(c.id); tell("Deleted");
+  typed.delete(c.id); trays.delete(c.id); tell("Deleted");
 }
 function hear(now) {        // the server's list of chats has changed
   const waited = new Set(chats.filter((c) => c.state === "need").map((c) => c.id));
@@ -90,7 +91,7 @@ function refresh() {
   const s = $("send");
   s.replaceChildren(icon(busy ? "stop" : "up"));
   s.setAttribute("aria-label", busy ? "Stop" : "Send");
-  s.disabled = !ready || (!busy && !$("msg").value.trim());
+  s.disabled = !ready || (!busy && (loading > 0 || !$("msg").value.trim() && !tray().length));
   label();
   $("sugg").hidden = started || setUp || !ready;
   const wait = chats.filter((c) => c.state === "need" && c.id !== chat).length + (need ? 1 : 0);
@@ -124,7 +125,7 @@ const on = {
   user(e) {
     shutSure(false);        // sending a message is a way to say keep
     if (!$("title").textContent) $("title").textContent = e.text.slice(0, 60);
-    endSteps(); put(el("div", "u", el("div", "", e.text))); busy = true; working(true); thread.scrollTop = thread.scrollHeight;
+    endSteps(); put(el("div", "u", el("div", "", e.text), e.files?.length ? el("div", "sent", e.files.map((f) => button("chip2", [icon(PHOTO.test(f) ? "photo" : "page"), el("span", "", f.split("/").pop())], () => browse(f)))) : null)); busy = true; working(true); thread.scrollTop = thread.scrollHeight;
   },
   delta(e) {
     let t = texts.get(e.block);
@@ -247,6 +248,7 @@ async function talk(a) {
   await arrive(r); if (a !== GUIDE) $("msg").value = "Ask the " + a.name + " to " + $("msg").value; refresh(); $("msg").focus();      // never lose what was typed
 }
 async function visit() {
+  if (!$("papers").hidden) leave();
   if (document.body.classList.contains("touring")) leaveTour();
   shutMenu(); shutSure(false); hush(); const mine = ++going;
   await saving; let got; try { got = await (await fetch("/api/team", { headers })).json(); } catch { return tell("Daedalus is not answering."); }
@@ -258,7 +260,49 @@ async function visit() {
   drawTeam(); scene.play(true);
 }
 let going = 0;      // counts every change of view, so that a slow answer never opens an old one
-function leave() { going++; if (document.body.classList.contains("touring")) leaveTour(); if ($("world").hidden) return; $("world").hidden = true; document.body.classList.remove("away"); $("team").removeAttribute("aria-current"); scene?.play(false); drawList(); }
+function leave() { going++; if (document.body.classList.contains("touring")) leaveTour(); if (!document.body.classList.contains("away")) return; $("world").hidden = $("papers").hidden = true; document.body.classList.remove("away"); $("team").removeAttribute("aria-current"); $("files").removeAttribute("aria-current"); scene?.play(false); drawList(); }
+
+// ---- photos and documents that go with a message
+const trays = new Map(), PHOTO = /\.(png|jpe?g|gif|webp)$/i, MOST = 6; let loading = 0;
+const tray = () => trays.get(chat) || [];
+function drawTray() {
+  const wait = loading ? el("span", "chip2", el("i", "spin"), el("span", "", "Adding…")) : null;
+  $("tray").replaceChildren(...tray().map((f) => {
+    const off = button("ib", icon("x"), async () => { trays.set(chat, tray().filter((x) => x !== f)); drawTray(); $("msg").focus(); if (f.fresh) post("drop", { path: f.path }); });
+    off.setAttribute("aria-label", "Take off " + f.name); return el("span", "chip2", f.small || icon(PHOTO.test(f.name) ? "photo" : "page"), el("span", "", f.name), off);
+  }), ...(wait ? [wait] : [])); $("tray").hidden = !$("tray").childElementCount; refresh();
+}
+const words = (t) => { $("full").hidden = !t; $("full").textContent = t || FULL; }, FULL = $("full").textContent;
+async function addFiles(files) {
+  const mine = chat; files = [...files]; if (!files.length || !ready) return; words("");
+  const wrong = [], room = MOST - tray().length; if (files.length > room) wrong.push("You can add " + MOST + " files to one message.");
+  for (const f of files.slice(0, Math.max(0, room))) {
+    loading++; drawTray();
+    try {
+      const r = await fetch("/api/add", { method: "POST", headers: { ...headers, "Content-Type": "application/octet-stream", "X-Name": encodeURIComponent(f.name || "picture.png") }, body: f }), got = await r.json();
+      if (r.ok) trays.set(mine, [...(trays.get(mine) || []), { path: got.path, name: got.name, fresh: true, small: PHOTO.test(got.name) ? await drawn(f, 36, true) : null }]); else wrong.push(got.error || f.name + " was not added.");
+    } catch { wrong.push((f.name || "That file") + " was not added. The most is 25 MB."); }
+    loading--; if (mine === chat) drawTray(); else refresh();
+  }
+  if (wrong.length) { words(wrong.join(" ")); tell(wrong.join(" ")); } $("msg").focus();
+}
+$("add").append(icon("clip")); $("add").onclick = () => $("chosen").click(); $("chosen").onchange = () => { addFiles($("chosen").files); $("chosen").value = ""; };
+$("msg").onpaste = (e) => { if (e.clipboardData.files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); addFiles(e.clipboardData.files); } };
+const holds = (e) => e.dataTransfer?.types.includes("Files"), here = () => ready && !document.body.classList.contains("away") && !greeting;
+addEventListener("dragover", (e) => { if (holds(e)) { e.preventDefault(); e.dataTransfer.dropEffect = here() ? "copy" : "none"; $("box").classList.toggle("drop", here()); } });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("box").classList.remove("drop"); });
+addEventListener("drop", (e) => { if (holds(e)) { e.preventDefault(); $("box").classList.remove("drop"); if (here()) addFiles(e.dataTransfer.files); } });
+
+// ---- the files your team has made
+let papers = null;
+async function browse(path) {
+  leave(); shutMenu(); shutSure(false); hush(); const mine = going;
+  papers ||= filesPage($("papers"), { el, button, icon, post, get: (p) => fetch("/api/" + p, { headers }),
+    ask: async (f) => { leave(); const at = going, r = await post("new", {}); if (!r.ok || await arrive(r, at)) return; if (!tray().some((x) => x.path === f.path)) trays.set(chat, [...tray(), { path: f.path, name: f.name }].slice(0, MOST)); drawTray(); $("msg").focus(); } });
+  const opened = papers.open(path).then(() => true, () => false); if (!await opened) return tell("Daedalus is not answering.");
+  if (mine !== going) return;
+  document.body.classList.add("away"); if (small()) document.body.classList.add("shut"); $("papers").hidden = false; $("files").setAttribute("aria-current", "page"); drawList();
+}
 
 // ---- speaking instead of typing
 let quiet = null;       // stops the microphone that is on
@@ -390,13 +434,13 @@ async function status() {
   if (r.status === 403) return gate("Open Daedalus from its link", [el("p", "", "For your safety this page only opens from the private link shown in the window where you started Daedalus. Copy that link and open it here.")]);
   const s = await r.json();
   if (of !== chat) return null;       // you have moved to another chat since
-  ais = s.engines; ai = ais.find((e) => e.id === s.engine); model = s.model;
+  $("icon").hidden = s.icon !== false; ais = s.engines; ai = ais.find((e) => e.id === s.engine); model = s.model;
   return s;
 }
 async function checkSetup() { try { const s = await status(); if (s) { setUp = s.setup_done; refresh(); } } catch { /* the stream reports a lost connection */ } }
 async function start() {
   let s;
-  try { s = await status(); } catch { return gate("Daedalus is not running", [el("p", "", "Start it again in its window, then open the new link.")]); }
+  try { s = await status(); } catch { return gate("Daedalus is not running", [el("p", "", "Start it again: use its icon, or the way you started it before.")]); }
   if (!s || greeting) return void (s && (ready = true));
   if (s.new_here && !later) return void greet();
   const old = thread.childElementCount || chats.some((c) => c.id === chat);        // an old chat can always be read
@@ -413,14 +457,14 @@ async function start() {
   $("sugg").replaceChildren();
   refresh();
   if (!setUp) { $("sugg").hidden = false; $("sugg").append(button("b k", "Set up my team", greet)); }
-  if (!small() && !$("dlg").open && !document.querySelector(".sure") && $("world").hidden) $("msg").focus();
+  if (!small() && !$("dlg").open && !document.querySelector(".sure") && !document.body.classList.contains("away")) $("msg").focus();
   if (!lists.has(ai.id)) models().catch(() => {});
 }
 
-let streaming = false, stream = null;
+let streaming = false, stream = null, ended = false;
 async function listen() {
   streaming = true;
-  for (let wait = 500; ; wait = Math.min(wait * 2, 8000)) {
+  for (let wait = 500; !ended; wait = Math.min(wait * 2, 8000)) {
     const mine = stream = new AbortController();
     try {
       const r = await fetch(`/api/events?chat=${encodeURIComponent(chat)}&after=${last}`, { headers, signal: mine.signal });
@@ -444,25 +488,26 @@ async function listen() {
   }
 }
 function take(e) {
-  if (e.type === "chat") return void follow(e.chat);
+  if (e.type === "chat") { if (trays.has(chat)) { trays.set(e.chat, trays.get(chat)); trays.delete(chat); } return void follow(e.chat); }
   if (e.type === "list") return void hear(e.chats);
   if (e.n <= last) return;
   last = e.n; on[e.type]?.(e);
 }
 
 // ---- controls
-$("msg").oninput = () => { refresh(); $("full").hidden = $("msg").value.length < $("msg").maxLength; };
+$("msg").oninput = () => { refresh(); words($("msg").value.length < $("msg").maxLength ? "" : FULL); };
 $("msg").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $("box").requestSubmit(); } };
 $("box").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return void post("stop", {});
-  const text = $("msg").value.trim();
-  if (!text || !ready) return;
+  const with_ = tray(), text = $("msg").value.trim() || (with_.length ? "Have a look at this for me." : "");
+  if (!text || !ready || loading) return;
   hush();
-  $("msg").value = ""; refresh();
-  const from = chat, r = await post("send", { text });
+  $("msg").value = ""; trays.delete(chat); words(""); drawTray();
+  const from = chat, r = await post("send", { text, files: with_.map((f) => f.path) });
+  if (!r.ok && with_.length) { trays.set(from, with_); if (from === chat) drawTray(); }
   if (!r.ok && from !== chat) return void typed.set(from, text);        // you have moved on: keep it in the chat it belongs to
-  if (!r.ok) { if (!$("msg").value) $("msg").value = text; say(r.status === 429 ? (await r.json()).error : "That was not sent. Try again."); refresh(); }
+  if (!r.ok) { if (!$("msg").value) $("msg").value = text; say(r.status === 429 || r.status === 400 && with_.length ? (await r.json()).error : "That was not sent. Try again."); refresh(); }
 };
 $("pick").onclick = openMenu;
 $("dlg").onclick = (e) => { if (e.target === $("dlg")) $("dlg").close(); };
@@ -486,7 +531,20 @@ look(localStorage.getItem("look") || "System");
 able().then((a) => { if (a === "no") return; const m = micFor($("msg"), (t) => { $("heard").hidden = !t; $("heard").textContent = t; }); m.id = "mic"; $("mic").replaceWith(m); });
 $("mark").append(icon("mark"), "Daedalus"); $("new").append(icon("edit"), el("span", "", "New chat"));
 $("team").append(icon("team"), el("span", "", "Your team")); $("team").onclick = visit;
+$("files").append(icon("page"), el("span", "", "Your files")); $("files").onclick = () => browse();
 $("how").append(icon("ask"), el("span", "", "How it works")); $("how").onclick = () => tour();
+$("icon").append(icon("plus"), el("span", "", "Add app icon")); $("icon").onclick = async () => {
+  $("icon").disabled = true; const r = await post("icon", {}); $("icon").disabled = false;
+  if (r.ok) { $("icon").hidden = true; return void tip("Daedalus is now in your Applications folder. Open it from there, or drag it to your Dock."); }
+  tip(r.status === 409 ? (await r.json()).error : "The icon could not be added. Daedalus works as before.");
+};
+function tip(text) { const t = el("p", "tip sm", text); document.querySelector(".tip")?.remove(); document.querySelector(".foot").prepend(t); tell(text); setTimeout(() => t.remove(), 12000); }
+$("quit").append(icon("off"), el("span", "", "Quit Daedalus")); $("quit").onclick = async () => {
+  if (chats.some((c) => c.state)) { leave(); if (!await sure("Someone is still working or waiting for you. If you quit now, that reply is lost. Your chats are saved.", "Keep it open", "Quit")) return; }
+  const r = await post("quit", {}); if (!r.ok) return tip("That did not work. Try again.");
+  ended = true; leave(); stream?.abort(); document.querySelectorAll(".gone").forEach((x) => x.remove()); document.body.classList.add("new");
+  gate("Daedalus has stopped", [el("p", "", "Your chats and files are saved. You can close this tab."), el("p", "", "To start again, use its icon, or the way you started it before.")]); tell("Daedalus has stopped");
+};
 $("close").append(icon("side")); $("open").append(icon("side"));
 if (small()) document.body.classList.add("shut");
 refresh(); listen(); if (chat) start();       // with no chat yet, the server names one and we start then

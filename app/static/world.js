@@ -184,14 +184,19 @@ export function stage(canvas, onPick) {
     const w = canvas.clientWidth; if (!w) return;
     k = Math.max(1, Math.ceil((w * Math.min(2, devicePixelRatio || 1)) / PW)); if (canvas.width !== PW * k) { canvas.width = PW * k; canvas.height = PH * k; }
   }
-  const free = (n) => [90 + ((n * 337 + Math.random() * 500) % 1020), 395 + Math.random() * 160];
+  function free(n, id) {      // somewhere to walk to: not on top of anybody, and not where people wait for you
+    const wait = people.some((q) => q.state === "need"); let to;
+    for (let i = 0; i < 20; i++) { to = [90 + ((n * 337 + Math.random() * 1020) % 1020), 395 + Math.random() * 160]; if (!(wait && to[1] > 480 && to[0] > 340 && to[0] < 870) && ![...at].some(([k, a]) => k !== id && [[a.x, a.y], a.to || [-999, 0]].some(([x, y]) => Math.abs(x - to[0]) < 95 && Math.abs(y - to[1]) < 60))) break; }
+    return to;
+  }
   function move(dt) {
     people.forEach((q, i) => {
       const [dx, dy] = SPOTS[i % SPOTS.length]; let a = at.get(q.id);
       if (!a) at.set(q.id, a = { x: dx - 46, y: dy, dir: 1, pause: 1 + i * 0.7, to: null });
       const goal = q.state === "work" ? [dx - 14, dy - 4] : q.state === "need" ? [440 + ((i * 97) % 330), 552] : a.to;
       a.walking = false;
-      if (q.state === "rest" && !a.to) { a.pause -= dt; if (a.pause < 0) a.to = free(i); }
+      if (q.state === "rest" && !a.to && a.y > 480 && a.x > 340 && a.x < 870 && people.some((o) => o.state === "need")) a.pause = -1;      // make room
+      if (q.state === "rest" && !a.to) { a.pause -= dt; if (a.pause < 0) a.to = free(i, q.id); }
       if (!goal) return;
       const gx = goal[0] - a.x, gy = goal[1] - a.y, d = Math.hypot(gx, gy), step = (q.state === "rest" ? 42 : 130) * dt;
       if (still.matches || d <= step) { [a.x, a.y] = goal; if (q.state === "rest") { a.to = null; a.pause = 2 + Math.random() * 6; } if (q.state === "work") a.dir = 1; return; }

@@ -3,10 +3,13 @@ with a Google account, or Gemini CLI (`gemini --acp`), which needs a key.
 
 The chat only starts if the tool confirms that it is in its "default" mode, the one that asks before edits and commands.
 """
+import base64
 import json
 import os
+from pathlib import Path
 
 from describe import private_files, visible
+from files import PICTURES
 from rpc import RpcChat
 
 ASKING = "default"
@@ -43,6 +46,7 @@ class AcpChat(RpcChat):
     def _greeted(self, result, error):
         if error or result.get("protocolVersion") != 1:
             return self._fail("%s would not start. An update may help." % self.tool, str((error or {}).get("message") or ""))
+        self.can_see = bool(((result.get("agentCapabilities") or {}).get("promptCapabilities") or {}).get("image"))
         self.can_load = bool((result.get("agentCapabilities") or {}).get("loadSession"))
         self._open()
 
@@ -110,7 +114,13 @@ class AcpChat(RpcChat):
             self._call("session/set_model", {"sessionId": self.session, "modelId": model}, set_)
 
     def _turn(self, text):
-        self._call("session/prompt", {"sessionId": self.session, "prompt": [{"type": "text", "text": text}]}, self._ended)
+        self._call("session/prompt", {"sessionId": self.session, "prompt": [{"type": "text", "text": text}] + self._images()}, self._ended)
+
+    def _images(self):
+        """The pictures themselves, if the tool says that it takes them."""
+        if not self.can_see:
+            return []
+        return [{"type": "image", "mimeType": PICTURES[Path(p).suffix.lower()], "data": base64.b64encode((Path(self.root) / p).read_bytes()).decode("ascii")} for p in self.pictures]
 
     def _ended(self, result, error):
         self._flush()

@@ -12,7 +12,7 @@ export function guide(root, kit) {
   const { el, button, icon } = kit, mine = kit.people.filter((x) => Object.hasOwn(SAY, x)); let n = 0;
   const row = (title, about, end) => el("div", "demorow", el("span", "", title, about ? el("small", "", about) : null), end || null);
   const PAGES = [
-    ["Just say what you need", "Type it. If you see a microphone, you can press it and speak. There are no special words to learn. The right person on your team picks it up.", () => {
+    ["Just say what you need", "Type it, and press the paperclip to add a photo or a document. If you see a microphone, you can press it and speak. There are no special words to learn. The right person on your team picks it up.", () => {
       const send = el("span", "send", icon("up")); return el("div", "demo", el("div", "box", el("p", "typed", "What can I cook tonight with eggs and spinach?"), el("div", "ctl", send))); }],
     ["They ask first", "Before they change anything, a card like this appears, unless you already said yes for the whole chat or in your AI tool. Press Allow once if you are happy. Not sure? Press No. Nothing breaks, and you can ask them to explain.", () => {
       return el("div", "demo", el("div", "ask", el("div", "t", el("h2", "", "Create shopping-list.md?"), el("ul", "what", el("li", "", "Makes one new file in your Daedalus folder"))), el("div", "go", el("span", "b", "No"), el("span", "b k", "Allow once")))); }],

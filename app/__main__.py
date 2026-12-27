@@ -3,18 +3,24 @@
 Options:  --port N      use this port (default: 8750, or any free one)
           --model NAME  model for the chat (default: the one you last chose in the page)
           --no-open     print the link and do not open the browser
+          --background  start it and give this window back. It ends by itself some time after you close the page
 """
 import argparse
 import os
 import signal
 import sys
 import tempfile
+import threading
+import time
 import webbrowser
 from html import escape
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import launch  # noqa: E402
 import server  # noqa: E402
+
+IDLE = 600      # seconds without a page before the one in the background ends itself
 
 
 def open_page(link):
@@ -26,27 +32,76 @@ def open_page(link):
     return name
 
 
+def bind(app, port, ask):
+    """(server, None), or (None, port) if this folder's Daedalus already runs there."""
+    if port is not None:
+        try:
+            return server.Server(app, port), None
+        except OSError:
+            sys.exit("Port %d is in use. Choose another, or leave --port out." % port)
+    for p in launch.PORTS:
+        try:
+            return server.Server(app, p), None
+        except OSError:
+            if ask and launch.running(app.root, [p]):
+                return None, p
+    return server.Server(app), None
+
+
 def main():
     ap = argparse.ArgumentParser(prog="python3 app", description="Daedalus in your browser. Runs on this computer only.")
     ap.add_argument("--port", type=int)
     ap.add_argument("--model")
     ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--background", action="store_true", help="start it without keeping this window")
+    ap.add_argument("--quiet", action="store_true", help=argparse.SUPPRESS)       # the one that runs in the background
     a = ap.parse_args()
+    if a.background:
+        if launch.background():
+            return
+        launch.trouble("Daedalus could not start", "Open a terminal in the Daedalus folder and type: python3 app. It then says what is wrong.")
+        sys.exit(1)
+    if a.quiet:
+        os.environ["PATH"] = launch.full_path()
     app = server.App(model=a.model)
-    try:
-        web = server.Server(app, a.port if a.port is not None else 8750)
-    except OSError:
-        if a.port is not None:
-            sys.exit("Port %d is in use. Choose another, or leave --port out." % a.port)
-        web = server.Server(app)
+    web, there = bind(app, a.port, not a.no_open)
+    if there:
+        app.shelf.shut()
+        launch.reopen(there)
+        return print("Daedalus is already running. It is open in your browser.")
+    pages = []
+
+    def opener():
+        name = open_page(web.link)
+        pages.append(name)
+        t = threading.Timer(60, forget, [name])        # the browser has read it by then
+        t.daemon = True
+        t.start()
+
+    def forget(name):
+        try:
+            os.unlink(name)
+        except OSError:
+            pass
 
     def quit_(*_):
         raise KeyboardInterrupt
     for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):      # SIGHUP: the terminal window was closed
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), quit_)
-    print("Daedalus is running. Keep this window open.\n\n  %s\n\nThis link is private: it can use your AI tools as you. Press Ctrl+C to stop." % web.link, flush=True)
-    page = None if a.no_open else open_page(web.link)
+    if not a.quiet:
+        print("Daedalus is running. Keep this window open.\n\n  %s\n\nThis link is private: it can use your AI tools as you. Press Ctrl+C to stop." % web.link, flush=True)
+    if not a.no_open:
+        web.opener = opener
+        opener()
+
+    def watch():
+        while not web.closing:
+            time.sleep(15)
+            if web.alone(IDLE):
+                return web.leave()
+    if a.quiet:
+        threading.Thread(target=watch, daemon=True).start()
     try:
         web.serve_forever()
     except KeyboardInterrupt:
@@ -59,8 +114,8 @@ def main():
             if hasattr(signal, name):
                 signal.signal(getattr(signal, name), signal.SIG_IGN)
         web.shut()
-        if page and os.path.exists(page):
-            os.unlink(page)
+        for name in pages:
+            forget(name)
 
 
 if __name__ == "__main__":

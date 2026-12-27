@@ -4,6 +4,9 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 
 ## Unreleased
 
+- New in the app: open it with a double-click, add it to your Applications folder on a Mac, and quit it from the page. No terminal window has to stay open.
+- New in the app: add photos, PDF, Office and text files to a message.
+- New in the app: **Your files**, a page with everything your team has made and everything you added.
 - Fixed: the app page could stay blank when it was opened, because the server refused some of its files.
 - New in the app: a pixel-art opening scene, and a six-page guide that you can skip or open again.
 - Easier to start: welcome pages in the app, a script that builds the whole team at once (`scripts/build-team.py`), commands in plain words on approval cards, speech to text that stays on your computer, and a new agent for hobbies and wellbeing.

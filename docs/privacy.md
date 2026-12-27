@@ -10,7 +10,7 @@
 
 ## What leaves it
 
-- **What you type, and every file an agent reads,** goes to the company behind the AI you chose: Anthropic, OpenAI or Google. What they keep, and whether they train on it, depends on your account with them. Check its privacy settings. A local model sends nothing.
+- **What you type, every file you add to a chat, and every file an agent reads,** goes to the company behind the AI you chose: Anthropic, OpenAI or Google. What they keep, and whether they train on it, depends on your account with them. Check its privacy settings. A local model sends nothing.
 - **A web search or web page** that an agent opens is seen by that site.
 - **A private backup,** only if you say yes to one. It goes to your own GitHub account.
 
