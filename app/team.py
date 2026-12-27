@@ -6,9 +6,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 from pathlib import Path
 
 NAME = re.compile(r"[a-z_][a-z0-9-]{0,60}")
+SAVING = threading.Lock()
 MOST = 60
 
 
@@ -89,9 +92,15 @@ def save(root, d):
     p = Path(root) / "me" / "config" / "world.json"
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        new = p.with_suffix(".new")
-        new.write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
-        os.replace(str(new), str(p))
+        with SAVING:        # two quick changes must not share one unfinished file
+            f, new = tempfile.mkstemp(dir=str(p.parent), prefix="world-", suffix=".new")
+            try:
+                with os.fdopen(f, "w", encoding="utf-8") as out:
+                    out.write(json.dumps(d, indent=1) + "\n")
+                os.replace(new, str(p))
+            except OSError:
+                os.unlink(new)
+                raise
         return True
     except OSError:
         return False

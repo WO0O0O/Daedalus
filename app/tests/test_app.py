@@ -906,7 +906,7 @@ class ServerTests(Base):
     def test_page_has_no_inline_code_or_outside_files(self):
         page = (HERE.parent / "static" / "index.html").read_text()
         self.assertNotRegex(page, r"<style|style=|\son\w+=|https?://")
-        js = "".join((HERE.parent / "static" / n).read_text() for n in ("app.js", "markdown.js", "world.js", "intro.js", "welcome.js", "voice.js"))
+        js = "".join((HERE.parent / "static" / n).read_text() for n in ("app.js", "markdown.js", "world.js", "pixel.js", "scene.js", "guide.js", "welcome.js", "voice.js"))
         self.assertNotRegex(js, r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function")
 
     def test_bad_bodies(self):
@@ -995,6 +995,12 @@ class ServerTests(Base):
         self.assertEqual(self.call("POST", "/api/look", look)[0], 200)
         got = json.loads(self.call("GET", "/api/team")[1])
         self.assertEqual((got["world"], got["looks"]), ("space", {"space": {"reviewer": {"costume": "robot", "skin": 1}}}))
+        done = []        # many quick changes at once: every one is saved, and nothing unfinished is left behind
+        crowd = [threading.Thread(target=lambda: done.append(self.call("POST", "/api/look", look)[0])) for _ in range(12)]
+        [t.start() for t in crowd]
+        [t.join() for t in crowd]
+        self.assertEqual(done, [200] * 12)
+        self.assertEqual([p.name for p in (self.root / "me" / "config").glob("*.new")], [])
         for bad in ({}, {"world": 1, "looks": {}}, {"world": "x", "looks": []}, {"world": "../x", "looks": {}}):
             self.assertEqual(self.call("POST", "/api/look", bad)[0], 409, bad)
         (self.root / "me" / "config" / "world.json").write_text("[")
