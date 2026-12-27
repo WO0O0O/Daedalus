@@ -186,7 +186,7 @@ export function stage(canvas, onPick) {
   }
   function free(n, id) {      // somewhere to walk to: not on top of anybody, and not where people wait for you
     const wait = people.some((q) => q.state === "need"); let to;
-    for (let i = 0; i < 20; i++) { to = [90 + ((n * 337 + Math.random() * 1020) % 1020), 395 + Math.random() * 160]; if (!(wait && to[1] > 480 && to[0] > 340 && to[0] < 870) && ![...at].some(([k, a]) => k !== id && [[a.x, a.y], a.to || [-999, 0]].some(([x, y]) => Math.abs(x - to[0]) < 95 && Math.abs(y - to[1]) < 60))) break; }
+    for (let i = 0; i < 20; i++) { to = [90 + ((n * 337 + Math.random() * 1020) % 1020), 395 + Math.random() * 160]; if (!(wait && to[0] > 340 && to[0] < 870) && ![...at].some(([k, a]) => k !== id && [[a.x, a.y], a.to || [-999, 0]].some(([x, y]) => Math.abs(x - to[0]) < 95 && Math.abs(y - to[1]) < 90))) break; }
     return to;
   }
   function move(dt) {
@@ -195,7 +195,7 @@ export function stage(canvas, onPick) {
       if (!a) at.set(q.id, a = { x: dx - 46, y: dy, dir: 1, pause: 1 + i * 0.7, to: null });
       const goal = q.state === "work" ? [dx - 14, dy - 4] : q.state === "need" ? [440 + ((i * 97) % 330), 552] : a.to;
       a.walking = false;
-      if (q.state === "rest" && !a.to && a.y > 480 && a.x > 340 && a.x < 870 && people.some((o) => o.state === "need")) a.pause = -1;      // make room
+      if (q.state === "rest" && !a.to && a.x > 340 && a.x < 870 && people.some((o) => o.state === "need")) a.pause = -1;      // make room
       if (q.state === "rest" && !a.to) { a.pause -= dt; if (a.pause < 0) a.to = free(i, q.id); }
       if (!goal) return;
       const gx = goal[0] - a.x, gy = goal[1] - a.y, d = Math.hypot(gx, gy), step = (q.state === "rest" ? 42 : 130) * dt;
@@ -212,14 +212,15 @@ export function stage(canvas, onPick) {
         const x = Math.round(a.x * Z), y = Math.round(a.y * Z); g.fillStyle = "rgba(35,26,53,.38)"; g.fillRect(x - 8, y - 1, 17, 2); g.fillRect(x - 6, y - 2, 13, 4);
         if (q.id === chosen) { g.fillStyle = HI; g.fillRect(x - 6, y + 3, 13, 1); g.fillRect(x - 10, y + 2, 4, 1); g.fillRect(x + 7, y + 2, 4, 1); g.fillRect(x - 11, y - 1, 1, 3); g.fillRect(x + 11, y - 1, 1, 3); }
         figure(g, q.look, a.walking ? "walk" : q.state, t + i * 1.3, x, y, a.dir);
-        if (q.state === "need") { const v = y - 60 + (Math.floor(t * 2.4) % 2); g.fillStyle = INK; g.fillRect(x - 5, v - 1, 11, 14); g.fillStyle = "#e5484d"; g.fillRect(x - 4, v, 9, 12); g.fillStyle = "#ff8a7a"; g.fillRect(x - 4, v, 9, 1); g.fillStyle = "#fff"; g.fillRect(x - 1, v + 2, 3, 5); g.fillRect(x - 1, v + 8, 3, 2); }
-        names.push([q.name, x, y]);
+        names.push([q.name, x, y, q.state === "need"]);
       } });
     });
     jobs.sort((a, b) => a.y - b.y).forEach((j) => j.run());
     c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(pic.c, 0, 0, canvas.width, canvas.height);
     const z = canvas.width / Math.max(1, canvas.clientWidth), size = Math.max(11, Math.min(13, canvas.clientWidth / 74)); c.font = `500 ${size * z}px ` + font(); c.textAlign = "center"; c.textBaseline = "middle";
+    names.sort((a, b) => a[3] - b[3]);      // whoever needs you is written last, so nothing covers it
     for (const [name, x, y] of names) { const w = c.measureText(name).width + 14 * z, h = (size + 7) * z, X = Math.max(w / 2 + 2, Math.min(canvas.width - w / 2 - 2, x * k)), Y = Math.min(canvas.height - h - 2, (y + 5) * k); c.fillStyle = "rgba(27,20,48,.82)"; c.beginPath(); c.roundRect(X - w / 2, Y, w, h, 5 * z); c.fill(); c.fillStyle = "#fff3dc"; c.fillText(name, X, Y + h / 2 + z * 0.5); }
+    for (const [, x, y] of names.filter((n) => n[3])) { const v = y - 60 + (Math.floor(t * 2.4) % 2); for (const [a, b, w, h, col] of [[-5, -1, 11, 14, INK], [-4, 0, 9, 12, "#e5484d"], [-4, 0, 9, 1, "#ff8a7a"], [-1, 2, 3, 5, "#ffffff"], [-1, 8, 3, 2, "#ffffff"]]) { c.fillStyle = col; c.fillRect((x + a) * k, (v + b) * k, w * k, h * k); } }
   }
   function frame(ms) {
     if (!on) return; if (!canvas.isConnected) return stop();       // the page has moved on

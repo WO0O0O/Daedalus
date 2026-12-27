@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 
 from describe import private_files, visible
-from files import PICTURES
+from files import PICTURES, SIZE_MAX, load
 from rpc import RpcChat
 
 ASKING = "default"
@@ -120,7 +120,13 @@ class AcpChat(RpcChat):
         """The pictures themselves, if the tool says that it takes them."""
         if not self.can_see:
             return []
-        return [{"type": "image", "mimeType": PICTURES[Path(p).suffix.lower()], "data": base64.b64encode((Path(self.root) / p).read_bytes()).decode("ascii")} for p in self.pictures]
+        out = []
+        for p in self.pictures:
+            try:
+                out.append({"type": "image", "mimeType": PICTURES[Path(p).suffix.lower()], "data": base64.b64encode(load(self.root, p, SIZE_MAX)).decode("ascii")})
+            except OSError:
+                pass        # it has gone since. The message still names it
+        return out
 
     def _ended(self, result, error):
         self._flush()

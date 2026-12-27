@@ -26,16 +26,19 @@ Use it as an app in your browser, or inside Claude Code and other coding tools.
 <img src="docs/assets/app/opening.png" width="100%" alt="The app's first page: a pixel-art Greek temple above the sea at sunset, with Daedalus flying past, and a button called Build my team">
 </p>
 
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/assets/app/chat.png" width="100%" alt="A chat that plans three dinners. A card asks: Create shopping-list.md? The buttons are No, Allow changes in this chat, and Allow once"><br><b>They ask first.</b> <sub>A change waits for your yes, in plain words.</sub></td>
-<td width="50%" valign="top"><img src="docs/assets/app/team.png" width="100%" alt="Your team as pixel people in a Greek courtyard. One raises a hand because it needs an answer, one works at a desk, the others walk about"><br><b>See who is doing what.</b> <sub>At a desk: working. Hand up: needs you.</sub></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/assets/app/files.png" width="100%" alt="The page Your files, with the shopping list that the team made open beside the list of files"><br><b>Keep what they make.</b> <sub>Ordinary files on your computer.</sub></td>
-<td width="50%" valign="middle"><b>Also in the app</b><br><br>Add photos, PDFs and Office files to a message<br>Several chats at once, saved on your computer<br>Setup in about three minutes, with no commands<br>Light and dark</td>
-</tr>
-</table>
+**They ask first.** A change waits for your yes, in plain words.
+
+<img src="docs/assets/app/chat.png" width="100%" alt="A chat that plans three dinners. A card asks: Create me/domains/household/shopping-list.md? The buttons are No, Allow changes in me/ in this chat, and Allow once">
+
+**See who is doing what.** At a desk: working. Hand up: needs you.
+
+<img src="docs/assets/app/team.png" width="100%" alt="Your team as pixel people in a Greek courtyard. One raises a hand because it needs an answer, one works at a desk, the others walk about">
+
+**Keep what they make.** Ordinary files on your computer.
+
+<img src="docs/assets/app/files.png" width="100%" alt="The page Your files, with the shopping list that the team made open beside the list of files">
+
+You can also add photos, PDFs and Office files to a message, and have several chats at once. Setup takes about three minutes and needs no commands.
 
 <sub>These are real screenshots of the app, with a stand-in AI and a made-up example. <a href="docs/assets/app/make.mjs">This script</a> takes them.</sub>
 

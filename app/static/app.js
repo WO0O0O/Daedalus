@@ -264,6 +264,10 @@ function leave() { going++; if (document.body.classList.contains("touring")) lea
 
 // ---- photos and documents that go with a message
 const trays = new Map(), PHOTO = /\.(png|jpe?g|gif|webp)$/i, MOST = 6; let loading = 0;
+const became = new Map(), home = (id) => { while (became.has(id)) id = became.get(id); return id; };       // an empty chat can be replaced by another one
+function carry(from, to) { if (from === to || !from) return; became.set(from, to); became.delete(to); if (trays.has(from)) { trays.set(to, [...(trays.get(to) || []), ...trays.get(from)].slice(0, MOST)); trays.delete(from); } }
+/** Another AI, model or key gives an empty chat a new name. What was typed and added goes with it. */
+async function swap(r) { const id = (await r.json()).chat; if (id !== chat && !thread.childElementCount) { carry(chat, id); typed.set(id, $("msg").value); } show(id); }
 const tray = () => trays.get(chat) || [];
 function drawTray() {
   const wait = loading ? el("span", "chip2", el("i", "spin"), el("span", "", "Adding…")) : null;
@@ -274,15 +278,15 @@ function drawTray() {
 }
 const words = (t) => { $("full").hidden = !t; $("full").textContent = t || FULL; }, FULL = $("full").textContent;
 async function addFiles(files) {
-  const mine = chat; files = [...files]; if (!files.length || !ready) return; words("");
+  const from = chat, mine = () => home(from); files = [...files]; if (!files.length || !ready) return; words("");
   const wrong = [], room = MOST - tray().length; if (files.length > room) wrong.push("You can add " + MOST + " files to one message.");
   for (const f of files.slice(0, Math.max(0, room))) {
     loading++; drawTray();
     try {
-      const r = await fetch("/api/add", { method: "POST", headers: { ...headers, "Content-Type": "application/octet-stream", "X-Name": encodeURIComponent(f.name || "picture.png") }, body: f }), got = await r.json();
-      if (r.ok) trays.set(mine, [...(trays.get(mine) || []), { path: got.path, name: got.name, fresh: true, small: PHOTO.test(got.name) ? await drawn(f, 36, true) : null }]); else wrong.push(got.error || f.name + " was not added.");
+      const r = await fetch("/api/add", { method: "POST", headers: { ...headers, "Content-Type": "application/octet-stream", "X-Name": encodeURIComponent(f.name || "picture.png") }, body: f }), got = await r.json(), small = r.ok && PHOTO.test(got.name) ? await drawn(f, 36, true) : null;
+      if (r.ok && (trays.get(mine()) || []).length >= MOST) { wrong[0] = "You can add " + MOST + " files to one message."; post("drop", { path: got.path }); } else if (r.ok) trays.set(mine(), [...(trays.get(mine()) || []), { path: got.path, name: got.name, fresh: true, small }]); else wrong.push(got.error || f.name + " was not added.");
     } catch { wrong.push((f.name || "That file") + " was not added. The most is 25 MB."); }
-    loading--; if (mine === chat) drawTray(); else refresh();
+    loading--; if (mine() === chat) drawTray(); else refresh();
   }
   if (wrong.length) { words(wrong.join(" ")); tell(wrong.join(" ")); } $("msg").focus();
 }
@@ -298,7 +302,7 @@ let papers = null;
 async function browse(path) {
   leave(); shutMenu(); shutSure(false); hush(); const mine = going;
   papers ||= filesPage($("papers"), { el, button, icon, post, get: (p) => fetch("/api/" + p, { headers }),
-    ask: async (f) => { leave(); const at = going, r = await post("new", {}); if (!r.ok || await arrive(r, at)) return; if (!tray().some((x) => x.path === f.path)) trays.set(chat, [...tray(), { path: f.path, name: f.name }].slice(0, MOST)); drawTray(); $("msg").focus(); } });
+    ask: async (f) => { leave(); const at = going, r = await post("new", {}); if (!r.ok || await arrive(r, at)) return; if (!tray().some((x) => x.path === f.path)) { if (tray().length >= MOST) words("You can add " + MOST + " files to one message."); else trays.set(chat, [...tray(), { path: f.path, name: f.name }]); } drawTray(); $("msg").focus(); } });
   const opened = papers.open(path).then(() => true, () => false); if (!await opened) return tell("Daedalus is not answering.");
   if (mine !== going) return;
   document.body.classList.add("away"); if (small()) document.body.classList.add("shut"); $("papers").hidden = false; $("files").setAttribute("aria-current", "page"); drawList();
@@ -329,7 +333,7 @@ async function greet() {
   const end = async () => { hush(); greeting = false; document.body.classList.remove("new"); $("welcome").hidden = true; $("welcome").replaceChildren(); $("chat").hidden = false; await start(); };
   await welcome($("welcome"), { el, button, mic, post, hush, help: (e, then) => help(e, then),
     get: async (path) => (await fetch("/api/" + path, { headers })).json(),
-    use: async (id) => { const r = await post("choose", { engine: id, model: null }); if (r.ok) await arrive(r); },
+    use: async (id) => { const r = await post("choose", { engine: id, model: null }); if (r.ok) await swap(r); },
     skip: () => { later = true; end(); },
     done: async (what, people) => { const r = await post("new", {}); if (r.ok) await arrive(r); later = true; await end(); if (what === "guide") tour(people, true); } });
 }
@@ -371,7 +375,7 @@ async function choose(engine, id) {
   shutMenu();
   const r = await post("choose", { engine, model: id });
   if (!r.ok) return say("That did not change. Try again when the reply has finished.");
-  await arrive(r); $("dlg").close(); await start(); tell("Now using " + (id ? nameOf(id) : ai.name));
+  await swap(r); $("dlg").close(); await start(); tell("Now using " + (id ? nameOf(id) : ai.name));
 }
 let shutMenu = () => {};
 function openMenu() {
@@ -412,7 +416,7 @@ function keyForm(e) {
   const save = async (key) => {
     const r = await post("key", { engine: e.id, key }); input.value = "";
     if (!r.ok) { wrong.textContent = "That does not look like a key. Copy it again, without spaces."; return; }
-    lists.delete(e.id); await arrive(r); $("dlg").close(); await start(); tell(key ? "Key added" : "Key removed");
+    lists.delete(e.id); await swap(r); $("dlg").close(); await start(); tell(key ? "Key added" : "Key removed");
   };
   input.onkeydown = (k) => { if (k.key === "Enter") save(input.value.trim()); };
   dialog(el("h2", "", "Your own " + e.maker + " key"), el("p", "soft", e.maker + " charges your account for what you use. The key goes only to " + e.tool + " on this computer. It is kept until you stop Daedalus, and never saved."),
@@ -488,7 +492,7 @@ async function listen() {
   }
 }
 function take(e) {
-  if (e.type === "chat") { if (trays.has(chat)) { trays.set(e.chat, trays.get(chat)); trays.delete(chat); } return void follow(e.chat); }
+  if (e.type === "chat") { carry(chat, e.chat); return void follow(e.chat); }
   if (e.type === "list") return void hear(e.chats);
   if (e.n <= last) return;
   last = e.n; on[e.type]?.(e);

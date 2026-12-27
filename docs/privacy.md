@@ -8,6 +8,8 @@
 - The app's microphone button turns sound into text on this computer. The app only shows it when the browser says that it can do that without the internet. Your computer's own dictation is different: Windows voice typing sends the sound to Microsoft, and a Mac sends it to Apple unless its Keyboard settings say that it stays on the device.
 - Updates never change `me/`.
 
+- When you add a Word, Excel, PowerPoint or PDF file to a chat, the app keeps its words as plain text in a hidden folder, `me/files/.text/`, so that the AI can read them. The copy is removed the next time you open Your files or send a file, once the document is gone or on your off-limits list.
+
 ## What leaves it
 
 - **What you type, every file you add to a chat, and every file an agent reads,** goes to the company behind the AI you chose: Anthropic, OpenAI or Google. What they keep, and whether they train on it, depends on your account with them. Check its privacy settings. A local model sends nothing.

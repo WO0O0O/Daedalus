@@ -32,7 +32,7 @@ def open_page(link):
     return name
 
 
-def bind(app, port, ask):
+def bind(app, port, ask, found=False):
     """(server, None), or (None, port) if this folder's Daedalus already runs there."""
     if port is not None:
         try:
@@ -45,6 +45,8 @@ def bind(app, port, ask):
         except OSError:
             if ask and launch.running(app.root, [p]):
                 return None, p
+    if found:       # it must be on a port where the next start can find it
+        sys.exit("Every port that Daedalus uses is taken.")
     return server.Server(app), None
 
 
@@ -64,7 +66,7 @@ def main():
     if a.quiet:
         os.environ["PATH"] = launch.full_path()
     app = server.App(model=a.model)
-    web, there = bind(app, a.port, not a.no_open)
+    web, there = bind(app, a.port, not a.no_open, found=a.quiet)
     if there:
         app.shelf.shut()
         launch.reopen(there)
@@ -93,7 +95,7 @@ def main():
         print("Daedalus is running. Keep this window open.\n\n  %s\n\nThis link is private: it can use your AI tools as you. Press Ctrl+C to stop." % web.link, flush=True)
     if not a.no_open:
         web.opener = opener
-        opener()
+        web.show()       # on its own, so that a slow browser cannot keep a second start waiting
 
     def watch():
         while not web.closing:

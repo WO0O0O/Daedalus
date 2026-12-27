@@ -6,6 +6,7 @@ Standard library only (Python 3.8+).
 """
 import hmac
 import json
+import os
 import re
 import secrets
 import threading
@@ -121,6 +122,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/welcome":
             return self._reply(200, dict(app.engines.status(every=True), **team.choices(app.root)))
         if url.path == "/api/files":
+            files.tidy(app.root)
             return self._reply(200, {"files": files.listed(app.root)})
         if url.path == "/api/file":
             try:
@@ -275,11 +277,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
-    daemon_threads, allow_reuse_address, closing = True, False, False
+    daemon_threads, closing = True, False
+    allow_reuse_address = os.name != "nt"       # take a port again right after a stop. On Windows this would let two programs share one
     request_queue_size = 128        # the usual 5 is too few: a browser asks for every file of the page at once, and one refused file is a blank page
 
     def __init__(self, app, port=0):
-        self.app, self.opener, self.shown = app, None, 0.0       # opener: shows the page in the browser
+        self.app, self.opener, self.shown = app, None, None       # opener: shows the page in the browser
         self.pages, self.empty, self.count = 0, time.monotonic(), threading.Lock()
         super().__init__(("127.0.0.1", port), Handler)
 
@@ -291,7 +294,7 @@ class Server(ThreadingHTTPServer):
 
     def show(self):
         with self.count:
-            if not self.opener or time.monotonic() - self.shown < 2:        # two quick double-clicks open one page
+            if not self.opener or self.shown is not None and time.monotonic() - self.shown < 2:        # two quick double-clicks open one page
                 return bool(self.opener)
             self.shown = time.monotonic()
         threading.Thread(target=self.opener, daemon=True).start()

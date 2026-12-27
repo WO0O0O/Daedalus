@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-PORTS = range(8750, 8760)       # always tried in this order, so a second start can find the first one
+PORTS = range(8750, 8770)       # always tried in this order, so a second start can find the first one
 BUNDLE = "local.daedalus.app"
 
 
@@ -83,12 +83,16 @@ def full_path():
     """An app icon starts with a short PATH, so ask the user's own shell where their tools are."""
     parts = os.environ.get("PATH", "").split(os.pathsep)
     if os.name != "nt":
+        out = b""
         try:
-            out = subprocess.run([os.environ.get("SHELL") or "/bin/sh", "-ilc", "printf '<<%s>>' \"$PATH\""], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=6, start_new_session=True).stdout.decode("utf-8", "replace")
-            if "<<" in out and ">>" in out:
-                parts += out.rsplit("<<", 1)[1].split(">>", 1)[0].split(os.pathsep)
+            out = subprocess.run([os.environ.get("SHELL") or "/bin/sh", "-ilc", "printf '<<%s>>' \"$PATH\""], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=6, start_new_session=True).stdout
+        except subprocess.TimeoutExpired as e:
+            out = e.stdout or b""       # something in the settings hangs on, but the answer may be there
         except (OSError, subprocess.SubprocessError):
             pass
+        out = out.decode("utf-8", "replace")
+        if "<<" in out and ">>" in out:
+            parts += out.rsplit("<<", 1)[1].split(">>", 1)[0].split(os.pathsep)
         parts += [os.path.expanduser("~/.local/bin"), "/opt/homebrew/bin", "/usr/local/bin"]
     return os.pathsep.join(dict.fromkeys(p for p in parts if os.path.isabs(p)))
 
@@ -193,9 +197,14 @@ def add_icon(root=ROOT, where=None, show=True):
                 plistlib.dump(info, f)
             if app.exists():
                 shutil.move(str(app), str(Path(tmp) / "old.app"))
-            os.rename(str(new), str(app))
+            try:
+                os.rename(str(new), str(app))
+            except OSError:
+                if (Path(tmp) / "old.app").exists():
+                    os.rename(str(Path(tmp) / "old.app"), str(app))
+                raise
     except (OSError, shutil.Error, subprocess.SubprocessError):
         return "The icon could not be added. Daedalus works as before."
     if show:
-        subprocess.run(["/usr/bin/open", "-R", str(app)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        subprocess.Popen(["/usr/bin/open", "-R", str(app)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return ""
