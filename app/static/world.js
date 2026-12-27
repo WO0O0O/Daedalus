@@ -217,18 +217,18 @@ export function stage(canvas, onPick) {
     for (const [name, x, y] of names) { const w = c.measureText(name).width + 14 * z, h = (size + 7) * z, X = Math.max(w / 2 + 2, Math.min(canvas.width - w / 2 - 2, x * k)), Y = Math.min(canvas.height - h - 2, (y + 5) * k); c.fillStyle = "rgba(27,20,48,.82)"; c.beginPath(); c.roundRect(X - w / 2, Y, w, h, 5 * z); c.fill(); c.fillStyle = "#fff3dc"; c.fillText(name, X, Y + h / 2 + z * 0.5); }
   }
   function frame(ms) {
-    if (!on) return; if (!canvas.isConnected) { on = false; return; }       // the page has moved on
+    if (!on) return; if (!canvas.isConnected) return stop();       // the page has moved on
     if (ms - last > 40) { const dt = Math.min(0.1, (ms - last) / 1000); last = ms; clock += dt; if (!document.hidden) { move(dt); paint(clock); } }
     if (!still.matches) requestAnimationFrame(frame);
   }
   const hit = (e) => { const r = canvas.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H; return people.filter((q) => { const a = at.get(q.id); return a && Math.abs(a.x - x) < 30 && y < a.y + 34 && y > a.y - 112; }).sort((a, b) => at.get(b.id).y - at.get(a.id).y)[0]; };
   canvas.onclick = (e) => { const q = hit(e); if (q) onPick(q.id); };
   canvas.onpointermove = (e) => { canvas.style.cursor = hit(e) ? "pointer" : ""; };
-  const now = () => { if (was && !canvas.isConnected) return void removeEventListener("resize", now); was = canvas.isConnected; if (still.matches && on) { move(1); paint(1); } }; let was = false;
-  addEventListener("resize", now); still.onchange = () => { if (on) requestAnimationFrame(frame); };
+  const now = () => { if (still.matches && on) { move(1); paint(1); } }, stop = () => { on = false; removeEventListener("resize", now); };
+  still.onchange = () => { if (on) requestAnimationFrame(frame); };
   return {
     show(list, pick) { people = list.slice(0, ROOM); chosen = pick; now(); },
-    play(yes) { if (yes === on) return; on = yes; if (on) { last = performance.now(); move(0.01); paint(clock); requestAnimationFrame(frame); } },
+    play(yes) { if (yes === on) return; if (!yes) return stop(); on = true; addEventListener("resize", now); last = performance.now(); move(0.01); paint(clock); requestAnimationFrame(frame); },
   };
 }
 /** The new team, side by side in the courtyard. */
