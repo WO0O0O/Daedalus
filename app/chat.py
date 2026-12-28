@@ -187,7 +187,7 @@ class Chat:
         """files: paths in this folder that came with the message, already checked."""
         tell = text + (notes(self.root, files, self.asks_to_read) if files else "")
         if names:       # the page shows the agents as Greek gods, and the AI only knows their real names
-            tell += "\n\n(Note from the app, about names: here %s.)" % ", ".join("%s is %s" % (n["name"], "you, the one the user talks to" if n["id"] == "_guide" else "the agent " + n["id"]) for n in names)
+            tell += "\n\n(Note from the app: on this team, %s. This only matters if the user means someone on the team, and not a person, a company or a myth with the same name.)" % ", ".join("%s is %s" % (n["name"], "you, the one the user talks to" if n["id"] == "_guide" else "the agent " + n["id"]) for n in names)
         with self.cond:
             if self.closed or self.busy:
                 return False

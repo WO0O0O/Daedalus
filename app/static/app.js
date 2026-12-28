@@ -220,13 +220,16 @@ function lookOf(id) {
 function cast() {      // who is which god. Never two the same: what you chose comes first, then the usual one, then anyone who is left
   const got = new Map(), ids = [...crew.agents.map((a) => a.id), GUIDE.id].filter(ours), left = (x) => Object.hasOwn(COSTUMES, x || "") && ![...got.values()].includes(x);
   for (const id of ids) { const x = crew.looks.myth?.[id]?.costume; if (left(x)) got.set(id, x); }
-  for (const id of ids) if (!got.has(id)) got.set(id, left(usual(id)) ? usual(id) : Object.keys(COSTUMES).find(left));
+  for (const id of ids) if (!got.has(id) && left(usual(id))) got.set(id, usual(id));
+  for (const id of ids) if (!got.has(id)) got.set(id, Object.keys(COSTUMES).find(left));
   return got;
 }
 /** The agents that a message calls by the name of their god, so that the AI knows who is meant. */
-async function meant(text) {
-  try { await saving; crew = await (await fetch("/api/team", { headers })).json(); } catch { return []; }
-  return [...cast()].filter(([, x]) => new RegExp("\\b" + GODS[x].name + "\\b", "i").test(text)).map(([id, x]) => ({ id, name: GODS[x].name }));
+async function meant(text) {      // whatever goes wrong here, the message itself must still go
+  try {
+    await saving; const r = await fetch("/api/team", { headers }); if (!r.ok) return [];
+    crew = await r.json(); return [...cast()].filter(([, x]) => new RegExp("\\b" + GODS[x].name + "\\b", "i").test(text)).map(([id, x]) => ({ id, name: GODS[x].name }));
+  } catch { return []; }
 }
 const godOf = (a) => GODS[lookOf(a.id).costume], called = (a) => ours(a.id) ? godOf(a).name : a.name;      // an agent that you made keeps the name you gave it
 let motto = null;
