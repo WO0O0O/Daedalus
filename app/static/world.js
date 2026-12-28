@@ -9,7 +9,7 @@ export * from "/figures.js";
 
 export const STATE_WORDS = { work: "Working", need: "Needs you", rest: "Free" };
 // who is who until you change it. An agent that you made yourself keeps its own name, and looks like one of the OTHERS
-const USUAL = { architect: "builder", reviewer: "wisdom", _guide: "messenger", "chief-of-staff": "thunder", "home-and-travel": "hearth", "hobbies-and-wellbeing": "health", "money-and-admin": "under", "learning-tutor": "memory", writer: "poet", "career-coach": "strength", marketer: "love", "web-designer": "rainbow", "software-engineer": "forge", "project-builder": "fire", "data-science": "stars", "research-analyst": "hunter", "investing-analyst": "sea" };
+const USUAL = { architect: "builder", reviewer: "wisdom", _guide: "messenger", "chief-of-staff": "thunder", "home-and-travel": "hearth", "hobbies-and-wellbeing": "health", "money-and-admin": "under", "learning-tutor": "memory", writer: "poet", "career-coach": "victory", marketer: "love", "web-designer": "rainbow", "software-engineer": "forge", "project-builder": "fire", "data-science": "stars", "research-analyst": "hunter", "investing-analyst": "sea" };
 const OTHERS = ["hero", "gorgon", "oracle", "thread", "bull"];
 export const usual = (id) => Object.hasOwn(USUAL, id) ? USUAL[id] : OTHERS[[...id].reduce((n, x) => (n * 31 + x.charCodeAt(0)) >>> 0, 7) % OTHERS.length];
 export const ours = (id) => Object.hasOwn(USUAL, id);
@@ -130,7 +130,7 @@ export function stage(canvas, onPick) {
         const x = Math.round(a.x * Z), y = Math.round(a.y * Z); g.fillStyle = "rgba(35,26,53,.38)"; g.fillRect(x - 11, y - 1, 23, 2); g.fillRect(x - 8, y - 2, 17, 4);
         if (q.id === chosen) { g.fillStyle = HI; g.fillRect(x - 6, y + 3, 13, 1); g.fillRect(x - 10, y + 2, 4, 1); g.fillRect(x + 7, y + 2, 4, 1); g.fillRect(x - 11, y - 1, 1, 3); g.fillRect(x + 11, y - 1, 1, 3); }
         const from = acts.get(q.id), u = from === undefined || q.state !== "rest" ? -1 : Math.min(1, (clock - from) / SHOW), p = u < 0 ? null : POWERS[q.look.id], who = p?.empty ? { ...q.look, prop: "" } : q.look, b = (dx, dy, w, h, col) => { g.fillStyle = col; g.fillRect(a.dir > 0 ? x + dx : x - dx - w + 1, y + dy, w, h); };
-        p?.back?.(b, u, t); figure(g, who, a.walking ? "walk" : p ? p.pose?.(u) || "cast" : q.state, t + i * 1.3, x, y - (p?.lift?.(u) || 0), a.dir); p?.front?.(b, u, t);
+        p?.back?.(b, u, t); figure(g, who, a.walking ? "walk" : p ? "cast" : q.state, t + i * 1.3, x, y - (p?.lift?.(u) || 0), a.dir); p?.front?.(b, u, t);
         names.push([q.name, x, y, q.state === "need"]);
       } });
     });

@@ -17,7 +17,7 @@ export const COSTUMES = {
   under: { build: "man", wear: "chiton", mane: "flow", beard: "point", hat: "iron", prop: "bident", cape: "#1d1829", colour: 10, trim: "#8a6bd0", hair: 0, skin: 6, stern: 1 },
   health: { build: "woman", wear: "chiton", mane: "bun", hat: "band", prop: "bowl", serpent: 1, colour: 11, trim: "#5f9f5a", hair: 1, skin: 1 },
   memory: { build: "woman", wear: "chiton", mane: "long", hat: "veil", prop: "tablet", colour: 3, trim: "#c9d8ff", hair: 5, skin: 0, veil: "#8f86d0" },
-  strength: { build: "strong", wear: "kilt", mane: "short", hat: "guard", prop: "column", plate: 1, colour: 5, trim: "#e8b84a", hair: 0, skin: 1, stern: 1, bracer: "#c98a3c" },
+  victory: { build: "woman", wear: "chiton", mane: "bun", hat: "laurel", prop: "wreath", back: "gold", colour: 11, trim: "#e8b84a", hair: 2, skin: 1 },
   love: { build: "woman", wear: "chiton", mane: "long", hat: "roses", prop: "mirror", shell: 1, colour: 7, trim: "#ffe6b0", hair: 8, skin: 0 },
   rainbow: { build: "woman", wear: "chiton", mane: "bun", hat: "band", prop: "jug", back: "rainbow", colour: 11, trim: "#e8b84a", hair: 1, skin: 1 },
   fire: { build: "strong", wear: "kilt", mane: "curls", beard: "short", prop: "torch", chain: 1, colour: 4, trim: "#8a3b2c", hair: 3, skin: 1 },
@@ -51,6 +51,7 @@ function sprite(l, pose, n) {
   if (l.halo) { for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + 0.2; line(1 + Math.cos(a) * 13, -47 + U + Math.sin(a) * 13, 1 + Math.cos(a) * (i % 2 ? 16 : 18), -47 + U + Math.sin(a) * (i % 2 ? 16 : 18), i % 2 ? "#ffb84e" : "#ffe27a", 2); } ball(1, -47 + U, 12, 12, "#ffd35a", (x, y, d) => d > 0.82 ? "#ffb84e" : "#ffe27a"); }
   if (l.shell) for (let i = -5; i <= 5; i++) { const a = -Math.PI / 2 + i * 0.27, len = 25 - Math.abs(i) * 1.1; for (let r = 5; r < len; r++) R(Math.cos(a) * r, -25 + U + Math.sin(a) * r, 5, 3, r > len - 3 ? "#fff1ea" : i & 1 ? "#e9a6ae" : "#f8cdc8"); }
   if (l.back === "wings" || l.back === "rainbow") for (const side of [-1, 1]) for (let i = 0; i < 13; i++) { const v = i / 12, x = side * (6 + v * 20), y = -36 + U - Math.sin(v * 2.4) * 13, len = 8 + Math.sin(v * 2.7 + 0.35) * 19; for (let j = 0; j < len; j++) R(x - side * j * 0.16, y + j, 2, 1, l.back === "rainbow" ? BOW[Math.min(5, (j / len) * 6 | 0)] : j < 3 ? "#c98a5a" : i % 2 ? "#fff8e8" : "#e4d2bb"); R(x - side * len * 0.16, y + len, 2, 1, l.back === "rainbow" ? "#5a3f96" : "#b59a86"); }
+  if (l.back === "gold") for (const side of [-1, 1]) for (let i = 0; i < 15; i++) { const v = i / 14, x = side * (5 + v * 17), y = -34 + U - v * 24 + Math.sin(v * 3.1) * 3, len = 9 + Math.sin(v * 2.5 + 0.3) * 17; for (let j = 0; j < len; j++) R(x + side * j * 0.12, y + j, 2, 1, j < 3 ? "#c98a3c" : j > len - 4 ? "#fff3c4" : i % 2 ? "#f3cf6a" : "#e0ab42"); R(x + side * len * 0.12, y + len, 2, 1, "#a8743a"); }      // raised high, as she lands
   if (l.cape) for (let y = -37; y < -3; y++) { const u = (y + 37) / 34, a = -B.s - 1 - u * 5 - (step ? 2 * u : 0), b = B.s - 2 + u * 3; for (let x = Math.round(a); x <= b; x++) P(x, y + U, x < a + 2 ? tone(l.cape, -0.45) : (x + (y >> 2)) % 5 === 0 ? tone(l.cape, -0.34) : tone(l.cape, -0.16)); if (l.hat === "lion" && y > -8 && y % 2) P(a - 1, y, l.cape); }
   if (l.back === "quiver") { limb(-13, -42 + U, -5, -22 + U, 5, "#7a4a2c"); for (const [x, y] of [[-15, -46], [-12, -48], [-9, -47]]) { R(x, y + U, 2, 4, "#fff8e8"); P(x + 1, y + U - 1, "#e5484d"); line(x + 1, y + 4 + U, x + 2, y + 6 + U, WLT); } }
   if (l.mane === "long" || l.mane === "flow" || l.mane === "braid") { const end = l.mane === "flow" ? -33 : l.mane === "braid" ? -38 : -25; for (let y = -52; y < end; y++) { const w = Math.round(Math.sin(y * 0.8) * 1.2), a = -8 - (y > -46 ? 1 : 0) + w; for (let x = a; x < 0; x++) P(x, y + U, x === a ? tone(hair, -0.5) : (x + (y >> 1)) % 4 === 0 ? hd : (x + (y >> 1)) % 4 === 2 ? tone(hair, 0.16) : hair); } }
@@ -60,8 +61,7 @@ function sprite(l, pose, n) {
   // the arm behind, and what it holds
   const sx = -B.s, aw = B.a, bk = tone(skin, -0.3);
   const cuff = (x, y) => l.bracer && (R(x - 1, y, aw + 1, 4, l.bracer), R(x + aw - 1, y, 1, 4, tone(l.bracer, 0.4)));
-  if (pose === "lift") { limb(sx, -35, sx - 3, -45, aw, bk); limb(sx - 3, -46, sx - 1, -56, aw, bk, aw - 1); cuff(sx - 2, -53); R(sx - 1, -59, 4, 3, skin); }
-  else if (pose === "need") { limb(sx, -35 + U, sx - 5, -44, aw, bk); limb(sx - 5, -45, sx - 4 + n * 2, -56, aw, bk, aw - 1); cuff(sx - 5 + n, -53); R(sx - 4 + n * 2, -60, 4, 4, skin); }
+  if (pose === "need") { limb(sx, -35 + U, sx - 5, -44, aw, bk); limb(sx - 5, -45, sx - 4 + n * 2, -56, aw, bk, aw - 1); cuff(sx - 5 + n, -53); R(sx - 4 + n * 2, -60, 4, 4, skin); }
   else if (l.off) { limb(sx, -35 + U, sx - 4, -27 + U, aw, bk); limb(sx - 4, -27 + U, sx - 5, -24 + U, aw, bk, aw - 1);
     if (l.off === "spear") { line(sx - 4, 0, sx - 4, -62 + U, WOOD, 2); for (let i = 0; i < 8; i++) R(sx - 3 - (i > 3 ? 8 - i : i + 1) / 2, -70 + i + U, Math.max(1, i > 3 ? 8 - i : i + 1), 1, i & 1 ? "#dfe5ee" : STEEL); }
     else { line(sx - 3, -20 + U, sx - 6, -44 + U, "#6e5a34", 1); for (let i = 0; i < 7; i++) { R(sx - 9 + (i & 1) * 5, -45 + i * 3 + U, 4, 2, i % 2 ? "#6d9f4a" : "#4f7f42"); } }
@@ -101,7 +101,6 @@ function sprite(l, pose, n) {
   if (l.strap) { for (let i = 0; i < 16; i++) R(-B.s + 2 + i * 0.8, -36 + i + U, 3, 1, i % 4 ? l.strap : GOLD); }
   if (l.night) for (const [x, y] of [[-4, -18], [3, -15], [-2, -11], [5, -8], [0, -6], [-6, -6], [4, -20], [-3, -31], [3, -28]]) { P(x, y, "#fffdf0"); if ((x + y) & 1) { P(x + 1, y, "#9fb4ff"); P(x - 1, y, "#9fb4ff"); } }
   if (l.cape) { R(-B.s, -38 + U, B.s, 3, l.cape); R(2, -38 + U, B.s - 3, 2, tone(l.cape, 0.2)); R(1, -37 + U, 3, 3, GOLD); }
-  if (l.plate) { const g = "#c98a3c"; for (let y = -37; y < -25; y++) { const h = Math.round(wide(y)); for (let x = -h + 1; x < h; x++) P(x, y + U, x > h - 3 ? tone(g, 0.5) : x < -h + 3 ? tone(g, -0.4) : y === -30 || x === 1 ? tone(g, -0.3) : g); } ball(1, -31 + U, 3, 3, GOLD); for (const [x, k] of [[-B.s, -0.25], [B.s - 1, 0.1]]) { ball(x, -35 + U, 5, 4, tone(g, k)); R(x - 2, -38 + U, 4, 1, tone(g, 0.5)); } }
 
   // ---- head: the face looks to the right, and has room for real features
   const H = NECK, bull = l.mane === "bull";
@@ -133,7 +132,6 @@ function sprite(l, pose, n) {
     tiara() { R(-6, H - 13, 14, 1, GOLD); for (const [x, h] of [[-1, 2], [2, 4], [5, 3], [7, 2]]) R(x, H - 13 - h, 1, h, tone(GOLD, 0.4)); P(2, H - 15, "#e5484d"); },
     laurel() { for (let i = 0; i < 8; i++) { const x = -7 + i * 2, y = H - 13 - (i > 1 ? 1 : 0) - (i & 1); R(x, y, 3, 1, i & 1 ? "#a9c85a" : "#5f8f42"); R(x + 1, y - 1, 2, 1, i & 1 ? "#5f8f42" : "#a9c85a"); } R(7, H - 14, 2, 2, "#e8c25a"); },
     corinth() { const g = trim, gd = tone(g, -0.38), gl = tone(g, 0.5), r = "#c2352f"; for (let i = 0; i < 26; i++) { const a = 0.35 + i * 0.118, x = -1 + Math.cos(a) * 12, y = H - 14 - Math.sin(a) * 11; R(x - 1, y - 2, 4, 6, i % 3 ? r : tone(r, -0.32)); P(x + 1, y - 3, tone(r, 0.35)); } for (let i = 0; i < 12; i++) R(-14 - (i > 6 ? 1 : 0), H - 13 + i, 4, 1, i % 3 ? r : tone(r, -0.32)); ball(1, H - 15, 8, 6, g); R(-7, H - 14, 5, 10, g); R(-7, H - 14, 1, 10, gd); R(-3, H - 9, 2, 6, gd); R(-2, H - 12, 11, 1, gd); R(3, H - 20, 4, 3, gl); R(1, H - 17, 2, 2, INK); R(5, H - 17, 2, 2, INK); R(4, H - 17, 1, 4, gl); },
-    guard() { const g = "#c98a3c", gd = tone(g, -0.4), b = "#3b5fb0"; for (let i = 0; i < 15; i++) { R(-6 + i, H - 26 + Math.round(Math.abs(i - 7) * 0.5), 1, 7, i % 3 ? b : tone(b, -0.35)); P(-6 + i, H - 27 + Math.round(Math.abs(i - 7) * 0.5), tone(b, 0.4)); } ball(1, H - 14, 8, 7, g); R(-7, H - 13, 6, 12, g); R(-7, H - 13, 1, 12, gd); R(-2, H - 11, 11, 2, gd); R(3, H - 11, 2, 1, g); R(-1, H - 5, 3, 6, g); R(1, H - 5, 1, 6, gd); R(3, H - 19, 4, 2, tone(g, 0.5)); },
     petasos() { const g = "#c9a25a"; ball(1, H - 16, 6, 4, g); R(-9, H - 13, 21, 2, g); R(-9, H - 12, 21, 1, tone(g, -0.4)); R(3, H - 19, 3, 1, tone(g, 0.5)); for (const [x0, d] of [[-5, -1], [5, 1]]) for (let i = 0; i < 6; i++) { R(x0 + d * i * 1.4 - (d < 0 ? 4 : 0), H - 17 - i * 1.7, 5 - (i >> 1), 2, i & 1 ? "#e4d8d0" : "#ffffff"); } },
     coral() { R(-6, H - 14, 14, 3, GOLD); R(-6, H - 12, 14, 1, tone(GOLD, -0.4)); for (const [x, h] of [[-6, 5], [-2, 7], [2, 9], [6, 6]]) { R(x, H - 14 - h, 2, h, "#f07a5a"); R(x - 1, H - 13 - h, 4, 1, "#f07a5a"); P(x + 1, H - 14 - h, "#ffc0a0"); } ball(2, H - 13, 1.6, 1.6, "#dffaf4"); },
     iron() { const f = "#4a4060"; R(-7, H - 15, 16, 4, f); R(-7, H - 12, 16, 1, "#241d33"); for (const [x, h] of [[-7, 6], [-4, 9], [0, 7], [3, 11], [7, 7]]) { for (let i = 0; i < h; i++) R(x + i * 0.15, H - 15 - i, i > h - 3 ? 1 : 2, 1, i & 1 ? f : tone(f, 0.18)); } R(2, H - 14, 2, 2, "#b58aff"); P(-3, H - 14, "#b58aff"); P(7, H - 14, "#b58aff"); },
@@ -145,13 +143,12 @@ function sprite(l, pose, n) {
     pilos() { const f = "#7a3f35"; [[2, 2], [3, 1], [4, 0], [5, 0], [6, 0], [7, 0], [7, 0]].forEach(([w], i) => { R(1 - w, H - 21 + i, w * 2 + 1, 1, f); R(1 - w, H - 21 + i, 2, 1, tone(f, -0.35)); R(w - 1, H - 21 + i, 2, 1, tone(f, 0.3)); }); R(-7, H - 14, 16, 2, tone(f, -0.4)); },
     lion() { const m = "#8a5024", g = "#d9a04a", gl = tone(g, 0.4); for (const [x, y, r] of [[-7, -14, 5], [-9, -7, 5], [-9, 0, 5], [-3, -19, 5], [4, -20, 4]]) ball(x, H + y, r, r, m); ball(1, H - 18, 8, 5, g); R(-6, H - 17, 4, 12, g); ball(8, H - 17, 4, 3, gl); R(11, H - 19, 2, 2, INK); R(3, H - 20, 2, 2, "#ffe27a"); P(4, H - 19, INK); ball(-3, H - 23, 2, 2, m); ball(3, H - 24, 2, 2, m); for (const x of [2, 5, 8, 10]) { R(x, H - 14, 1, 3, "#ffffff"); } R(-3, H - 2, 6, 3, g); R(0, H, 3, 4, g); R(0, H + 4, 3, 1, "#fff8e8"); },
   }; hats[l.hat]?.();
-  if (l.owl && pose !== "need" && pose !== "lift") { const x = -B.s - 1, y = -45 + U; ball(x, y, 3, 4, "#a87a52"); R(x - 1, y, 3, 4, "#ecd6ae"); for (const e of [-2, 1]) { R(x + e, y - 3, 2, 2, "#ffe27a"); P(x + e + 1, y - 2, INK); } P(x, y - 1, "#e8842c"); P(x - 3, y - 5, "#a87a52"); P(x + 2, y - 5, "#a87a52"); }
+  if (l.owl && pose !== "need") { const x = -B.s - 1, y = -45 + U; ball(x, y, 3, 4, "#a87a52"); R(x - 1, y, 3, 4, "#ecd6ae"); for (const e of [-2, 1]) { R(x + e, y - 3, 2, 2, "#ffe27a"); P(x + e + 1, y - 2, INK); } P(x, y - 1, "#e8842c"); P(x - 3, y - 5, "#a87a52"); P(x + 2, y - 5, "#a87a52"); }
   if (l.serpent) { const g = "#5f9f4a", gl = "#a8d86a"; for (let i = 0; i < 40; i++) { const u = i / 39, x = -9 + u * 20, y = -33 + Math.sin(u * 5.4) * 8 - u * 2; R(x, y + U, 3, 3, i % 4 ? g : tone(g, -0.35)); P(x + 1, y + U, gl); } }
 
   // ---- the arm in front, and what it holds
   const fx = B.s - aw + 1; let x, y;      // the hand
-  if (pose === "lift") { limb(fx, -35, fx + 4, -45, aw, skin); limb(fx + 4, -46, fx + 1, -56, aw, skin, aw - 1); cuff(fx + 2, -53); R(fx + 1, -59, 4, 3, sl); }
-  else if (pose === "work") { const j = n & 1; limb(fx, -35 + U, fx + 4, -28, aw, skin); limb(fx + 4, -28, fx + 11, -25 + j, aw, skin, aw - 1); cuff(fx + 7, -27 + j); R(fx + 12, -26 + j, 4, 3, sl); line(fx + 16, -31 + j, fx + 13, -25 + j, "#fff8e8", 2); P(fx + 13, -23 + j, INK); }
+  if (pose === "work") { const j = n & 1; limb(fx, -35 + U, fx + 4, -28, aw, skin); limb(fx + 4, -28, fx + 11, -25 + j, aw, skin, aw - 1); cuff(fx + 7, -27 + j); R(fx + 12, -26 + j, 4, 3, sl); line(fx + 16, -31 + j, fx + 13, -25 + j, "#fff8e8", 2); P(fx + 13, -23 + j, INK); }
   else {
     const w = step / 1.5;
     if (pose === "cast") { limb(fx, -35 + U, fx + 5, -30 + U, aw, skin); limb(fx + 5, -30 + U, fx + 11, -31 + U, aw, skin, aw - 1); cuff(fx + 7, -32 + U); x = fx + 13; y = -30 + U; }
@@ -176,7 +173,7 @@ function sprite(l, pose, n) {
       smoke() { R(x - 3, y - 4, 11, 3, GOLD); R(x - 1, y - 1, 7, 2, tone(GOLD, -0.3)); for (const i of [-2, 2, 6]) line(x + i, y + 1, x + i + (i - 2) / 2, y + 10, GOLD); for (let j = 0; j < 9; j++) R(x + 1 + Math.sin(j * 0.9 + (n & 1)) * (2 + j * 0.35), y - 7 - j * 2, 3 + (j >> 2), 2, j & 1 ? "#c9a5e0" : "#a98ad0"); },
       yarn() { ball(x + 2, y - 3, 6, 6, "#d5303f", (i, j, d) => d > 0.85 ? "#8a1f30" : (i + j + 20) % 4 === 0 ? "#8a1f30" : (i - j + 20) % 5 === 0 ? "#ff8a80" : "#d5303f"); for (let i = 0; i < 26; i++) P(x - 1 - i * 0.7 + Math.sin(i / 2) * 1.5, y + 2 + i * 0.66, "#d5303f"); },
       club() { for (let j = 0; j < 30; j++) { const w = 3 + (j > 8 ? Math.min(5, (j - 8) * 0.4) : 0); R(x + 1 - w / 2 + j * 0.16, y + 6 - j, w, 1, j % 6 === 2 ? tone(WOOD, -0.4) : WOOD); P(x + 1 + w / 2 + j * 0.16 - 1, y + 6 - j, WLT); } for (const [i, j] of [[1, -8], [6, -14], [2, -18]]) R(x + i, y + j, 2, 2, tone(WOOD, -0.5)); },
-      column() { for (let j = -34; j < 9; j++) for (let i = 0; i < 9; i++) R(x + 2 + i, y + j, 1, 1, i === 0 ? "#8f7f92" : i % 3 === 1 ? "#c9b8b4" : i > 6 ? "#ffffff" : "#efe4da"); R(x, y - 37, 13, 3, "#efe4da"); R(x, y - 35, 13, 1, "#a893a0"); R(x + 10, y - 37, 3, 3, "#ffffff"); for (const [i, j] of [[2, 9], [3, 10], [6, 9], [7, 10], [8, 9], [7, 9]]) R(x + i, y + j, 2, 1, "#c9b8b4"); },
+      wreath() { for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2 + 0.3; if (i > 15 && i < 18) continue; const X = x + 3 + Math.cos(a) * 7, Y = y - 9 + Math.sin(a) * 7; R(X - 1, Y - 1, 3, 2, i & 1 ? "#4f8f42" : "#2f6b3a"); P(X + (i & 1), Y - 2, i & 1 ? "#a9d86a" : "#6fae5a"); } R(x + 1, y - 3, 5, 2, "#b0413e"); R(x, y - 1, 2, 4, "#b0413e"); R(x + 5, y - 1, 2, 4, "#d5605a"); },
       axe() { x += 2; line(x + 1, 0, x + 1, y - 26, WOOD, 3); for (const d of [-1, 1]) for (let i = 0; i < (d > 0 ? 10 : 4); i++) R(x + 2 + d * (i + 1), y - 23 - i * 0.7, 1, 9 + i * 1.4, i > 6 ? "#f2f6fb" : d > 0 ? "#c4cbd8" : "#8a91a3"); },
     }, hx = x; things[l.prop]?.(); x = hx;
     R(x - 1, y - 2, 4, 4, skin); R(x + 2, y - 2, 1, 4, sl); if (!l.prop) { R(x - 1, y - 2, 5, 5, skin); R(x - 1, y + 2, 5, 1, sd); R(x + 3, y - 2, 1, 4, sl); if (l.mane === "snakes") for (const i of [0, 2, 4]) P(x + i - 1, y + 3, "#fff8e8"); }
@@ -193,7 +190,7 @@ export function look(choice) {      // a saved choice, made safe and complete
   const id = Object.hasOwn(COSTUMES, choice?.costume || "") ? choice.costume : "builder", k = COSTUMES[id], pick = (list, n, d) => list[Number.isInteger(n) && list[n] ? n : d];
   return { ...k, id, skin: pick(SKIN, choice?.skin, k.skin), hair: pick(HAIR, choice?.hair, k.hair), top: pick(COLOUR, choice?.colour, k.colour) };
 }
-/** doing: walk, work, need, rest, cast or lift. t: seconds. Feet at x, y. dir: 1 looks right. */
+/** doing: walk, work, need, rest or cast. t: seconds. Feet at x, y. dir: 1 looks right. */
 export function figure(c, l, doing, t, x, y, dir = 1) {
   const n = doing === "walk" ? Math.floor(t * 7) % 4 : Math.floor(t * (doing === "rest" ? 1.1 : 3.4)) % 2, pose = doing === "rest" && t % 4.3 < 0.16 ? "blink" : doing;
   c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1); c.drawImage(sprite(l, pose, n), -FX, -FY); c.restore();
