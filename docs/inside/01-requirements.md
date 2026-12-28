@@ -25,6 +25,7 @@ It is **not** for people who want nothing to install, or who have no account wit
 ### Start and stop
 | # | Requirement | Status |
 |---|---|---|
+| S0 | Installs on a Mac with one pasted line, with an icon on the Desktop. Never touches a copy that is already there | 🟡 tested by scripts with the real release, not yet by a person |
 | S1 | Opens with a double-click. No typing in a terminal | 🟡 scripts tested; a double-click in Finder and Windows are not |
 | S2 | Starting twice shows the same program again, not a second one | ✅ |
 | S3 | Can put an icon in the Mac's Applications folder | 🟡 tested by scripts, not by a double-click |
@@ -71,11 +72,11 @@ It is **not** for people who want nothing to install, or who have no account wit
 ### Update
 | # | Requirement | Status |
 |---|---|---|
-| U1 | A copy from a ZIP updates with one button | 🟡 tested with a stand-in release |
-| U2 | An update never changes what the person wrote in `me/`. Only the team list, `roster.md`, is made again | 🟡 tested with a stand-in release |
+| U1 | A copy from a ZIP updates with one button | 🟡 tested by a script with the real 0.2.0 release |
+| U2 | An update never changes what the person wrote in `me/`. Only the team list, `roster.md`, is made again | 🟡 the same |
 | U3 | `me/` is copied first. No copy, no update | 🟡 the same |
-| U4 | A version that does not start is taken back by itself | 🟡 the same |
-| U5 | The person can go back to the version before | 🟡 the same |
+| U4 | A version that does not start is taken back by itself | 🟡 tested with a stand-in release |
+| U5 | The person can go back to the version before | 🟡 tested by a script with the real 0.2.0 release |
 
 ## Qualities
 
@@ -105,4 +106,4 @@ These are rules in words, not locks. You can relax them through the Architect, w
 
 - Windows and Linux are not tested. Browsers other than Chrome are not tested.
 - No outsider has used it from start to finish yet.
-- The first real release has not been published, so the Update button has never fetched one.
+- The Update button has fetched one real release, 0.2.0, started by a script and not by a click.

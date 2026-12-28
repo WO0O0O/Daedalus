@@ -124,7 +124,8 @@ while IFS= read -r f; do
   esac
   # URLs outside the allow-list (this script holds the allow-list patterns itself)
   if [ "$f" != "scripts/check-public.sh" ]; then
-    grep -inoE 'https?://[A-Za-z0-9._-]+' "$tmp/body" 2>/dev/null \
+    # The install line is allowed as this one whole address, not as a host.
+    sed 's#https://raw\.githubusercontent\.com/WO0O0O/Daedalus/main/install\.sh##g' "$tmp/body" | grep -inoE 'https?://[A-Za-z0-9._-]+' 2>/dev/null \
       | grep -vE "https?://([A-Za-z0-9-]+\.)*(${ALLOWED_HOSTS})\$" | sed "s#^#url     $f:#"
   fi
   # Absolute home paths

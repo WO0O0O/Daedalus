@@ -13,7 +13,7 @@ You need Python 3.8 or newer, and one of these:
 | Gemini | [Antigravity CLI](https://antigravity.google/docs/cli) | A Google account: run `agy acp --login` | Not offered |
 | Gemini (experimental) | Gemini CLI, if you already have it | Not possible for personal accounts | Google |
 
-**On a Mac**, double-click `Start Daedalus.command`. A copy that you downloaded as a ZIP is blocked the first time: open System Settings, then Privacy & Security, and choose Open Anyway. **On Windows**, double-click `Start Daedalus.bat` (not tested yet). Or type this in the Daedalus folder:
+**On a Mac**, paste the [install line](../README.md#start-the-app) into Terminal once, and then use the icon on your Desktop. Or double-click `Start Daedalus.command`. A copy that you downloaded as a ZIP is blocked the first time: open System Settings, then Privacy & Security, and choose Open Anyway. **On Windows**, double-click `Start Daedalus.bat` (not tested yet). Or type this in the Daedalus folder:
 
 ```bash
 python3 app
@@ -77,6 +77,7 @@ New to the code? [Daedalus from the inside](../docs/inside/README.md) explains e
 | `static/voice.js` | Speech to text, only on this computer |
 | `team.py`, `static/world.js` | The team view: who is on the team, how they look, and the drawing. All drawn by code, no pictures |
 | `files.py`, `static/files.js` | Adding files, the words in documents, and the page Your files |
+| `../install.sh` | The one-line install for a Mac |
 | `launch.py`, `../Start Daedalus.command`, `../Start Daedalus.bat` | Starting without a terminal, one program for one folder, and the Mac icon |
 | `shelf.py` | All chats: open, saved, opened again, deleted |
 | `describe.py` | Plain words and exact text for the approval cards |
@@ -84,7 +85,7 @@ New to the code? [Daedalus from the inside](../docs/inside/README.md) explains e
 | `static/` | The page. No outside code, fonts or pictures |
 | `tests/` | `python3 app/tests/test_app.py`, and `node app/tests/page.mjs` for the page in Chrome. They use a stand-in, so they cost nothing |
 
-Tested on a Mac with Python 3.9 and 3.14, and Chrome. Photos and Word files were tested with one real message to each of Claude, ChatGPT and Gemini. HEIC photos and the words of a PDF were each tested with one file. The icon and the start file were tested by scripts, not by a double-click in Finder, and a ZIP download has not been tried. Not tested on Windows or Linux, or in other browsers.
+Tested on a Mac with Python 3.9 and 3.14, and Chrome. Photos and Word files were tested with one real message to each of Claude, ChatGPT and Gemini. HEIC photos and the words of a PDF were each tested with one file. The icon and the start file were tested by scripts, not by a double-click in Finder, and a ZIP that a browser downloaded has not been followed from start to finish. The one-line install and an update were each tried by a script with the real 0.2.0 release. Not tested on Windows or Linux, or in other browsers.
 
 | Tool | Tested how |
 |---|---|

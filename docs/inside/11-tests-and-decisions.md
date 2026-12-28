@@ -24,10 +24,11 @@
 
 - Windows, Linux, and browsers other than Chrome.
 - A double-click in Finder, and a ZIP that was downloaded with a browser.
+- The install line, pasted into Terminal by a person, with the question about the Desktop, and on a Mac that has no Python yet.
 - Gemini CLI with a real model, and the question card of ChatGPT with a real account.
 - OpenCode: its files are made, but it was never run.
 - The library skills on real tasks.
-- An update from a real published release, a real power cut, and a disk that fills up in the middle.
+- A real power cut, and a disk that fills up in the middle.
 - Your own key in a full chat.
 - Speech with a real voice.
 - A person who has never seen it, from download to first result. **This is the most useful test that is left.**

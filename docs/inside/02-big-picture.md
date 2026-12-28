@@ -44,6 +44,7 @@ The app could disappear, and your team would still work in Claude Code. That is 
 
 ```
 Daedalus/
+├── install.sh               the one-line install for a Mac
 ├── Start Daedalus.command   double-click on a Mac
 ├── Start Daedalus.bat       double-click on Windows
 ├── VERSION                  the number of this version

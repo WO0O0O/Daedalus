@@ -1491,6 +1491,109 @@ class LaunchTests(unittest.TestCase):
         self.assertIn("com.example.other", other.read_text())
 
 
+@unittest.skipUnless(sys.platform == "darwin", "a Mac installer")
+class InstallTests(LaunchTests):
+    """install.sh, read from a pipe as people run it, with a home folder of its own. Nothing is downloaded: curl is a stand-in."""
+    test_one_program_however_often_it_is_started = test_two_starts_at_once_with_a_slow_browser = test_mac_icon = None
+
+    def setUp(self):
+        super().setUp()
+        self.home, bin_ = self.root.parent / "ho me", self.root.parent / "bin"
+        (self.home / "Desktop").mkdir(parents=True)
+        bin_.mkdir()
+        pack = self.root.parent / "Daedalus-9.9.9"
+        shutil.copytree(str(self.root), str(pack), ignore=shutil.ignore_patterns("browser"))
+        (pack / "VERSION").write_text("9.9.9\n")
+        self.pack = self.root.parent / "pack.tar.gz"
+        subprocess.run(["tar", "-czf", str(self.pack), "-C", str(pack.parent), pack.name], check=True)
+        curl = bin_ / "curl"
+        curl.write_text('#!/bin/bash\necho "$*" >> "%s"\ncase "$*" in *releases/latest*) printf %%s "$TAG_URL";; *tags/v9.9.9.tar.gz*) while [ "$1" != -o ]; do shift; done; cp "%s" "$2";; *) exit 22;; esac\n' % (self.root.parent / "asked", self.pack))
+        curl.chmod(0o755)
+        self.apps = self.home / "Applications"
+        self.env.update(HOME=str(self.home), DAEDALUS_APPS=str(self.apps), PATH=str(bin_) + ":" + os.environ["PATH"], TAG_URL="https://github.com/WO0O0O/Daedalus/releases/tag/v9.9.9")
+        self.root = self.home / "Daedalus"       # what end() has to stop
+
+    def install(self, script=None):
+        r = subprocess.run(["/bin/bash"], input=script or (HERE.parent.parent / "install.sh").read_bytes(), env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+        return r.returncode, r.stdout.decode()
+
+    def nothing(self):
+        self.assertEqual(sorted(p.name for p in self.home.iterdir() if p.name != "Library"), ["Desktop"])
+        self.assertEqual(list((self.home / "Desktop").iterdir()), [])
+
+    def test_install_and_again(self):
+        code, said = self.install()
+        self.assertEqual(code, 0, said)
+        self.assertIn("on your Desktop and in ", said)
+        self.assertEqual(update.version(self.root), "9.9.9")
+        self.assertTrue(launch.running(self.root))
+        self.assertTrue(self.until(lambda: len(self.keys()) == 1))
+        self.assertTrue(launch.has_icon(self.root, self.apps))
+        self.assertEqual(os.path.realpath(str(self.home / "Desktop/Daedalus")), os.path.realpath(str(self.apps / "Daedalus.app")))
+        self.assertEqual([p.name for p in self.home.iterdir() if p.name.startswith(".daedalus")], [])
+        (self.root / "me/mine.md").write_text("mine")
+        (self.root / "VERSION").write_text("9.9.8\n")
+        code, said = self.install()
+        self.assertEqual(code, 0, said)
+        self.assertIn("already in", said)
+        self.assertEqual(((self.root / "me/mine.md").read_text(), update.version(self.root)), ("mine", "9.9.8"))
+        self.assertEqual(len((self.root.parent.parent / "asked").read_text().splitlines()), 2)       # the second time asked GitHub nothing
+
+    def test_other_things_with_the_name_stay(self):
+        self.root.mkdir()
+        (self.root / "thesis.txt").write_text("not yours")
+        code, said = self.install()
+        self.assertEqual((code, [p.name for p in self.root.iterdir()]), (1, ["thesis.txt"]))
+        self.assertIn("something else called Daedalus", said)
+        (self.root / "core/agents").mkdir(parents=True)
+        for n in ("AGENTS.md", "core/agents/architect.md"):
+            (self.root / n).write_text("0.1.0")
+        code, said = self.install()
+        self.assertEqual((code, (self.root / "thesis.txt").read_text()), (1, "not yours"))
+        self.assertIn("an older Daedalus", said)
+        shutil.rmtree(str(self.root))
+        (self.home / "Desktop/Daedalus").write_text("notes")
+        self.assertEqual(launch.add_icon(self.root.parent.parent / "it's a folder", self.apps, show=False), "")
+        code, said = self.install()
+        self.assertEqual(code, 0, said)
+        self.assertIn("another copy of Daedalus", said)
+        self.assertFalse(launch.has_icon(self.root, self.apps))
+        shutil.rmtree(str(self.apps))
+        code, said = self.install()
+        self.assertEqual(code, 0, said)
+        self.assertIn("Desktop icon could not be added", said)
+        self.assertTrue(launch.has_icon(self.root, self.apps))
+        self.assertEqual((self.home / "Desktop/Daedalus").read_text(), "notes")
+
+    def test_a_bad_download_leaves_nothing(self):
+        whole = self.pack.read_bytes()
+        self.pack.write_bytes(whole[:len(whole) // 2])
+        code, said = self.install()
+        self.assertEqual(code, 1)
+        self.assertIn("one piece", said)
+        self.nothing()
+        for url in ("https://github.com/WO0O0O/Daedalus/releases", "https://github.com/x/tag/v1.0.0;touch"):
+            self.env["TAG_URL"] = url
+            self.assertEqual(self.install()[0], 1)
+            self.nothing()
+        self.env["TAG_URL"] = "https://github.com/WO0O0O/Daedalus/releases/tag/v9.9.9"
+        curl = self.root.parent.parent / "bin/curl"
+        quick = curl.read_text()
+        curl.write_text(quick.replace('cp "', 'touch "$2"; sleep 30; cp "'))
+        with (HERE.parent.parent / "install.sh").open("rb") as f:
+            p = subprocess.Popen(["/bin/bash"], stdin=f, env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                                 preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))        # a shell that runs the tests in the background turns Ctrl+C off
+        self.assertTrue(self.until(lambda: list(self.home.glob(".daedalus-install-*/pack.tar.gz"))))
+        os.killpg(p.pid, signal.SIGINT)        # Ctrl+C in the middle of the download
+        self.assertNotEqual(p.wait(10), 0)
+        self.nothing()
+        curl.write_text(quick)
+        script = (HERE.parent.parent / "install.sh").read_bytes()
+        for part in (0.5, 0.9, 0.98):       # the script itself was cut off
+            self.install(script[:int(len(script) * part)])
+            self.nothing()
+
+
 class ReopenTests(LaunchTests):
     """Double-clicks after an update, with the real program. The browser here never loads the page, so the update stays on trial."""
     test_one_program_however_often_it_is_started = test_two_starts_at_once_with_a_slow_browser = test_mac_icon = None

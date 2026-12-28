@@ -38,19 +38,33 @@ Use it as an app in your browser, or inside Claude Code and other coding tools.
 
 <img src="docs/assets/app/files.png" width="100%" alt="The page Your files, with the shopping list that the team made open beside the list of files">
 
-You can also add photos, PDFs and Office files to a message, and have several chats at once. Setup takes about three minutes and needs no commands.
+You can also add photos, PDFs and Office files to a message, and have several chats at once. Setup in the app takes about three minutes and needs no commands.
 
 <sub>These are real screenshots of the app, with a stand-in AI and a made-up example. <a href="docs/assets/app/make.mjs">This script</a> takes them.</sub>
 
 ## Start the app
 
-1. Install one AI tool and sign in: [Claude Code](https://code.claude.com/docs/en/setup), [Codex](https://developers.openai.com/codex/cli) for ChatGPT, or [Antigravity CLI](https://antigravity.google/docs/cli) for Gemini. This is the only step that needs a terminal.
-2. On this page choose **Code**, then **Download ZIP**, and open it. Or clone it.
-3. On a Mac, double-click **Start Daedalus.command**. On Windows, **Start Daedalus.bat** (not tested yet). On Linux, run `python3 app`.
+1. Install one AI tool and sign in: [Claude Code](https://code.claude.com/docs/en/setup), [Codex](https://developers.openai.com/codex/cli) for ChatGPT, or [Antigravity CLI](https://antigravity.google/docs/cli) for Gemini.
+2. **On a Mac**, open **Terminal** (press Command and Space, type `Terminal`, press Return), paste this line and press Return:
 
-The first time, a Mac blocks a file that came from the internet. Open **System Settings**, then **Privacy & Security**, and choose **Open Anyway**. If Python is missing, the file tells you how to get it.
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/WO0O0O/Daedalus/main/install.sh | bash
+   ```
 
-Then choose **Add app icon** in the sidebar, and Daedalus opens from your Applications folder. More in [the app's notes](app/README.md).
+   It downloads the newest release into a folder called Daedalus in your home folder, puts an icon on your Desktop and in Applications, and opens Daedalus. It never asks for your password. [Read it first](install.sh) if you like. After this you don't need Terminal again.
+
+If your Mac offers to install developer tools, choose **Install**, wait until it has finished, and paste the line again. If it asks to let Terminal use your Desktop, choose **Allow**: that is for the icon.
+
+<details>
+<summary><b>Without Terminal, or on Windows or Linux</b></summary>
+
+Choose **Code**, then **Download ZIP**, and open it. On a Mac, double-click **Start Daedalus.command**. On Windows, **Start Daedalus.bat** (not tested yet). On Linux, run `python3 app`.
+
+A Mac blocks this file the first time, because it came from a browser and has no paid Apple signature. Choose **Done**, open **System Settings**, then **Privacy & Security**, scroll down and choose **Open Anyway**. Then choose **Add app icon** in the sidebar, and Daedalus opens from your Applications folder.
+
+</details>
+
+More in [the app's notes](app/README.md).
 
 ## Quick start in a terminal
 

@@ -2,6 +2,10 @@
 
 Newest first. Ask the Architect to update (`update-template`). It restores generated files, pulls, and resyncs. Manual fallback: `git checkout -- .claude/agents .claude/skills .agents/skills .codex/agents .opencode/agents`, then `git pull --no-rebase --no-edit upstream main` (if you enabled backup) or `git pull --no-rebase --no-edit origin main` (no backup), then `python3 scripts/sync-adapters.py`. Entries marked "action required" need a step from you.
 
+## Unreleased
+
+- New: `install.sh`, a one-line install for the Mac. It puts an icon on your Desktop and in Applications, without the block that a Mac puts on a ZIP from a browser. A copy that you already have stays as it is.
+
 ## 0.2.0 (2026-12-28)
 
 - New: **Daedalus from the inside** (`docs/inside/`), a guide in plain words to every part: requirements, the page, the server, the three AIs, safety, agents, the pixel art and updates.

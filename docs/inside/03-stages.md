@@ -9,6 +9,12 @@ flowchart LR
   D --> G["7 Quit or update"]
 ```
 
+## Before stage 1: the install
+
+On a Mac, one line in Terminal fetches `install.sh` and runs it. It looks for Python, asks GitHub for the newest release, unpacks it beside its final place, checks that it loads, and only then gives it the name `Daedalus` in your home folder. It makes the icon in Applications, puts a link to it on your Desktop, and opens Daedalus. If that folder already holds a Daedalus, it changes nothing in it.
+
+**Why not only a ZIP?** A Mac marks what a browser downloads, and blocks a marked program that has no paid Apple signature. Terminal's download command does not add that mark.
+
 ## Stage 1: the double-click
 
 1. `Start Daedalus.command` looks for Python 3.8 or newer. If there is none, it says how to get it.
