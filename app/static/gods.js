@@ -25,7 +25,7 @@ export const GODS = {
     lines: ["Shoulders down. Deep breath.", "Have you had some water?", "A short walk counts.", "The snake is friendly. Mostly.", "Wash your hands, heroes."] },
   memory: { name: "Mnemosyne", of: "Titan of memory", also: "Mother of the nine Muses", myth: "Before there were books, poets asked her to help them remember their tales.", signs: "Tablet, spring of memory",
     lines: ["I remember this courtyard as a field.", "Say it three times and it's yours.", "Little and often. That's the trick.", "Now, where did I… no. I know exactly.", "Every story is still in here."] },
-  strength: { name: "Kratos", of: "God of strength", also: "Brother of Nike, who is victory", myth: "He stood guard beside the throne of Zeus, and saw Prometheus chained to his rock.", signs: "Stone weights",
+  strength: { name: "Kratos", of: "God of strength", also: "Brother of Nike, who is victory", myth: "He and his sister Bia, who is force, never leave the side of Zeus. He made sure that Prometheus was chained to his rock.", signs: "None in the old stories. Here he trains with stone weights",
     lines: ["Again. Once more.", "Lift with your legs.", "Heavy? Good.", "Strength is showing up.", "I don't do small talk. That was it."] },
   love: { name: "Aphrodite", of: "Goddess of love and beauty", also: "And of charm", myth: "She was born from the foam of the sea and came ashore on a shell.", signs: "Doves, roses, mirror",
     lines: ["You look wonderful today.", "Say it with roses.", "Charm is just paying attention.", "The doves are with me.", "A kind word goes a long way."] },
@@ -36,7 +36,7 @@ export const GODS = {
   stars: { name: "Urania", of: "Muse of astronomy", also: "Daughter of Zeus and Mnemosyne", myth: "One of the nine Muses. She read the future in the stars.", signs: "Globe, compass, stars",
     lines: ["Count the stars. I'll wait.", "There's a pattern in it. There always is.", "That one's Orion. Still showing off.", "The sky keeps good records.", "Small dots, big picture."] },
   hero: { name: "Heracles", of: "Hero of the twelve labours", also: "He became a god at the end", myth: "He beat the Nemean lion, cleaned the stables of Augeas in one day, and held up the sky.", signs: "Lion skin, club",
-    lines: ["Twelve jobs. One list. Done.", "The lion started it.", "Need a jar opened?", "I held up the sky once. Bit stiff since."] },
+    lines: ["Twelve labours. What a year.", "The lion started it.", "Need a jar opened?", "I held up the sky once. Bit stiff since."] },
   gorgon: { name: "Medusa", of: "Gorgon with snakes for hair", also: "One of three sisters", myth: "Anyone who met her eyes turned to stone.", signs: "Snakes",
     lines: ["Eyes down, please. For your own good.", "Good hair day. They all agree.", "I collect statues.", "Somebody hissed. Not me."] },
   oracle: { name: "The Oracle", of: "Voice of Delphi", also: "Priestess of Apollo", myth: "Kings travelled for weeks to ask her one question. The answers were rarely simple.", signs: "Bowl, laurel smoke",
@@ -105,7 +105,7 @@ export const knows = (a, b) => TALK.some(([x, y]) => (x === a && y === b) || (x 
 /** A short talk between two people {id, name, look}: [[id, words], …]. */
 export function talk(a, b) {
   const [A, B] = [a.look.id, b.look.id], ours = TALK.filter(([x, y]) => (x === A && y === B) || (x === B && y === A));
-  if (!ours.length) return [[a.id, any(HELLO).replace("{x}", b.name)], [b.id, any(GODS[B].lines)]];
+  if (!ours.length) return [[a.id, any(HELLO).replace("{x}", () => b.name)], [b.id, any(GODS[B].lines)]];
   const [first, , ...said] = any(ours), [p, q] = first === A ? [a, b] : [b, a];
   return said.map((words, i) => [(i % 2 ? q : p).id, words]);
 }

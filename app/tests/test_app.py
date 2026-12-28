@@ -1017,6 +1017,10 @@ class ServerTests(Base):
         self.assertTrue(json.loads(body)["engines"][1]["key"])
         self.assertEqual(self.call("POST", "/api/key", {"engine": "claude", "key": KEY}, X_Daedalus_Key="x")[0], 403)
 
+    def test_names_with_a_message(self):
+        for bad in ("x", [1], [{"id": "nobody", "name": "Zeus"}], [{"id": "_guide", "name": "a\nb"}], [{"id": "_guide", "name": "x" * 41}], [{"id": "_guide"}] * 2 + [{}], [{"id": [], "name": "Zeus"}]):
+            self.assertEqual(self.call("POST", "/api/send", {"text": "a", "names": bad})[0], 400, bad)
+
     def test_team_and_looks(self):
         (self.root / "core" / "agents").mkdir(parents=True)
         (self.root / "me" / "agents").mkdir()

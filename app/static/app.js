@@ -214,8 +214,19 @@ function doing(id) {        // {state, chat}: what this agent does now, from the
   return { state: !c ? "rest" : c.state === "need" ? "need" : "work", chat: c };
 }
 function lookOf(id) {
-  const own = crew.looks.myth?.[id] || {};
-  return Object.hasOwn(COSTUMES, own.costume || "") ? own : { ...own, costume: usual(id) };      // a costume from an older version is gone
+  const own = crew.looks.myth?.[id] || {}, known = Object.hasOwn(COSTUMES, own.costume || ""), is = ours(id) ? cast().get(id) : known ? own.costume : usual(id);      // a costume from an older version is gone
+  return known && is !== own.costume ? { costume: is } : { ...own, costume: is };
+}
+function cast() {      // who is which god. Never two the same: what you chose comes first, then the usual one, then anyone who is left
+  const got = new Map(), ids = [...crew.agents.map((a) => a.id), GUIDE.id].filter(ours), left = (x) => Object.hasOwn(COSTUMES, x || "") && ![...got.values()].includes(x);
+  for (const id of ids) { const x = crew.looks.myth?.[id]?.costume; if (left(x)) got.set(id, x); }
+  for (const id of ids) if (!got.has(id)) got.set(id, left(usual(id)) ? usual(id) : Object.keys(COSTUMES).find(left));
+  return got;
+}
+/** The agents that a message calls by the name of their god, so that the AI knows who is meant. */
+async function meant(text) {
+  try { await saving; crew = await (await fetch("/api/team", { headers })).json(); } catch { return []; }
+  return [...cast()].filter(([, x]) => new RegExp("\\b" + GODS[x].name + "\\b", "i").test(text)).map(([id, x]) => ({ id, name: GODS[x].name }));
 }
 const godOf = (a) => GODS[lookOf(a.id).costume], called = (a) => ours(a.id) ? godOf(a).name : a.name;      // an agent that you made keeps the name you gave it
 let motto = null;
@@ -228,7 +239,7 @@ function drawTeam() {
   $("more").textContent = all.length > ROOM ? all.length - ROOM + " more are in the list below." : "";
   scene.show(seen.map((a) => ({ id: a.id, name: called(a), look: dress(lookOf(a.id)), state: doing(a.id).state })), picked);
   $("people").replaceChildren(...all.map((a) => {
-    const d = doing(a.id), b = button("it", [portrait(dress(lookOf(a.id)), 44, true), el("span", "", called(a), el("small", "of", godOf(a).of), el("small", "", (ours(a.id) && !d.chat ? a.name + " · " : "") + STATE_WORDS[d.state] + (d.chat ? ": " + d.chat.title : ""))), d.state === "rest" ? null : el("i", d.state === "need" ? "dot" : "spin")], () => meet(a.id));
+    const d = doing(a.id), b = button("it", [portrait(dress(lookOf(a.id)), 44, true), el("span", "", called(a), el("small", "of", godOf(a).of), el("small", "", (ours(a.id) ? a.name + " · " : "") + STATE_WORDS[d.state] + (d.chat ? ": " + d.chat.title : ""))), d.state === "rest" ? null : el("i", d.state === "need" ? "dot" : "spin")], () => meet(a.id));
     b.dataset.agent = a.id; b.setAttribute("aria-pressed", a.id === picked); return b;
   }));
   if (now) document.querySelector(`[data-agent="${now}"]`)?.focus();
@@ -236,15 +247,15 @@ function drawTeam() {
   if (!a) return void $("person").replaceChildren(el("p", "soft", "Choose someone to read who they are, talk to them, or change how they look."));
   const own = lookOf(a.id), set = (more) => { const w = crew.looks.myth ||= {}; w[a.id] = { ...w[a.id], ...more }; keepLooks(); };
   const row = (title, list, key, now_) => el("div", "row", el("p", "sm soft", title), el("div", "dots", list.map((col, i) => { const b = button("sw", "", () => set({ [key]: i })); b.style.background = col; b.setAttribute("aria-label", title + " " + (i + 1)); b.setAttribute("aria-pressed", i === now_); return b; })));
-  const k = COSTUMES[own.costume], at = document.activeElement?.getAttribute("aria-label");
+  const k = COSTUMES[own.costume], label = (b) => b?.getAttribute("aria-label") || b?.textContent, at = $("person").contains(document.activeElement) && label(document.activeElement);
   const god = godOf(a), fact = (title, text) => el("p", "fact", el("span", "soft", title), el("span", "", text));
   const become = (x) => { const other = ours(a.id) && all.find((o) => o !== a && ours(o.id) && lookOf(o.id).costume === x); if (other) crew.looks.myth = { ...crew.looks.myth, [other.id]: { costume: own.costume } }; motto = GODS[x].lines[0]; set({ costume: x, skin: undefined, hair: undefined, colour: undefined }); };      // two who swap, so that nobody is there twice
-  $("person").replaceChildren(el("h2", "", called(a)), el("p", "soft", (ours(a.id) ? "" : "Looks like " + god.name + ". ") + god.of + ". " + god.also + "."), motto ? el("p", "motto", "“" + motto + "”") : "",
+  $("person").replaceChildren(el("h2", "", called(a)), el("p", "soft", (ours(a.id) ? "" : "Looks like " + god.name + ". ") + god.of + ". " + god.also + "."), motto && d.state === "rest" ? el("p", "motto", "“" + motto + "”") : "",
     el("div", "facts", fact("Job", a.name + ". " + a.about), fact("In the myths", god.myth), fact("Signs", god.signs)),
     el("div", "go", d.chat ? button("b k", d.state === "need" ? "Answer" : "Open the chat", () => show(d.chat.id)) : button("b k", "Talk to " + called(a), () => talk(a)), button("b", "New colours", () => set({ skin: Math.random() * 5 | 0, hair: Math.random() * HAIR.length | 0, colour: Math.random() * COLOUR.length | 0 }))),
     el("div", "row", el("p", "sm soft", ours(a.id) ? "Be another god" : "Look like"), el("div", "wear", Object.keys(COSTUMES).map((x) => { const b = button("", [portrait(dress({ costume: x }), 76), el("span", "", GODS[x].name)], () => become(x)); b.title = GODS[x].name + ", " + GODS[x].of; b.setAttribute("aria-label", GODS[x].name); b.setAttribute("aria-pressed", x === own.costume); return b; }))),
     row("Main colour", COLOUR, "colour", own.colour ?? k.colour), row("Skin", SKIN, "skin", own.skin ?? k.skin), row("Hair", HAIR, "hair", own.hair ?? k.hair));
-  if (at) [...$("person").querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === at)?.focus();
+  if (at) [...$("person").querySelectorAll("button")].find((b) => label(b) === at)?.focus();
 }
 const LEGEND = $("legend").textContent; let saving = Promise.resolve();
 function keepLooks() {      // one at a time and always the newest, so that quick changes cannot overtake each other
@@ -252,7 +263,7 @@ function keepLooks() {      // one at a time and always the newest, so that quic
 }
 async function talk(a) {
   const r = await post("new", {}); if (!r.ok) return;
-  await arrive(r); if (a !== GUIDE) $("msg").value = "Ask " + (ours(a.id) ? called(a) + " (the " + a.name + ")" : "the " + a.name) + " to " + $("msg").value; refresh(); $("msg").focus();      // never lose what was typed
+  await arrive(r); if (a !== GUIDE) $("msg").value = "Ask " + (ours(a.id) ? called(a) : "the " + a.name) + " to " + $("msg").value; refresh(); $("msg").focus();      // never lose what was typed
 }
 async function visit() {
   if (!$("papers").hidden) leave();
@@ -515,7 +526,7 @@ $("box").onsubmit = async (e) => {
   if (!text || !ready || loading) return;
   hush();
   $("msg").value = ""; trays.delete(chat); words(""); drawTray();
-  const from = chat, r = await post("send", { text, files: with_.map((f) => f.path) });
+  const from = chat, r = await post("send", { chat: from, text, files: with_.map((f) => f.path), names: await meant(text) });
   if (!r.ok && with_.length) { trays.set(from, with_); if (from === chat) drawTray(); }
   if (!r.ok && from !== chat) return void typed.set(from, text);        // you have moved on: keep it in the chat it belongs to
   if (!r.ok) { if (!$("msg").value) $("msg").value = text; say(r.status === 429 || r.status === 400 && with_.length ? (await r.json()).error : "That was not sent. Try again."); refresh(); }

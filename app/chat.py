@@ -183,9 +183,11 @@ class Chat:
             self.emit("done", stopped=stopped)
 
     # ---- what the page can do
-    def send(self, text, shown=None, files=()):
+    def send(self, text, shown=None, files=(), names=()):
         """files: paths in this folder that came with the message, already checked."""
         tell = text + (notes(self.root, files, self.asks_to_read) if files else "")
+        if names:       # the page shows the agents as Greek gods, and the AI only knows their real names
+            tell += "\n\n(Note from the app, about names: here %s.)" % ", ".join("%s is %s" % (n["name"], "you, the one the user talks to" if n["id"] == "_guide" else "the agent " + n["id"]) for n in names)
         with self.cond:
             if self.closed or self.busy:
                 return False

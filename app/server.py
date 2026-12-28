@@ -244,7 +244,11 @@ class Handler(BaseHTTPRequestHandler):
             given = body.get("files") or []
             if not isinstance(given, list) or len(given) > FILES_MAX or not all(files.find(app.root, f) for f in given):
                 return self._reply(400, {"error": "One of those files is no longer there. Take it off and try again."})
-            ok = bool(chat.command) and chat.send(text, files=list(dict.fromkeys(given)))
+            names = body.get("names") or []
+            known = {a["id"] for a in team.agents(app.root)} | {"_guide"}
+            if not isinstance(names, list) or len(names) > team.MOST or not all(isinstance(n, dict) and isinstance(n.get("id"), str) and n["id"] in known and re.fullmatch(r"[A-Za-z ]{1,40}", str(n.get("name"))) for n in names):
+                return self._reply(400, {"error": "bad request"})
+            ok = bool(chat.command) and chat.send(text, files=list(dict.fromkeys(given)), names=names)
             if ok:
                 app.fresh -= set(given)
         elif path == "/api/setup":

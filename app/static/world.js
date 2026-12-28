@@ -224,9 +224,10 @@ export function stage(canvas, onPick) {
     }
     return to || [at.get(id).x, at.get(id).y];
   }
-  const by = (id) => people.find((q) => q.id === id), idle = (q) => q?.state === "rest" && at.has(q.id) && !acts.has(q.id);
+  const by = (id) => people.find((q) => q.id === id), idle = (q) => q?.state === "rest" && at.has(q.id) && !at.get(q.id).leaving && !acts.has(q.id);      // leaving: work is done, but they still stand at the desk
   const act = (q) => acts.set(q.id, clock), speak = (id, text, after = 0) => { said = { id, text, from: clock + after, end: clock + after + SAY + text.length * 0.025 }; };      // after a power, or the bubble would cover it
   const hush = () => { if (chat) for (const q of [chat.a, chat.b]) { const a = at.get(q.id); if (a && !a.to) a.pause = 1 + Math.random() * 3; } chat = null; quiet = 3 + Math.random() * 4; };
+  const calm = () => { chat = said = null; acts.clear(); };
   const middle = (a) => a.x > 330 && a.x < 880;
   function play(dt) {      // the small life of those who are free. Work and questions always come first
     for (const [id, from] of acts) if (clock - from > SHOW || by(id)?.state !== "rest") acts.delete(id);
@@ -246,7 +247,7 @@ export function stage(canvas, onPick) {
     const one = free[Math.random() * free.length | 0], a = at.get(one.id);
     if (free.length > 1 && Math.random() < 0.6 && !(wait && middle(a))) {
       const near = (q) => Math.hypot(at.get(q.id).x - a.x, at.get(q.id).y - a.y), rest = free.filter((q) => q !== one), known = rest.filter((q) => knows(one.look.id, q.look.id)), pool = known.length && Math.random() < 0.8 ? known : rest, two = pool.sort((p, q) => near(p) - near(q))[Math.random() < 0.7 ? 0 : Math.random() * pool.length | 0];
-      const side = [-1, 1].sort((p, q) => Math.abs(a.x + p * 112 - at.get(two.id).x) - Math.abs(a.x + q * 112 - at.get(two.id).x)).find((d) => a.x + d * 112 > 80 && a.x + d * 112 < 1120 && !people.some((q) => q !== one && q !== two && at.has(q.id) && Math.hypot(at.get(q.id).x - a.x - d * 112, at.get(q.id).y - a.y) < 70));
+      const side = [-1, 1].sort((p, q) => Math.abs(a.x + p * 112 - at.get(two.id).x) - Math.abs(a.x + q * 112 - at.get(two.id).x)).find((d) => !(wait && middle({ x: a.x + d * 112 })) && a.x + d * 112 > 80 && a.x + d * 112 < 1120 && !people.some((q) => q !== one && q !== two && at.has(q.id) && Math.hypot(at.get(q.id).x - a.x - d * 112, at.get(q.id).y - a.y) < 70));
       if (side) { a.to = null; at.get(two.id).to = [a.x + side * 112, a.y]; chat = { a: one, b: two, words: talk(one, two), last: one, late: clock + 40 }; return; }
     }
     if (Math.random() < 0.65) speak(one.id, line(one.look.id), SHOW);
@@ -256,6 +257,7 @@ export function stage(canvas, onPick) {
     people.forEach((q, i) => {
       const [dx, dy] = SPOTS[i % SPOTS.length]; let a = at.get(q.id);
       if (!a) at.set(q.id, a = { x: dx - 46, y: dy, dir: 1, pause: 1 + i * 0.7, to: null });
+      if (a.was === "work" && q.state === "rest") { a.leaving = true; a.to = null; a.pause = 0; } a.was = q.state; if (q.state !== "rest") a.leaving = false;
       const busy = acts.has(q.id) || said?.id === q.id || chat?.a.id === q.id || chat?.b.id === q.id, meet = chat?.b.id === q.id;
       if (busy && !meet && q.state === "rest") { a.walking = false; return; }
       const goal = q.state === "work" ? [dx - 14, dy - 4] : q.state === "need" ? [440 + ((i * 97) % 330), 552] : a.to;
@@ -265,7 +267,7 @@ export function stage(canvas, onPick) {
       if (!busy && q.state === "rest" && !a.to) { a.pause -= dt; if (a.pause < 0) a.to = free(i, q.id); }
       if (!goal) return;
       const gx = goal[0] - a.x, gy = goal[1] - a.y, d = Math.hypot(gx, gy), step = (meet ? 85 : q.state === "rest" ? 42 : 130) * dt;
-      if (still.matches || d <= step) { [a.x, a.y] = goal; if (q.state === "rest") { a.to = null; a.pause = 2 + Math.random() * 6; } if (q.state === "work") a.dir = 1; return; }
+      if (still.matches || d <= step) { [a.x, a.y] = goal; if (q.state === "rest") { a.to = null; a.leaving = false; a.pause = 2 + Math.random() * 6; } if (q.state === "work") a.dir = 1; return; }
       a.walking = true; a.x += (gx / d) * step; a.y += (gy / d) * step; if (Math.abs(gx) > 2) a.dir = gx > 0 ? 1 : -1;
     });
   }
@@ -287,7 +289,7 @@ export function stage(canvas, onPick) {
     const z = canvas.width / Math.max(1, canvas.clientWidth), size = Math.max(11, Math.min(13, canvas.clientWidth / 74)); c.font = `500 ${size * z}px ` + font(); c.textAlign = "center"; c.textBaseline = "middle";
     names.sort((a, b) => a[3] - b[3]);      // whoever needs you is written last, so nothing covers it
     for (const [name, x, y] of names) { const w = c.measureText(name).width + 14 * z, h = (size + 7) * z, X = Math.max(w / 2 + 2, Math.min(canvas.width - w / 2 - 2, x * k)), Y = Math.min(canvas.height - h - 2, (y + 5) * k); c.fillStyle = "rgba(27,20,48,.82)"; c.beginPath(); c.roundRect(X - w / 2, Y, w, h, 5 * z); c.fill(); c.fillStyle = "#fff3dc"; c.fillText(name, X, Y + h / 2 + z * 0.5); }
-    if (said && clock >= said.from && at.has(said.id)) bubble(said.text, at.get(said.id), z, size);
+    if (said && clock >= said.from && by(said.id)?.state === "rest" && at.has(said.id)) bubble(said.text, at.get(said.id), z, size);
     for (const [, x, y] of names.filter((n) => n[3])) { const v = y - 60 + (Math.floor(t * 2.4) % 2); for (const [a, b, w, h, col] of [[-5, -1, 11, 14, INK], [-4, 0, 9, 12, "#e5484d"], [-4, 0, 9, 1, "#ff8a7a"], [-1, 2, 3, 5, "#ffffff"], [-1, 8, 3, 2, "#ffffff"]]) { c.fillStyle = col; c.fillRect((x + a) * k, (v + b) * k, w * k, h * k); } }
   }
   function bubble(text, a, z, size) {
@@ -306,8 +308,8 @@ export function stage(canvas, onPick) {
   const hit = (e) => { const r = canvas.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H; return people.filter((q) => { const a = at.get(q.id); return a && Math.abs(a.x - x) < 30 && y < a.y + 34 && y > a.y - 112; }).sort((a, b) => at.get(b.id).y - at.get(a.id).y)[0]; };
   canvas.onclick = (e) => { const q = hit(e); if (q) onPick(q.id); };
   canvas.onpointermove = (e) => { canvas.style.cursor = hit(e) ? "pointer" : ""; };
-  const now = () => { if (still.matches && on) { move(1); paint(1); } }, stop = () => { on = false; removeEventListener("resize", now); };
-  still.onchange = () => { if (on) requestAnimationFrame(frame); };
+  const now = () => { if (still.matches) calm(); if (still.matches && on) { move(1); paint(1); } }, stop = () => { on = false; calm(); removeEventListener("resize", now); };
+  still.onchange = () => { now(); if (on) requestAnimationFrame(frame); };
   return {
     /** Someone was chosen: if they are free, they show what they can do. */
     greet(id) { const q = by(id); if (still.matches || !on || !idle(q) || chat?.a.id === id || chat?.b.id === id) return; at.get(id).to = null; act(q); speak(id, line(q.look.id), SHOW); quiet = 6; },
