@@ -1,207 +1,207 @@
-.agents/hooks.json
-.agents/skills/.gitignore
-.agents/skills/add-agent/SKILL.md
-.agents/skills/add-skill/SKILL.md
-.agents/skills/architect/SKILL.md
-.agents/skills/architect/agents/openai.yaml
-.agents/skills/audit-agent-system/SKILL.md
-.agents/skills/change-safety-gate/SKILL.md
-.agents/skills/change-safety-gate/agents/openai.yaml
-.agents/skills/decision-1-3-1/SKILL.md
-.agents/skills/enable-private-backup/SKILL.md
-.agents/skills/enable-private-backup/agents/openai.yaml
-.agents/skills/grill-me/SKILL.md
-.agents/skills/humanizer/SKILL.md
-.agents/skills/initial-setup/SKILL.md
-.agents/skills/initial-setup/agents/openai.yaml
-.agents/skills/log-correction/SKILL.md
-.agents/skills/update-template/SKILL.md
-.agents/skills/update-template/agents/openai.yaml
-.agents/skills/verification-before-completion/SKILL.md
-.agents/skills/web-research/SKILL.md
-.claude/agents/.gitignore
-.claude/agents/architect.md
-.claude/agents/reviewer.md
-.claude/settings.json
-.claude/skills/.gitignore
-.claude/skills/add-agent/SKILL.md
-.claude/skills/add-skill/SKILL.md
-.claude/skills/architect/SKILL.md
-.claude/skills/audit-agent-system/SKILL.md
-.claude/skills/change-safety-gate/SKILL.md
-.claude/skills/decision-1-3-1/SKILL.md
-.claude/skills/enable-private-backup/SKILL.md
-.claude/skills/grill-me/SKILL.md
-.claude/skills/humanizer/SKILL.md
-.claude/skills/initial-setup/SKILL.md
-.claude/skills/log-correction/SKILL.md
-.claude/skills/update-template/SKILL.md
-.claude/skills/verification-before-completion/SKILL.md
-.claude/skills/web-research/SKILL.md
-.codex/agents/.gitignore
-.codex/agents/architect.toml
-.codex/agents/reviewer.toml
-.gitattributes
-.gitignore
-.opencode/agents/.gitignore
-.opencode/agents/architect.md
-.opencode/agents/reviewer.md
-AGENTS.md
-CHANGELOG.md
-CLAUDE.md
-GEMINI.md
-LICENSE
-NOTICE.md
-README.md
-Start Daedalus.bat
-Start Daedalus.command
-VERSION
-app/README.md
-app/__main__.py
-app/acp.py
-app/chat.py
-app/claude.py
-app/codex.py
-app/describe.py
-app/engines.py
-app/files.py
-app/launch.py
-app/plain.py
-app/rpc.py
-app/server.py
-app/shelf.py
-app/static/app.css
-app/static/app.js
-app/static/figures.js
-app/static/files.js
-app/static/gods.js
-app/static/guide.js
-app/static/icon.svg
-app/static/icons.js
-app/static/index.html
-app/static/markdown.js
-app/static/pixel.js
-app/static/powers.js
-app/static/scene.js
-app/static/voice.js
-app/static/welcome.js
-app/static/world.js
-app/team.py
-app/tests/fake_claude.py
-app/tests/fake_codex.py
-app/tests/fake_gemini.py
-app/tests/page.mjs
-app/tests/run_with_release.py
-app/tests/test_app.py
-app/update.py
-core/agents/architect.md
-core/agents/reviewer.md
-core/files.txt
-core/hooks/README.md
-core/hooks/git-secrets-check.sh
-core/hooks/private_files.py
-core/hooks/secrets-guard.py
-core/library/career-coach.md
-core/library/chief-of-staff.md
-core/library/data-science.md
-core/library/hobbies-and-wellbeing.md
-core/library/home-and-travel.md
-core/library/investing-analyst.md
-core/library/learning-tutor.md
-core/library/marketer.md
-core/library/money-and-admin.md
-core/library/project-builder.md
-core/library/research-analyst.md
-core/library/skills/application-tailoring.md
-core/library/skills/bills-and-subscriptions.md
-core/library/skills/content-calendar.md
-core/library/skills/contract-review.md
-core/library/skills/data-cleanup-and-analysis.md
-core/library/skills/deploy-checklist.md
-core/library/skills/exposed-secrets-audit.md
-core/library/skills/file-curation.md
-core/library/skills/flashcards.md
-core/library/skills/hard-conversation.md
-core/library/skills/inbox-triage.md
-core/library/skills/itinerary-planning.md
-core/library/skills/landing-copy.md
-core/library/skills/meal-planning.md
-core/library/skills/meeting-action-items.md
-core/library/skills/negotiation-case.md
-core/library/skills/pdf-document-extraction.md
-core/library/skills/review-code-changes.md
-core/library/skills/spec-drafting.md
-core/library/skills/study-plan.md
-core/library/skills/systematic-debugging.md
-core/library/skills/test-driven-development.md
-core/library/skills/voice-match.md
-core/library/skills/weekly-review.md
-core/library/software-engineer.md
-core/library/web-designer.md
-core/library/writer.md
-core/skills/add-agent.md
-core/skills/add-skill.md
-core/skills/audit-agent-system.md
-core/skills/change-safety-gate.md
-core/skills/decision-1-3-1.md
-core/skills/enable-private-backup.md
-core/skills/grill-me.md
-core/skills/humanizer.md
-core/skills/initial-setup.md
-core/skills/log-correction.md
-core/skills/update-template.md
-core/skills/verification-before-completion.md
-core/skills/web-research.md
-core/templates/agent.md
-core/templates/corrections.md
-core/templates/domain-overview.md
-core/templates/gate-changes.md
-core/templates/me-AGENTS.md
-core/templates/models.conf
-core/templates/profile.md
-core/templates/skill.md
-docs/adding-agents-and-skills.md
-docs/assets/agents/career-coach.svg
-docs/assets/agents/chief-of-staff.svg
-docs/assets/agents/data-science.svg
-docs/assets/agents/hobbies-and-wellbeing.svg
-docs/assets/agents/home-and-travel.svg
-docs/assets/agents/investing-analyst.svg
-docs/assets/agents/learning-tutor.svg
-docs/assets/agents/marketer.svg
-docs/assets/agents/money-and-admin.svg
-docs/assets/agents/project-builder.svg
-docs/assets/agents/research-analyst.svg
-docs/assets/agents/software-engineer.svg
-docs/assets/agents/web-designer.svg
-docs/assets/agents/writer.svg
-docs/assets/agents/your-own.svg
-docs/assets/app/chat.png
-docs/assets/app/demo_claude.py
-docs/assets/app/files.png
-docs/assets/app/make.mjs
-docs/assets/app/opening.png
-docs/assets/app/team.png
-docs/assets/gates.svg
-docs/assets/hero.svg
-docs/assets/how-it-works.svg
-docs/assets/review.svg
-docs/assets/setup.svg
-docs/assets/yours.svg
-docs/case-studies/language-tutor.md
-docs/case-studies/saas-pipeline-quipu.md
-docs/case-studies/self-auditing-system.md
-docs/how-it-works.md
-docs/privacy.md
-docs/releasing.md
-docs/runtimes.md
-docs/thesis.md
-me/README.md
-scripts/build-team.py
-scripts/check-public.sh
-scripts/inventory-agents.py
-scripts/list-files.py
-scripts/sync-adapters.py
-scripts/test-build-team.py
-scripts/test-private-files.py
-scripts/test-secrets-guard.py
+a61538726809539624a0dc022a8ba3086826a831a9decb0fe03393873665d51f  .agents/hooks.json
+33b40c368d70d3a39e7da96cc030072a65422ee1783b88ddb7300c751e83165a  .agents/skills/.gitignore
+c81132e46145f4b7fac384997c0a9a16cfdb621172001b37febdd2c4fb4a2789  .agents/skills/add-agent/SKILL.md
+d76a3b4cd40aaab28b3b6195c0aaae95f901e3eb135e8ec0ea9a5374c9440940  .agents/skills/add-skill/SKILL.md
+42f466797409d190ca914ebcf80ec567bd9f08220e22a03fe34e32e9cf5eae06  .agents/skills/architect/SKILL.md
+d1fa9e04374ae068f12c74e0080e5d53809edab6ef21a8caaf48055dfe68acc6  .agents/skills/architect/agents/openai.yaml
+950f69972df2c4cad4cb190659bb5bdcd2d9250ebbf33fcbe6664799fbc86130  .agents/skills/audit-agent-system/SKILL.md
+0dae4d22acc674cfa9566cf48b7ed99961aa91cfb93635ca68270207671e0bb4  .agents/skills/change-safety-gate/SKILL.md
+a629217abfa69347b1a3375aa964be54be9cc377bbd454e33721d87204ff329b  .agents/skills/change-safety-gate/agents/openai.yaml
+f8eeac860b57bc05c75334f8062435b14da95b070b3a24fe58ec1fe5cebe4d35  .agents/skills/decision-1-3-1/SKILL.md
+8686156505c85fdc1b9c0aa13e5047f94ff0aaa84cf3637a5a3e1546ac3e961a  .agents/skills/enable-private-backup/SKILL.md
+3c58906d06ae9dbc4659bbab074bcea98ed2eb87ba7668ed9d56c77be8763569  .agents/skills/enable-private-backup/agents/openai.yaml
+3c5f10ed331699922931da768e4736a5b274d10ba1592fe6f1b842422430ff90  .agents/skills/grill-me/SKILL.md
+64824b8672a53510fd56cecc9658c208aff7c422fb0015d80136ef228fbe8f77  .agents/skills/humanizer/SKILL.md
+a3ff99f59c44e5ae9eef155dca8db25b9506cb8f2be1aca85c3ea0bfa3c1cabf  .agents/skills/initial-setup/SKILL.md
+bd5d36a443a296275aefcf3d2b6faa1fa5c651d505d96697038a773c70a98143  .agents/skills/initial-setup/agents/openai.yaml
+6d00e7ef792800994583b0883773a21c6050ce359cc99923b079a32327a1c305  .agents/skills/log-correction/SKILL.md
+732cbfc669327bc1dd0735a8e930200c9a72e41c11d930f5440f64cec9f7c065  .agents/skills/update-template/SKILL.md
+f520ebd31acc60b925d10c3483362c7843c6c0cd48068c9caefe4872ac10226d  .agents/skills/update-template/agents/openai.yaml
+68f1eedbe7cee66c2b9e2ed5825c03aa2fbc8170d666873771a606d6730301b4  .agents/skills/verification-before-completion/SKILL.md
+2b6762920a28e4fc5dc596a7a62f7d2713055f0579c1a291e306f43504e8a9d1  .agents/skills/web-research/SKILL.md
+5369b73730197a091000afd6b10d3bf0f449a48513830cfbb56246f5a6bea30e  .claude/agents/.gitignore
+ea276927be45a1878de8ab7a352f9c6e14624bc607aef9186c0286fcb7bda1e3  .claude/agents/architect.md
+5bd51fbd349c11b13fb35fd9f3a09ec5977a27a7202455228d12d6f8782f4d0b  .claude/agents/reviewer.md
+ed79ac59878175db2226e202894b9bfafd2149249fb63b05e13a9bfe738a3e6c  .claude/settings.json
+33b40c368d70d3a39e7da96cc030072a65422ee1783b88ddb7300c751e83165a  .claude/skills/.gitignore
+c81132e46145f4b7fac384997c0a9a16cfdb621172001b37febdd2c4fb4a2789  .claude/skills/add-agent/SKILL.md
+d76a3b4cd40aaab28b3b6195c0aaae95f901e3eb135e8ec0ea9a5374c9440940  .claude/skills/add-skill/SKILL.md
+42f466797409d190ca914ebcf80ec567bd9f08220e22a03fe34e32e9cf5eae06  .claude/skills/architect/SKILL.md
+950f69972df2c4cad4cb190659bb5bdcd2d9250ebbf33fcbe6664799fbc86130  .claude/skills/audit-agent-system/SKILL.md
+0dae4d22acc674cfa9566cf48b7ed99961aa91cfb93635ca68270207671e0bb4  .claude/skills/change-safety-gate/SKILL.md
+f8eeac860b57bc05c75334f8062435b14da95b070b3a24fe58ec1fe5cebe4d35  .claude/skills/decision-1-3-1/SKILL.md
+8686156505c85fdc1b9c0aa13e5047f94ff0aaa84cf3637a5a3e1546ac3e961a  .claude/skills/enable-private-backup/SKILL.md
+3c5f10ed331699922931da768e4736a5b274d10ba1592fe6f1b842422430ff90  .claude/skills/grill-me/SKILL.md
+64824b8672a53510fd56cecc9658c208aff7c422fb0015d80136ef228fbe8f77  .claude/skills/humanizer/SKILL.md
+a3ff99f59c44e5ae9eef155dca8db25b9506cb8f2be1aca85c3ea0bfa3c1cabf  .claude/skills/initial-setup/SKILL.md
+6d00e7ef792800994583b0883773a21c6050ce359cc99923b079a32327a1c305  .claude/skills/log-correction/SKILL.md
+732cbfc669327bc1dd0735a8e930200c9a72e41c11d930f5440f64cec9f7c065  .claude/skills/update-template/SKILL.md
+68f1eedbe7cee66c2b9e2ed5825c03aa2fbc8170d666873771a606d6730301b4  .claude/skills/verification-before-completion/SKILL.md
+2b6762920a28e4fc5dc596a7a62f7d2713055f0579c1a291e306f43504e8a9d1  .claude/skills/web-research/SKILL.md
+b428647f4de314a67e8d2574b9ff2ab2c6e634ffc66f4949c8cd6044333aca6e  .codex/agents/.gitignore
+c0dd48c37e778c3d1a267a67d4992e8cc88f18112d46a3bd31be420213d91c94  .codex/agents/architect.toml
+9af2140f62d94b1e01f699e8915525ee432b8873cf15142551119f15f99aa155  .codex/agents/reviewer.toml
+8d43c5cd3eec1d95bf0dccb8eab22eaa9cdfa1ce7115bc6296312f6e0ae591db  .gitattributes
+812378ba227d6167e86a9e293c007b4252be7c2d23b30fbf8def3e4e767dd4d2  .gitignore
+5369b73730197a091000afd6b10d3bf0f449a48513830cfbb56246f5a6bea30e  .opencode/agents/.gitignore
+bbbeae3634d7715a6b8b019af52c00dccdca400b64454dcf97ec9f02c6bb2bab  .opencode/agents/architect.md
+17e70cbdc2c44d84b3d834e16dcd2db2fb94c3bb13d72e96be0b09877ab30ae3  .opencode/agents/reviewer.md
+7248835c46cec196d1651faf4e8e0f3cf3ad6ce8f5e35e110457cef48d3d8ff9  AGENTS.md
+d8a4c387c5c877de8480352ffafce1630b7268b40bee607d562f38d81a9cd7db  CHANGELOG.md
+d45c9755956033aba628ae1851fb3b228b1ced6f61278247ca193e96303107bf  CLAUDE.md
+42fbbc9d55ee0d149c90e4bf93abe8b7278a5482b232be6f5bfc59cc0465e694  GEMINI.md
+ef1ab40e0fc1f3527dbdc925838f69798d4c564b72b4bb47080cda1a13ec7bce  LICENSE
+977a817c346895f30707c25d106b2d14a019a74f937186a772bbb6e5622f9dae  NOTICE.md
+ead401062c52886ab4adbac9f62391b5f10677595fb73817a19e8e893e992960  README.md
+342c9eea574c028d21721179cbb8cd9b168228f774be33fde675d6d2c59c24f2  Start Daedalus.bat
+16969cfdaa69d70dd1d151a2683c2d52aabe6e0e934442e78210fd901c20163e  Start Daedalus.command
+1f930dd1f133c1f97a94fe3acb8db34372cf4c01ffdb2b3ff4ca72f9494121e9  VERSION
+be24451fd37fc0d332b17b4d90dabbcf2ed57552f69cde3e21e3203d4428b099  app/README.md
+ac5027280cbd4ec230ef5d1a2e111832d44f7d7638eebeab6b29100198787f86  app/__main__.py
+237da7befec8a7881d1e38e7857769e26ea283a90c22bc8b915996738441798a  app/acp.py
+7f8ea32c48693b087ca513241114ef3dae3d2202f661aabc58d54ccd1b7ecd51  app/chat.py
+6ad01f55fb62cd91fc212053ccaacd260dfd1390db8a43ab50f78f744f0aa8f0  app/claude.py
+36fd33a46bc2d54c01757bb7b76fbd43bbd745c286fd5b607dceaa555842db27  app/codex.py
+a7367631df9e325735a47a6c3f9146a40bd2dc1317d464129b7adc3320c4da6f  app/describe.py
+2acd9b1fb26ab0fcd18c5d7e94dff4001af4ab934c4e1c3fc722391bc982b270  app/engines.py
+77c99219618b06bb718981ead9d1ed4733f4dcf7401292a6616e80068c281336  app/files.py
+0fc711881158513c9ebec0411f4207100271271a421b4cd6169504afa6244c4a  app/launch.py
+bd70342eca93c9d84bc5c1f4f4ef04da737c528f2fb671da091641bddd5b2495  app/plain.py
+4495f40eb6cce549abedc29634b3389c8f0d060649031d1ee445b226ee54e40e  app/rpc.py
+e3fbf2f163bc90f72bf90fb5f55037f9eaf04d10a3929d6c7c7aeed0d4a7b13f  app/server.py
+39a2921842c646a6b376d296250282900d920a55bd9867f6131cee7c9d061247  app/shelf.py
+1faac4cf0399539763f2f4f90b586e78d6ff13ffa774fced4c848eee0618321c  app/static/app.css
+567b7c675db7cebce9687d6caf2189cea012d655a61cd229a21a3cf4c3b75c7c  app/static/app.js
+dddabbcefd23a28e223ea1f2942f1cbe03a0f6bc7b1204ca1bb5e6445feae35b  app/static/figures.js
+5ea918a515ca6e6f6c0884beaf926fb71a17808976d252cec06d0c11e2349d03  app/static/files.js
+c1f07da57eaa90592f90f50e981c3a7f2547699fc3ea696cee59bc67d6225068  app/static/gods.js
+4b4fb38a4b1cd787ec8d3750302c86f3ad97ed4de55adbb817abbc783a8209fa  app/static/guide.js
+5cb659db1b9a2b9c83a9c3f60e9c3053169fe69a02c25d1a931858f111aa24a1  app/static/icon.svg
+6f4e6cb188557019aa7c28e4f243c4474dafb699ceace43ce27c6d23864120ed  app/static/icons.js
+f40908d362381b6f50d62fe4265b5d47df903e65ccab8bf895b8cc0ffaa706a4  app/static/index.html
+35b736f2c14a2cc0146719ad2534bfeb3158e8b6d6a10bd92bfdb5382d03cc51  app/static/markdown.js
+36dd2650209c3426c8edac25d9b447f01bd7c999418ca3d83aeabc660d401a26  app/static/pixel.js
+e62b91e87b728b338fae475535c1f1d3af8fd6992fa97254bc0db16c4334bf5e  app/static/powers.js
+0a875ab07a80c4b375ac1a6bfe8f9805b517b1349e77b830ba026258b8f532d4  app/static/scene.js
+19472595139bb6660f8468a4751e55fb5803d0bb296924ec96c878570f7d54ef  app/static/voice.js
+4071c5cf5411c0820fc42fe118188711b9a73f0fd50c80d7a4f9dbda4bab018b  app/static/welcome.js
+3910881af872b4da682c33c6eca628f8e4f42d473e3afadd35338768310085f5  app/static/world.js
+b92c27472db289fd3e60333e474f0dcea057d121662f7994ad631c759e5bfc29  app/team.py
+976b9215b2e18e25bfe5bd144cb2e5555d1eba6174189686305ed22d4a7fbddf  app/tests/fake_claude.py
+578ed64dafdaa5a5c55b08d5fa3191b0705a24540715dfe15c7093549119d913  app/tests/fake_codex.py
+25e3396229faf9f78b49f0b0f9f2e384920686a9af44f6ea87668dbf394c0ab9  app/tests/fake_gemini.py
+c085db17b0dd589a425ee3ff2bdffd20d5b8e453a007c4b99fbb982c890a4b4a  app/tests/page.mjs
+aaca95b9b7a7fdde6f3c3f8df569258e5947e8e8ce3a1fa7969721b4679541b2  app/tests/run_with_release.py
+07c2e4e6b02cde210a506ade929c00d716a7c98beaf2a4df47edf2a14d83d40c  app/tests/test_app.py
+3cb69acaad90dbc4010dc5219ad84c41e1ae4a88cf0356f71d644abdf532af77  app/update.py
+014300c148f2566d7b6be31081c8ad4056fb7f5e4739abed53c4cf74ec50686a  core/agents/architect.md
+f0c83ed80141876ad34caf2ca99af0fbcb9e15b36a9ae42769b5b36d3cac0ecc  core/agents/reviewer.md
+----------------------------------------------------------------  core/files.txt
+efa1ade6fc7bbea32cf3cf8292e0b9dda6579034eebac33632abb5643fa0d187  core/hooks/README.md
+aa46051495d70f48fc4f653fa2471f84de51dfd9608ca0180f9cd2a4483dc5c1  core/hooks/git-secrets-check.sh
+b8ce2b8d0af9b9640a040b661678c9964f9f674be334a8eb7c19b0bafe743ab8  core/hooks/private_files.py
+91e6cc7f5bebd8d316d21c7ed0bbeac76dee9b421fd48bb2116fcf06227ef853  core/hooks/secrets-guard.py
+d26b4b1e1602174fd3431c00e7e6e5470501cc4bb51d489ca9f2e1cec21492df  core/library/career-coach.md
+d54f4466cb70600e87180fc1e62edf451733f77c3a808710d85656d65b2ecf3f  core/library/chief-of-staff.md
+d208648259ce16dc5d08709092da5533d1109847c69526041213e098d221c07a  core/library/data-science.md
+b5cd97606f25ccae47afdfc51be6a4771d28cded4579735dc77643d1e35b6b71  core/library/hobbies-and-wellbeing.md
+87a9003900cafcb79c8a79ace19aed7ac1ceba73a8a019b23b04d7b1ae4971f5  core/library/home-and-travel.md
+e533d5511f02c57937d1230531c9b6f69ed6da963cd4cfd3918926110798c397  core/library/investing-analyst.md
+bcedb5c8f72f10bb9b1299698946bbfde74cec6a46e776265625c86db8be1ffb  core/library/learning-tutor.md
+37ab97932cacd00589e1a5cf18efc15327d7042ebed7178c372d456894221771  core/library/marketer.md
+738800247b7958744a9c9c1e3a4cfc1936636aae01dd9102912088c1fa0519cc  core/library/money-and-admin.md
+db4e31bd88f80abc074a019f5747a10e1585428d57d0af1b7ad69a4b05ad70b2  core/library/project-builder.md
+fb0487aeb49f309f2e53b1e4cb13bd7490204a8e6550b3201582374fe9190153  core/library/research-analyst.md
+00fe1ef1d90806486fe221f64a7d6252896cdf30ace66422627f34a7042a06a6  core/library/skills/application-tailoring.md
+bc9014186703f1013b8fc138c39e1da9e97f9474ca42626a5ea39cf09013d3ab  core/library/skills/bills-and-subscriptions.md
+8960589043260f8a9f3074170ca8c665b2194f989d632bda1a00230bf6474321  core/library/skills/content-calendar.md
+8b4e82a83d244b7a25eea0b011653a14d7fc6dc33934099b725a4e2727434cbc  core/library/skills/contract-review.md
+440580d305b4c53c3633217e8223518195675dcda6e27bb53dd7f3ec3966d817  core/library/skills/data-cleanup-and-analysis.md
+8561c975404d781e34e695ab40293aa87da5cced447508a6c178d6194fb705c2  core/library/skills/deploy-checklist.md
+614a76267e3bec8d14ef7d5698114c47c24ab928897c07f7b5f7231f931e1039  core/library/skills/exposed-secrets-audit.md
+307c0c1fba9e695d5f6d606b4ec6fb70070e17b09aef45749a847f746a2ca3be  core/library/skills/file-curation.md
+e1463daf001eeca9fc34182c21f32ea398d7d54d58bcbe160afe277180101297  core/library/skills/flashcards.md
+b517913c7c403b1569f2424f68fd54564d2147da6a2fc912e88527c75a1545c3  core/library/skills/hard-conversation.md
+b607469f039afcbd9c586f7343a487224ad69a234d04cbc66864463d2cc01148  core/library/skills/inbox-triage.md
+55e0391a31a6634398d6bf014a8e853116826b9192ace50f08144eaccd070f6b  core/library/skills/itinerary-planning.md
+9fdca5c842fc466042597c174689969a5b25aa99751208be9ee34b218812df5c  core/library/skills/landing-copy.md
+c0b9120a602c2c40e145449918e11649fd98d5bddb74f38409236b3a5b9e111d  core/library/skills/meal-planning.md
+d4dbaa3bcda6a7af00430c1066c973013feec5c12bb79c68c5f947c3956f95fa  core/library/skills/meeting-action-items.md
+12ccd4fe2599eb71fce2d2f905eb66a48cefdd3e85326754f8733eb849f9163f  core/library/skills/negotiation-case.md
+e611464dc79e14e09f9bbbe9af7298d9d60504657cc60f3f423f2de4a7ed4bae  core/library/skills/pdf-document-extraction.md
+6e1f54c01b82ec168573024ee6db5a1f2854f4dbb625b67e5247de59f6cd7faa  core/library/skills/review-code-changes.md
+7e46d7c805086d8240e68c82f082b7e8305e63b4f7fa53f9e7b5f6cc8398e9a9  core/library/skills/spec-drafting.md
+26988717db5064b9475133f7c3bae1aab8cb87f14a8cba2a6b331db9f8944b81  core/library/skills/study-plan.md
+3196feb1482eb11f934a9f68f316ebd1f6132eac0ae830dc7e16941830bf8071  core/library/skills/systematic-debugging.md
+39b81ea28a3031f3039e6dcbaeb4d0e95353dee7c76d4493e904bb761cdd6cae  core/library/skills/test-driven-development.md
+9083c99f02306a230f6b46b9d13bcca5857c830f8ecc8a243901de9793b6dc54  core/library/skills/voice-match.md
+1d2c9f031267279e1f7b3a8c60b4ba73aa59c5765f3231d76619edf3fb1c5d32  core/library/skills/weekly-review.md
+3c7af360e79a20a2ed64c21a45fcc3cd3cdf3ca35f68ec75dcf24197326517fc  core/library/software-engineer.md
+a542977da0ec607b73f46779a28299108c20b51ffc24e59479ba261eb06c9105  core/library/web-designer.md
+41856af03e8928587cb00cc114b3a9a8cfe0899d6197af22602955141c71352e  core/library/writer.md
+999880e8459f865fdeccf790d2b8c0198f94b74bd5e4f6eb464674a773a77360  core/skills/add-agent.md
+86a3cdad8a636667ab14b3cbb9a45a334bb77f18c7dfc1f2278f70d773534e21  core/skills/add-skill.md
+d7b8bc061287bd0169d64dc51f9115542030394c824b677fdd7669b78556c1cf  core/skills/audit-agent-system.md
+bc98b134bee2a9406b776396bc6ba7b5ce9126913c13cada777b5b5cb05bb518  core/skills/change-safety-gate.md
+3e396f035063d558fe51d7e75a3c2455dfadf1b886cc71075085eafb071e5480  core/skills/decision-1-3-1.md
+99a478cd7b874afc8ab745c0ca2d4f0068420e38f24d5e4d0cb809f48b72dd62  core/skills/enable-private-backup.md
+4da31149a85d20ba98614f3d1543ede010a003304fc000f349be8e81b797410b  core/skills/grill-me.md
+04ec963acdadbd4ae8ae85880fb599831045bfeacc44bdda680d95dd98835f3a  core/skills/humanizer.md
+2dc19e605dec71ca5fe2b85019018e805a56c28bb855a3700338792ee8469f2e  core/skills/initial-setup.md
+d72137bd3ebfc6bf140da651f9022a199f1d73921349aa0714f503bb2a148a16  core/skills/log-correction.md
+62921b81da615f840be74c8ac3e4b321887482da0979d6846d63d634d773e857  core/skills/update-template.md
+7583df13131e8530da380154317d3122219709c301c2129f0bd373320c57a04e  core/skills/verification-before-completion.md
+3bc36f563f7fffc317cb75bd49a85cf9db893dc6fc41cd9e9d36cda4413f2f17  core/skills/web-research.md
+a4f663b00eeb64fb8bcdada1ea226a1deceab586d67a19375e6c597b6d457234  core/templates/agent.md
+4157a443fbf75c9bb1cdde30278536393fbaec271d8ed7a3aaba4378e693ce2e  core/templates/corrections.md
+2b7089aac4fc2f3842d00a2b4d56aba801e053080b8cbb0d9baa82fe297735bf  core/templates/domain-overview.md
+3f05861b0e8d90a3215ed8b4a6df5dd7115413d975d9e71936efdef22c637407  core/templates/gate-changes.md
+ef4a71497b1ddd9b521bbe39ebff2141b5a12154c218412253006c69132187e1  core/templates/me-AGENTS.md
+652f66d6d55fb2c4b97f5341caa0b373b752022c58675e70aa1129b60ef8c2bd  core/templates/models.conf
+bd15b88fb3ec1c62ac63cc337b8b0ac21398888c8a45d8982eac1b1265847924  core/templates/profile.md
+c7e60503542bf018a2f6d152bb6f277c15571851c082382c2a7a1c76a71e6a02  core/templates/skill.md
+f2e403d9a452473e984ef7923f2ea247300cc0ee4d26bb6b503b9d1ca683349e  docs/adding-agents-and-skills.md
+d901f1e4c25cbbabb1a75f73ff35b57062271160bae706d6f6965b3b0881b55c  docs/assets/agents/career-coach.svg
+547104b7741450ec0d0584d5984fc5a2a0caf641a71e438b29064df603de17d3  docs/assets/agents/chief-of-staff.svg
+6bfa7477b24a35ad5dc0422f3f9861635a2244083617a382841640a08b754b17  docs/assets/agents/data-science.svg
+d5fe3189b46eb20c49162d77230365459de347b732a1d3cd4dc2abd475dea183  docs/assets/agents/hobbies-and-wellbeing.svg
+c628abb3a708dd9fa23305861ff7b9cfd8f8879c4708840311fdb48f511fb706  docs/assets/agents/home-and-travel.svg
+d5e259ea2569660d0dcd555d58e3b7da20718fcc9f2584830be55ccba39f9895  docs/assets/agents/investing-analyst.svg
+d5f6f332012f7b19e84c8e82dbe4a82d37996998950111fdd54e52c07ffcced4  docs/assets/agents/learning-tutor.svg
+9494f6e8ba07107dc36ea38e7d25bc19cb889d5f1fb8db899db676dd714fff56  docs/assets/agents/marketer.svg
+2a0fac06728027209fbfa1c83edcc5489f1f3bb610453c704a869757738800b4  docs/assets/agents/money-and-admin.svg
+997bac70bbdf92f7d368d60df320f0ee05edb8ceb1757727c28e2ce9654470d7  docs/assets/agents/project-builder.svg
+0731f86ab2643f14886f64b325775a05489e693de6e8694853cfdd75732e917f  docs/assets/agents/research-analyst.svg
+0e2de3e09bb2aa5b9a4e9d57cf24d5cea56f3bfe4b6701a7406435971f3d0fd7  docs/assets/agents/software-engineer.svg
+ed396fda03eb1e04d7d82b22dc126b72e40ee916b1da16b508bd562e10dc802c  docs/assets/agents/web-designer.svg
+9e3e7628f9db9836568f501ef7104638585e98e16109518ea8cda8d852283cde  docs/assets/agents/writer.svg
+4357859b76f14f040e1221556562daff262e81d3dccded183d9017fdcddef92c  docs/assets/agents/your-own.svg
+64ef02dd64209186de56d1704cb44f2b656a93574c4aeb0274ac4e7f20930890  docs/assets/app/chat.png
+50fa6d67b8f15982915c2dd20db491c17ca1a4395019e9ddf9942914b4ee0a0a  docs/assets/app/demo_claude.py
+2b2075ab439394372702f726aaede7959e1d52bb230e705be634dd30baad508b  docs/assets/app/files.png
+f9ff1d271c99bbc63d4152be9eb09448120419a178ff1b7503b9362a7ad2477d  docs/assets/app/make.mjs
+ff4e5e31c80922a62e2be97f78cdbcbcbb4a450f7f236dc93eca0ceb1c09925c  docs/assets/app/opening.png
+8c38a2f192748d21b87d0d33e2a03fea13ab078349f9d8363669d73242be4a97  docs/assets/app/team.png
+920cc2f280766e7f147694c9e82c1eaef53c0b378e5534c9711213410b4f664f  docs/assets/gates.svg
+d540376183882b02f31b3980293cd3050a8ae5b0426f547784d21d999485d31f  docs/assets/hero.svg
+887c664cd1a7593596bfd2e85b9426ff02c227ef64f414a9ba921a1a93011711  docs/assets/how-it-works.svg
+5022ada79e3422042fe92df8b5dd6d3f9245ca551eaf0ddfdb5e9824bdfd364a  docs/assets/review.svg
+d8ca0d45e1b49d70e7a53de9c29ec026e040756b4bf9ac4197a2938516804f4c  docs/assets/setup.svg
+692a87cb7f7f9a79b6775860ed7d9a63e24ab640e59747b3607fbf46043e5fb4  docs/assets/yours.svg
+169c2246f88b7ffb0d69cbd6e21c0b4448b0a1ae5e90703a91fc4951e509113a  docs/case-studies/language-tutor.md
+4d8984d53bd3824da5a928a22ff5e3b52623349454f809178d6c64b991495b2c  docs/case-studies/saas-pipeline-quipu.md
+e76eb8098ffe423d68d5c9dcde27a32acd141e4a307365217c0a34f79a6410e8  docs/case-studies/self-auditing-system.md
+12456cea2a2bb3bd34337d82a236c7c7ab7878a27b6f8f6e40a1b01e664d053c  docs/how-it-works.md
+ef0e29ed67eba068b9c03d35c35966394b0d6e06f0faff0a4009260d394b6594  docs/privacy.md
+4dd40ef288cf7c32b7f08256b93978ef3098fb619f27dc358ca48ba62fc0803a  docs/releasing.md
+4c8711a5753c442c9828cad5ef7b1c48eaef16a413a2d0f7089258583325f06d  docs/runtimes.md
+88b9108bb0562428a07be24a11d00f841edd5abaa1ae2cfddcf9e04d20fa5889  docs/thesis.md
+e8eb86a4be4e5ba05f905cd3fb23ddbc13daef9ea793a68aff0286a89989553d  me/README.md
+cf1e33ab91a320f4fefb72e1e0f710cc965c67138256fd512b50520b750b3466  scripts/build-team.py
+7c0f1c654d2b129af0e41e3ee04d8b5b84cc6ddede2ab001142d35b57106d02a  scripts/check-public.sh
+900b9637205f5d82f1542658ac7ab99b5eaae0cd3912836826828ce292180fd7  scripts/inventory-agents.py
+76d82b14a4e52a7fffc712087a8c1df97b91e54baec4b66f92d71378784d3c20  scripts/list-files.py
+f59f494ecee3e1a9bc8023b526c245f499a11bd21efd9a97141a39a45be856e5  scripts/sync-adapters.py
+aeb2ed457d953b12ad3d7c2767b1f32bfa19dd680a6a023421f43412e8efad37  scripts/test-build-team.py
+64e272c6722bae89df78d4ff54187c12daa677b848a1a6970e2091dbc74c41a0  scripts/test-private-files.py
+d76fc25a82aa4b1de368e72c31a2b9a11709960ba6846bf09c175b7b82bca7f3  scripts/test-secrets-guard.py

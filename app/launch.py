@@ -51,6 +51,26 @@ def running(root=ROOT, ports=PORTS, version=None):
     return None
 
 
+def works(port, key, version):
+    """Does this version give its page and its data, as a browser would ask for them?"""
+    if not port:
+        return False
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+    try:
+        for path in ("/", "/app.js", "/api/team", "/api/update"):
+            c.request("GET", path, headers={"X-Daedalus-Key": key, "Connection": "close"})
+            r = c.getresponse()
+            body = r.read()
+            c.close()
+            if r.status != 200 or not body or path == "/api/update" and json.loads(body.decode("utf-8")).get("version") != version:
+                return False
+        return True
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        return False
+    finally:
+        c.close()
+
+
 def reopen(port):
     """Ask it to open its own page. The key never leaves it, so nothing secret has to be kept in a file."""
     return _ask(port, "POST", "/open")[0] == 200

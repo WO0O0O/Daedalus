@@ -135,6 +135,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/team":
             return self._reply(200, dict(team.load(app.root), agents=team.agents(app.root)))
         if url.path == "/api/update":
+            if q.get("page"):       # sent by the page itself when it has loaded, so this version works from end to end
+                update.settled(app.root)
             return self._reply(200, app.updates.look() if q.get("look") else app.updates.state())
         if url.path == "/api/events":
             after = q.get("after", ["0"])[0]

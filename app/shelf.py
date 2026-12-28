@@ -12,6 +12,8 @@ import threading
 import time
 from pathlib import Path
 
+import update
+
 ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 KINDS = {"user", "text", "step", "approve", "question", "answered", "done", "notice", "error"}
 # what the page counts on, for each kind of line
@@ -127,10 +129,7 @@ class Shelf:
         if not c and not known:
             return False
         with c.cond if c else self.lock:        # after any save that was under way
-            try:        # also in the copy that was made before an update: deleted is deleted
-                (self.folder.parent.parent / ".update" / "copy" / "me" / "chats" / (chat_id + ".json")).unlink()
-            except OSError:
-                pass
+            update.drop_chat(self.folder.parent.parent, chat_id)        # deleted is deleted
             for end in (".json", ".new"):
                 try:
                     (self.folder / (chat_id + end)).unlink()

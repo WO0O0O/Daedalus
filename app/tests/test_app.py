@@ -1,4 +1,5 @@
 """Tests for the Daedalus app. They use fake_claude.py, so they cost nothing.  python3 app/tests/test_app.py"""
+import hashlib
 import http.client
 import json
 import os
@@ -1524,22 +1525,23 @@ class UpdateTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve() / "my daedalus"
-        self.names = [x for x in (self.REAL / "core" / "files.txt").read_text().splitlines() if not x.startswith(("docs/", "app/tests/"))]
+        self.names = [x for x in (y[66:] for y in (self.REAL / "core" / "files.txt").read_text().splitlines()) if not x.startswith(("docs/", "app/tests/"))]
         for n in self.names:
             to = self.root / n
             to.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(str(self.REAL / n), str(to))
-        (self.root / "core/files.txt").write_text("\n".join(self.names) + "\n")
         (self.root / "core/old-page.md").write_text("only in the old version")
-        with (self.root / "core/files.txt").open("a") as f:
-            f.write("core/old-page.md\n")
         (self.root / "VERSION").write_text("0.2.0\n")
+        (self.root / "core/files.txt").write_bytes(self.list({n: (self.root / n).read_bytes() for n in self.names + ["core/old-page.md"]}))
         for n, text in {"me/profile.md": "I am Maria", "me/chats/abc.json": "{}", "me/domains/garden/roses \u00e9.md": "red", "me/agents/gardener.md": "---\nname: gardener\ndescription: Roses.\n---\n# Gardener\nHelps.\n",
                         "me/files/photo.jpg": "x" * 5000, "my own note.md": "hello", "core/my-own.md": "mine too"}.items():
             (self.root / n).parent.mkdir(parents=True, exist_ok=True)
             (self.root / n).write_text(text)
         subprocess.run([sys.executable, str(self.root / "scripts/sync-adapters.py")], check=True, stdout=subprocess.DEVNULL)
-        update.record(self.root)
+
+    @staticmethod
+    def list(files):
+        return "".join("%s  %s\n" % ("-" * 64 if n == "core/files.txt" else hashlib.sha256(d).hexdigest(), n) for n, d in sorted(dict(files, **{"core/files.txt": b""}).items())).encode()
 
     def seen(self, skip=("__pycache__", ".update")):
         """Every file with its content, but not what Python and the updater keep for themselves."""
@@ -1548,12 +1550,12 @@ class UpdateTests(unittest.TestCase):
     def mine(self):
         return {k: v for k, v in self.seen().items() if k.startswith("me/") and k != "me/roster.md" or k in ("my own note.md", "core/my-own.md")}
 
-    def release(self, version="0.3.0", change=None, more=(), top="WO0O0O-Daedalus-abc/"):
+    def release(self, version="0.3.0", change=None, more=(), listed=True, top="WO0O0O-Daedalus-abc/"):
         out = Path(self.tmp.name) / "r.zip"
         files = {n: (self.REAL / n).read_bytes() for n in self.names}
         files.update({"VERSION": (version + "\n").encode(), "core/new-page.md": b"new in this version", "me/README.md": b"from the release", "me/profile.md": b"FROM THE RELEASE"})
         files.update(change or {})
-        files["core/files.txt"] = ("\n".join(sorted(files)) + "\n").encode()
+        files["core/files.txt"] = self.list(files) if listed else self.list(dict(files, AGENTS=b""))
         with zipfile.ZipFile(str(out), "w", zipfile.ZIP_DEFLATED) as z:
             for n, data in list(files.items()) + list(more):
                 i = zipfile.ZipInfo(n if n.startswith("!") else top + n)
@@ -1567,22 +1569,32 @@ class UpdateTests(unittest.TestCase):
             return json.dumps({"tag_name": "v" + version, "body": "Better roses."}).encode() if url.endswith("/latest") else data
         return get
 
-    def prepare(self, data=None, version="0.3.0"):
+    def prepare(self, data=None, version="0.3.0", release_lock=True):
         u, done = update.Updates(self.root, self.web(data or self.release(version), version)), threading.Event()
         self.assertTrue(u.look(asked=True)["ready"])
         self.assertTrue(u.begin(version, done.set))
         end = time.time() + 30
         while u.busy and not done.is_set() and time.time() < end:
             time.sleep(0.02)
+        if release_lock and u.held:
+            u.held.give()
         return u, done.is_set()
 
     def test_a_good_update_and_back_again(self):
         before, mine = self.seen(), self.mine()
-        (self.root / "AGENTS.md").write_text("my own words in a file of the app")
+        (self.root / "AGENTS.md").write_text("my own words in a file of the app")        # before the app has ever been started
+        script, guard = self.root / "scripts/sync-adapters.py", self.root / "app/update.py"      # both hold the words that mark a generated file
+        old = {p: p.read_bytes() for p in (script, guard)}
+        for p in old:
+            p.write_bytes(old[p] + b"\n# my change\n")
+        (self.root / "core/new-page.md").write_text("mine, at a place that the new version uses. GENERATED by scripts/sync-adapters.py")
         u, ready = self.prepare()
         self.assertTrue(ready, u.error)
         self.assertEqual(self.mine(), mine)
-        self.assertEqual(update.swap(self.root), ["AGENTS.md"])
+        self.assertEqual(sorted(update.swap(self.root)), ["AGENTS.md", "app/update.py", "core/new-page.md", "scripts/sync-adapters.py"])
+        for n in ("app/update.py", "scripts/sync-adapters.py"):
+            self.assertTrue((self.root / ".update/changed/0.2.0" / n).read_bytes().endswith(b"# my change\n"))
+        self.assertIn("mine, at a place", (self.root / ".update/changed/0.2.0/core/new-page.md").read_text())
         self.assertEqual(self.mine(), mine)                                  # not one byte
         self.assertEqual(update.version(self.root), "0.3.0")
         self.assertTrue((self.root / "core/new-page.md").exists())
@@ -1597,7 +1609,9 @@ class UpdateTests(unittest.TestCase):
         after = self.seen()
         self.assertEqual(after.pop("me/new.md")[0], b"made with the new version")
         self.assertEqual(after.pop("AGENTS.md")[0], b"my own words in a file of the app")
-        before.pop("AGENTS.md")
+        self.assertIn(b"mine, at a place", after.pop("core/new-page.md")[0])
+        for n in ("AGENTS.md", "app/update.py", "scripts/sync-adapters.py"):
+            before.pop(n), after.pop(n, None)
         self.assertEqual(after, before)
 
     def test_stopped_at_any_moment(self):
@@ -1646,7 +1660,7 @@ class UpdateTests(unittest.TestCase):
                 "up": self.release(more=[("../../evil.md", b"x")]), "absolute": self.release(more=[("!/tmp/daedalus-evil.md", b"x"), ("!top//etc/evil", b"x")]), "back": self.release(more=[("core\\..\\..\\evil.md", b"x")]),
                 "link": self.release(more=[("core/a.link", b"/etc/passwd")]), "git": self.release(more=[(".git/config", b"x")]), "own": self.release(more=[(".update/files.json", b"{}")]),
                 "twice": self.release(more=[("core/NEW-page.md", b"x")]), "stream": self.release(more=[("core/a:b", b"x")]), "dot": self.release(more=[("me./profile.md", b"x")]), "accent": self.release(more=[("core/\u00e9.md", b"x")]),
-                "wrong version": self.release("0.4.0"), "half": self.release()[:9000], "page": b"<html>no</html>", "broken": self.release(change={"app/server.py": b"this is not python ("}), "no app": self.release(change={"app/__main__.py": b"print('9.9.9')"})}.items():
+                "wrong version": self.release("0.4.0"), "own list": self.release(listed=False), "half": self.release()[:9000], "page": b"<html>no</html>", "broken": self.release(change={"app/server.py": b"this is not python ("}), "no app": self.release(change={"app/__main__.py": b"print('9.9.9')"})}.items():
             u, ready = self.prepare(data)
             self.assertFalse(ready, name)
             self.assertTrue(u.error.strip(), name)
@@ -1746,10 +1760,10 @@ class UpdateTests(unittest.TestCase):
         port, key = re.search(r":(\d+)/#([\w-]+)", text).groups()
         return p, int(port), key
 
-    def ask(self, port, key, body=None):
+    def ask(self, port, key, body=None, query=""):
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
         try:
-            c.request("POST" if body else "GET", "/api/update", json.dumps(body) if body else None, {"X-Daedalus-Key": key, "Origin": "http://127.0.0.1:%d" % port, "Content-Type": "application/json"})
+            c.request("POST" if body else "GET", "/api/update" + query, json.dumps(body) if body else None, {"X-Daedalus-Key": key, "Origin": "http://127.0.0.1:%d" % port, "Content-Type": "application/json"})
             r = c.getresponse()
             return r.status, json.loads(r.read())
         except (OSError, http.client.HTTPException):
@@ -1773,7 +1787,9 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.ask(port, key, {"do": "start", "version": "0.9.9"})[0], 409)
         self.assertEqual(self.ask(port, "wrong", {"do": "start", "version": "0.3.0"})[0], 403)
         self.assertEqual(self.ask(port, key, {"do": "start", "version": "0.3.0"})[0], 200)
-        s = self.until(port, key, lambda s: s["version"] == "0.3.0")         # the same port and the same key: the open page carries on
+        s = self.until(port, key, lambda s: s["version"] == "0.3.0" and not s["trying"])         # the same port and the same key: the open page carries on
+        self.assertIsNone(s["undo"])
+        s = self.ask(port, key, query="?page=1")[1]            # what the page says when it has loaded
         self.assertEqual((s["said"]["ok"], s["undo"], s["error"], s["ready"]), (True, "0.2.0", "", None))
         self.assertEqual(self.mine(), mine)
         p.wait(20)
@@ -1789,7 +1805,7 @@ class UpdateTests(unittest.TestCase):
         p, port, key = self.run_app(data)
         self.ask(port, key, {"do": "look"})
         self.assertEqual(self.ask(port, key, {"do": "start", "version": "0.3.0"})[0], 200)
-        s = self.until(port, key, lambda s: s["said"])
+        s = self.until(port, key, lambda s: s["said"] and not s["trying"])
         self.assertEqual((s["version"], s["said"]["ok"], s["said"]["to"]), ("0.2.0", False, "0.3.0"))
         self.assertEqual(self.mine(), mine)
         self.assertEqual({k: v for k, v in self.seen().items() if k != "me/roster.md"}, before)
@@ -1801,12 +1817,104 @@ class UpdateTests(unittest.TestCase):
         def start():        # it comes up, and is gone before anybody looks
             starts.append(1)
             update.settled(self.root)
+            update.up(self.root)
             return mock.Mock(poll=lambda: 0)
         self.assertTrue(update.finish(self.root, "install", start, lambda v: False))
         self.assertEqual((len(starts), update.version(self.root)), (1, "0.3.0"))
         self.assertTrue(self.prepare(self.release("0.4.0"), "0.4.0")[1])
         self.assertFalse(update.finish(self.root, "install", lambda: starts.append(1) or mock.Mock(poll=lambda: 0), lambda v: False))        # this one never came up
         self.assertEqual((len(starts), update.version(self.root)), (3, "0.3.0"))
+
+    def comes_back(self, change):
+        """A new version that is broken in some way: the old one must be there again, with everything in me/ as it was."""
+        mine = self.mine()
+        p, port, key = self.run_app(self.release(change=change))
+        self.ask(port, key, {"do": "look"})
+        self.assertEqual(self.ask(port, key, {"do": "start", "version": "0.3.0"})[0], 200)
+        s = self.until(port, key, lambda s: s["said"] and not s["trying"], most=110)
+        self.assertEqual((s["version"], s["said"]["ok"]), ("0.2.0", False))
+        self.assertEqual(self.mine(), mine)
+
+    def test_a_new_version_that_starts_and_gives_no_answers(self):
+        real = (self.REAL / "app/server.py").read_bytes()
+        self.comes_back({"app/server.py": real.replace(b"    def do_GET(self):\n", b"    def do_GET(self):\n        raise ValueError('broken')\n")})
+
+    def test_a_new_version_with_a_broken_team_page(self):
+        real = (self.REAL / "app/team.py").read_bytes()
+        self.comes_back({"app/team.py": real.replace(b"def agents(root):\n", b"def agents(root):\n    raise ValueError('broken')\n")})
+
+    def test_a_page_that_never_loads_is_taken_back_at_the_third_start(self):
+        self.assertTrue(self.prepare()[1])
+        before = self.seen()
+        update.swap(self.root)
+        update.up(self.root)        # the server is fine, but no page has ever said that it runs
+        update.recover(self.root)
+        update.recover(self.root)
+        self.assertEqual(update.version(self.root), "0.3.0")
+        update.recover(self.root)
+        self.assertEqual(self.seen(), before)
+        self.assertTrue(self.prepare()[1])
+        update.swap(self.root)
+        update.settled(self.root)
+        for _ in range(4):
+            update.recover(self.root)
+        self.assertEqual(update.version(self.root), "0.3.0")
+
+    def test_locked_files_never_block_the_next_update(self):
+        locked, closed = self.root / "me/chats/abc.json", self.root / "me/domains/garden"
+        closed.chmod(0o500)
+        self.addCleanup(closed.chmod, 0o700)
+        if hasattr(os, "chflags"):
+            os.chflags(str(locked), stat.UF_IMMUTABLE)
+            self.addCleanup(os.chflags, str(locked), 0)
+        for _ in range(2):
+            u, ready = self.prepare()
+            self.assertTrue(ready, u.error)
+        self.assertEqual((self.root / ".update/copy/me/chats/abc.json").read_text(), "{}")
+        update.drop_chat(self.root, "abc")
+        self.assertFalse((self.root / ".update/copy/me/chats/abc.json").exists())
+        self.assertTrue(locked.exists())
+        update.note(self.root, "copy", {"time": 5, "version": "0.2.0", "whole": True})
+        update.recover(self.root)
+        self.assertFalse((self.root / ".update/copy").exists())
+        self.assertEqual(stat.S_IMODE(closed.stat().st_mode), 0o500)        # and yours keep their own marks
+        if hasattr(os, "chflags"):
+            self.assertTrue(locked.stat().st_flags & stat.UF_IMMUTABLE)
+
+    def test_half_a_copy_does_not_stay(self):
+        with mock.patch.object(update.shutil, "copytree", side_effect=KeyboardInterrupt):
+            self.assertRaises(KeyboardInterrupt, update.copy_me, self.root)
+        self.assertIsNone(update.Updates(self.root, None).state()["copy"])
+        update.forget(self.root, "copy")
+        update.recover(self.root)
+        self.assertFalse((self.root / ".update/copy").exists())
+
+    def test_nobody_starts_in_the_middle(self):
+        u, ready = self.prepare(release_lock=False)
+        self.assertTrue(ready)
+        self.assertFalse(update.recover(self.root, wait=0.3))        # the update holds the lock until the new version runs
+        self.assertTrue((self.root / ".update/next.json").exists())
+        u.held.give()
+        self.assertTrue(update.recover(self.root, wait=0.3))
+        update.note(self.root, "swap", {"state": "swapping", "to": "0.3.0"})
+        update.settled(self.root)
+        self.assertTrue(update.note(self.root, "swap"))              # only a finished swap can be settled
+
+    def test_a_new_agent_with_the_name_of_yours(self):
+        text = b"---\nname: gardener\ndescription: Not yours.\ntools: read, search, list\n---\n# Gardener\n"
+        self.assertTrue(self.prepare(self.release(change={"core/agents/gardener.md": text}))[1])
+        before, starts = self.seen(), []
+        lock = update.Lock(self.root)
+        self.assertFalse(update.finish(self.root, "install", lambda: starts.append(1) or mock.Mock(poll=lambda: None), lambda v: True, lock))
+        self.assertEqual((self.seen(), len(starts)), (before, 1))
+        self.assertIn("same name", update.note(self.root, "said")["error"])
+
+    def test_the_old_version_starts_even_if_it_cannot_be_put_back(self):
+        self.assertTrue(self.prepare()[1])
+        starts = []
+        with mock.patch.object(update, "restore", side_effect=OSError):
+            self.assertFalse(update.finish(self.root, "install", lambda: starts.append(1) or mock.Mock(poll=lambda: 1), lambda v: False, update.Lock(self.root)))
+        self.assertEqual(len(starts), 2)
 
     def test_the_list_of_files_is_right(self):
         if (self.REAL / ".git").exists():

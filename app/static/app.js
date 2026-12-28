@@ -577,7 +577,7 @@ function drawUpdate(s) {
   up = s; const v = $("version"); v.hidden = !s.version; v.textContent = "Version " + s.version;
   $("update").hidden = !s.ready || s.later; $("update").replaceChildren(icon("plus"), el("span", "", "Update ready"), el("i", "dot"));
 }
-async function askUpdate(look) { try { const r = await fetch("/api/update" + (look ? "?look=1" : ""), { headers }); if (r.ok) drawUpdate(await r.json()); } catch { /* the stream reports a lost connection */ } return up; }
+async function askUpdate(how) { try { const r = await fetch("/api/update?" + how + "=1", { headers }); if (r.ok) drawUpdate(await r.json()); } catch { /* the stream reports a lost connection */ } return up; }
 async function doUpdate(d) { const r = await post("update", d); if (r.ok) { const s = await r.json(); if (s.version !== undefined) drawUpdate(s); return s; } return null; }
 function updates() {
   const s = up, wrong = el("p", "warn", s.error), look = button("b", "Look for updates", async () => { look.disabled = true; look.textContent = "Looking…"; await doUpdate({ do: "look" }); if ($("dlg").open) updates(); });
@@ -596,14 +596,14 @@ async function run(what, version) {
   const r = await post("update", { do: what, version }); if (!r.ok) { moving = ended = false; return tip("That did not work. Try again."); }
   leave(); document.body.classList.add("new"); const line = el("p", "", what === "undo" ? "Going back" : "Getting the new version"); line.setAttribute("role", "status");
   gate(what === "undo" ? "Going back to version " + up.undo : "Updating to version " + version, [line, el("p", "soft", "Keep this page open. It takes about a minute.")]);
-  const from = up.version; let quiet = 0;
+  const from = up.version, end = Date.now() + 300000; let quiet = 0, gone = false;
   for (;;) {
     await new Promise((f) => setTimeout(f, 600));
-    let s = null; try { const q = await fetch("/api/update", { headers }); s = q.ok ? await q.json() : null; quiet = 0; } catch { quiet++; }
+    let s = null; try { const q = await fetch("/api/update", { headers }); s = q.ok ? await q.json() : null; quiet = 0; } catch { quiet++; gone = true; }
     if (s?.error) { moving = ended = false; document.body.classList.remove("new"); drawUpdate(s); await start(); if (!streaming) listen(); return tip(s.error); }
-    if (s?.step) line.textContent = s.step + "…"; else if (s && s.said) return location.reload();      // it runs again: the new version, or the old one with the reason
+    if (s?.step) line.textContent = s.step + "…"; else if (s && !s.trying && (gone || s.said || s.version !== from)) return location.reload();      // it runs again: the new version, or the old one with the reason
     if (quiet) line.textContent = "Starting again…";
-    if (quiet > 200) return gate("Daedalus has not come back", [el("p", "", "Your files are safe. Open Daedalus again with its icon, or the way you started it before."), el("p", "soft", "It had version " + from + ".")]);
+    if (quiet > 200 || Date.now() > end) return gate("Daedalus has not come back", [el("p", "", "Your files are safe. Open Daedalus again with its icon, or the way you started it before."), el("p", "soft", "It had version " + from + ".")]);
   }
 }
 function news(s) {      // what happened, once, after the page is back
@@ -612,7 +612,7 @@ function news(s) {      // what happened, once, after the page is back
   tip(text + (d.changed?.length ? " You had changed " + d.changed.length + " of the app's own files. Your versions are kept: press the version number to see them." : ""));
 }
 $("version").onclick = $("update").onclick = updates;
-askUpdate().then((s) => { news(s); if (s?.version && !s.git) askUpdate(true); });
+askUpdate("page").then((s) => { news(s); if (s?.version && !s.git) askUpdate("look"); });
 $("close").append(icon("side")); $("open").append(icon("side"));
 if (small()) document.body.classList.add("shut");
 refresh(); listen(); if (chat) start();       // with no chat yet, the server names one and we start then

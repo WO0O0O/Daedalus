@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Keep core/files.txt, the list of the template's own files. The updater uses it to tell them from yours.
+"""Keep core/files.txt: the template's own files, each with its SHA-256. The updater uses it to tell them from yours, and to see which ones you changed.
+Run it after any change to a file, before you commit.
 
   python3 scripts/list-files.py           write the list
   python3 scripts/list-files.py --check   exit 1 if it is not right
   python3 scripts/list-files.py --release also check that VERSION and CHANGELOG.md are ready for a release
 """
+import hashlib
+import io
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,7 +25,8 @@ def main():
     if bad:
         print("the updater cannot place these names: " + ", ".join(bad))
         return 1
-    text = "\n".join(names) + "\n"
+    hashes = {x: "-" * 64 if x == "core/files.txt" else hashlib.sha256((ROOT / x).read_bytes()).hexdigest() for x in names}
+    text = "".join("%s  %s\n" % (hashes[x], x) for x in names)
     if len(sys.argv) < 2:
         LIST.write_text(text, encoding="utf-8")
         print("list-files: %d files" % len(names))
@@ -33,6 +38,12 @@ def main():
         v = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         if not re.fullmatch(r"\d+\.\d+\.\d+", v) or not re.search(r"^## %s \(\d{4}-\d\d-\d\d\)$" % re.escape(v), (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M):
             print("list-files: CHANGELOG.md needs a heading like: ## %s (2026-01-31)" % v)
+            return 1
+        z = zipfile.ZipFile(io.BytesIO(subprocess.run(["git", "archive", "--format=zip", "HEAD"], cwd=str(ROOT), stdout=subprocess.PIPE, check=True).stdout))
+        packed = {i.filename: hashlib.sha256(z.read(i)).hexdigest() for i in z.infolist() if not i.is_dir()}
+        wrong = sorted(x for x in set(packed) | set(hashes) if x != "core/files.txt" and packed.get(x) != hashes.get(x))
+        if wrong:
+            print("list-files: the last commit differs from the list: " + ", ".join(wrong[:10]))
             return 1
         print("list-files: ready. The tag of the release is v%s" % v)
     print("list-files: ok")

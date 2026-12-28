@@ -29,4 +29,4 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-# user additions below (template updates never edit anything under this line)
+# user additions below (updates with git never edit anything under this line)

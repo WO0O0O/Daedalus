@@ -22,9 +22,11 @@ import update  # noqa: E402
 
 if __name__ == "__main__" and not {"--check", "--resume"} & set(sys.argv):       # first of all, in case the last update was cut off
     try:
-        update.recover(update.Path(__file__).resolve().parent.parent)
+        free = update.recover(update.Path(__file__).resolve().parent.parent)
     except Exception:       # never a reason not to start
-        pass
+        free = True
+    if not free:
+        sys.exit("Daedalus is being updated right now. Try again in a minute.")
 import launch  # noqa: E402
 import server  # noqa: E402
 
@@ -147,11 +149,18 @@ def main():
                 return web.leave()
     if a.quiet:
         threading.Thread(target=watch, daemon=True).start()
-    try:
-        update.settled(app.root)
-        update.record(app.root)
-    except (OSError, ValueError, update.Problem):
-        pass
+
+    def tell():     # only when it really gives its page and its data, not when it has just started
+        end = time.monotonic() + 40
+        while not web.closing and time.monotonic() < end:
+            if launch.works(web.server_address[1], app.key, app.version):
+                try:
+                    return update.up(app.root)
+                except (OSError, update.Problem):
+                    return
+            time.sleep(0.2)
+    if resumed:
+        threading.Thread(target=tell, daemon=True).start()
     try:
         web.serve_forever()
     except KeyboardInterrupt:
@@ -168,7 +177,7 @@ def main():
             forget(name)
         if web.job:
             port = web.server_address[1]
-            update.finish(app.root, web.job, lambda: again(app, port), lambda v: launch.running(app.root, [port], v) or launch.running(app.root, version=v))
+            update.finish(app.root, web.job, lambda: again(app, port), lambda v: launch.works(launch.running(app.root, [port], v) or launch.running(app.root, version=v), app.key, v), app.updates.held)
 
 
 if __name__ == "__main__":
