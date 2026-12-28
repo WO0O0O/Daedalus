@@ -133,7 +133,7 @@ Also on by default: no live trading, and a secrets check before you push a backu
 
 <img src="docs/assets/how-it-works.svg" width="100%" alt="You ask for something. The main session picks one of your agents. The Reviewer checks the work and it comes back to you. The Architect builds the agents, skills and files in your me folder.">
 
-You talk to the main session. It sends each job to the agent that owns it, and the Reviewer checks finished work before it leaves the system. To change the system itself, ask the Architect. More in [how it works](docs/how-it-works.md).
+You talk to the main session. It sends each job to the agent that owns it, and the Reviewer checks finished work before it leaves the system. To change the system itself, ask the Architect. More in [how it works](docs/how-it-works.md). For every part explained in plain words, from the page to the pixel art, read [Daedalus from the inside](docs/inside/README.md).
 
 ## Pick your agents
 

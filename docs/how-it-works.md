@@ -1,5 +1,7 @@
 # How it works
 
+The agent system in short. For the whole of Daedalus, with the app, read [Daedalus from the inside](inside/README.md).
+
 ## The pieces
 
 ```mermaid

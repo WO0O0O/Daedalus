@@ -35,7 +35,7 @@ New here? It opens on a pixel-art temple by the sea. The next pages show which A
 - Questions and approvals appear as cards. Nothing on a card happens until you choose. The app puts commands into plain words itself, and never relies on what the AI says about them. Only a short list of simple forms, such as looking in a folder, starts with the exact command folded away. Every other command is shown in full under the plain words. When the app cannot tell what something does, it says so.
 - Speak instead of typing, if your browser says that it can turn speech into text on your own computer. The app never uses a version that sends the sound away. In other browsers, it tells you how to use your computer's own dictation, which may send the sound to Apple or Microsoft. The button has not been tested with a real voice yet.
 - Some cards also offer to allow the same thing for the rest of the chat. It lasts until you stop the app at most, and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
-- **Stop** ends a reply. Reloading the page loses nothing while the app is running.
+- **Stop** ends a reply. Reloading the page loses nothing that you sent, while the app is running.
 - **Your team** shows your agents as Greek gods in pixel art, in a courtyard by the sea. The list says what each is the god of, their job and their story. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, make them another god, or change their colours. Gods who are free say things, meet and show their powers. That is only for fun: nobody who is working or needs you takes part, and with less motion set on your computer it stays still. An agent that you made yourself keeps the name you gave it. When a message calls someone by a god's name, the app adds a short note for the AI that says which agent it is. The same facts are in words below the picture.
 - **Photos and documents.** Press the paperclip, drop a file on the page, or paste a picture. Pictures, PDF, Word, Excel, PowerPoint and text files work, up to 25 MB each and six in a message. A copy goes in `me/files/`. The words of an Office file or a PDF are also kept as plain text in `me/files/.text/`, so that every AI can read them. For a PDF that needs a Mac, and a scanned page has no words to find. That copy is removed the next time you open Your files or send a file, once the document is gone or off limits. iPhone photos (HEIC) are turned into JPG on a Mac.
 - **Your files** lists what your team made, what you added, and what your team knows. Read a file in the page, open it in its own app, show it in its folder, or ask about it in a new chat. Open only starts documents, never a program or a script file. A web page (HTML) opens in your browser, and code inside it runs there, as with any web page. The page shows the newest 500 files.
@@ -47,7 +47,7 @@ The team view shows an agent as working when the AI tool or the reply names it. 
 ## Your data and safety
 
 - The page is only served to this computer. The link holds a private key that changes at every start. Anyone with the link who is using this computer could use your AI tools as you, so do not share it.
-- The app sends nothing anywhere itself. The AI tool you choose sends your messages, and the files it reads, to its maker.
+- The app sends your words and files nowhere itself. Once a day it may ask GitHub for a newer version, which you can switch off. The AI tool you choose sends your messages, and the files it reads, to its maker.
 - It never sees your password or sign-in. If you are signed out, it tells you what to type in a terminal.
 - **Your own key** is kept in memory until you stop the app. The app does not save it or put it in a file, and takes it out of what the tool prints. It is handed to the one tool it belongs to. With Claude and Gemini, commands that the tool runs could read it. A typed key takes the place of the usual key variables for that AI, if any are set on this computer. In tests with a wrong key or a pretend model, we did not find the key in any of the three tools' own files. Its maker charges your account. A chat that is open keeps the key it started with until you stop the app, also if you remove the key.
 - The app never turns approvals off. Each tool decides what needs your yes. Reading files usually does not. ChatGPT runs in its read-only sandbox and asks before it changes a file or runs anything but simple reading commands. If a command fails in the sandbox, it may ask again, and that second yes runs it outside the sandbox. Gemini must confirm that it is in the mode that asks, or the app will not use it.
@@ -60,6 +60,8 @@ The team view shows an agent as working when the AI tool or the reply names it. 
 - With Claude and ChatGPT, the card for a command holds the exact text that will run. With Gemini it shows the command and what the tool says about it, except the tool's own short summary and how long it waits for the command. Known hidden characters are made visible.
 
 ## For developers
+
+New to the code? [Daedalus from the inside](../docs/inside/README.md) explains every part in plain words.
 
 | File | Job |
 |---|---|
