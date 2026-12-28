@@ -2004,8 +2004,9 @@ class UpdateTests(unittest.TestCase):
         """Do not change this list to make the test pass. See docs/releasing.md."""
         self.assertEqual(launch.PROMISE, ("/", "/app.js", "/api/team", "/api/update"))
         doc = (self.REAL / "docs/releasing.md").read_text()
-        for path in launch.PROMISE + ("/hello", "/api/update?page=1", "X-Daedalus-Key", "--quiet --resume PORT", "python3 app --check"):
+        for path in launch.PROMISE + ("/hello", "/api/update?page=1", "X-Daedalus-Key", "--quiet --resume PORT", "python3 app --check", "cut_off`", "recover`", "let_go`"):
             self.assertIn("`%s" % path, doc)
+        self.assertTrue(all(callable(getattr(update, n)) for n in ("cut_off", "recover", "let_go")))
         script = (self.REAL / "app/static/app.js").read_text()
         self.assertIn('askUpdate("page")', script)
         self.assertIn('fetch("/api/update?" + how + "=1"', script)

@@ -26,11 +26,13 @@ if __name__ == "__main__" and not {"--check", "--resume"} & set(sys.argv):
     HOME = Path(__file__).resolve().parent.parent
     try:
         mended = update.cut_off(HOME) and update.recover(HOME) and not update.cut_off(HOME)
+        update.let_go()
     except Exception:       # the normal way below tries again, or says what is wrong
         mended = False
-    update.let_go()
     if mended:
-        sys.exit(subprocess.call([sys.executable, str(HOME / "app")] + sys.argv[1:]))
+        fresh = subprocess.Popen([sys.executable, str(HOME / "app")] + sys.argv[1:])
+        signal.signal(signal.SIGINT, signal.SIG_IGN)        # Ctrl+C is for the fresh one, which needs a few seconds to clean up
+        sys.exit(fresh.wait())
 
 import launch  # noqa: E402
 

@@ -18,7 +18,7 @@ The version that people have now decides if the next one works. It asks these ad
 - `/hello`, with `daedalus` and `version` in the answer
 - `/`, `/app.js`, `/api/team` and `/api/update`, with `version` in the last one
 
-The page must also ask `/api/update?page=1` when it has loaded. If it never does, the third time that Daedalus is opened brings the old version back. `python3 app --check` must print the version, and `--quiet --resume PORT` must read the key from its input. A test checks this list. To change any of it, first release a version that accepts both the old way and the new one.
+The page must also ask `/api/update?page=1` when it has loaded. If it never does, the third time that Daedalus is opened brings the old version back. `python3 app --check` must print the version, and `--quiet --resume PORT` must read the key from its input. `app/update.py` must keep the functions `cut_off`, `recover` and `let_go`: `app/__main__.py` uses them to mend a cut-off update, and the two files may then be from different versions. A test checks this list. To change any of it, first release a version that accepts both the old way and the new one.
 
 ## If something goes wrong
 
