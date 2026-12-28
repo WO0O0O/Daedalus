@@ -25,7 +25,7 @@ export const GODS = {
     lines: ["Shoulders down. Deep breath.", "Have you had some water?", "A short walk counts.", "The snake is friendly. Mostly.", "Wash your hands, heroes."] },
   memory: { name: "Mnemosyne", of: "Titan of memory", also: "Mother of the nine Muses", myth: "Before there were books, poets asked her to help them remember their tales.", signs: "Tablet, spring of memory",
     lines: ["I remember this courtyard as a field.", "Say it three times and it's yours.", "Little and often. That's the trick.", "Now, where did I… no. I know exactly.", "Every story is still in here."] },
-  strength: { name: "Kratos", of: "God of strength", also: "Brother of Nike, who is victory", myth: "He and his sister Bia, who is force, never leave the side of Zeus. He made sure that Prometheus was chained to his rock.", signs: "None in the old stories. Here he trains with stone weights",
+  strength: { name: "Kratos", of: "God of strength", also: "Brother of Nike, who is victory", myth: "He and his sister Bia, who is force, never leave the side of Zeus. He made sure that Prometheus was chained to his rock.", signs: "None in the old stories. Here he wears bronze and carries a marble column",
     lines: ["Again. Once more.", "Lift with your legs.", "Heavy? Good.", "Strength is showing up.", "I don't do small talk. That was it."] },
   love: { name: "Aphrodite", of: "Goddess of love and beauty", also: "And of charm", myth: "She was born from the foam of the sea and came ashore on a shell.", signs: "Doves, roses, mirror",
     lines: ["You look wonderful today.", "Say it with roses.", "Charm is just paying attention.", "The doves are with me.", "A kind word goes a long way."] },
