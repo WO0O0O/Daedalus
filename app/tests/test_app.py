@@ -1529,6 +1529,32 @@ class ReopenTests(LaunchTests):
         self.assertIsNone(self.tries())
         self.assertTrue(self.until(lambda: len(self.keys()) >= 3))
 
+    def test_a_cut_off_swap_is_mended_whatever_else_is_broken(self):
+        """The power went while the files were half old and half new, and the new ones cannot even be loaded together."""
+        old, wrong = {}, b"raise RuntimeError('from the other version')\n"
+        for n in ("VERSION", "app/launch.py", "app/server.py", "app/chat.py"):
+            p = self.root / n
+            old[n] = p.read_bytes() if p.exists() else b"0.2.0\n"
+        for how in (["--background"], ["--no-open"]):
+            for n, data in old.items():
+                kept = update.box(self.root, "back", "files", *n.split("/"))
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                kept.write_bytes(data)
+                (self.root / n).write_bytes(b"0.3.0\n" if n == "VERSION" else wrong)
+            update.note(self.root, "back", {"version": "0.2.0", "to": "0.3.0", "files": {n: hashlib.sha256(d).hexdigest() for n, d in old.items()}, "new": {n: update.sha(self.root / n) for n in old}})
+            update.note(self.root, "swap", {"state": "swapping", "from": "0.2.0", "to": "0.3.0", "tries": 0})
+            p = subprocess.Popen([sys.executable, str(self.root / "app")] + how, env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.assertTrue(self.until(lambda: launch.running(self.root, version="0.2.0"), 40), how)
+            self.assertEqual({n: (self.root / n).read_bytes() for n in old}, old)
+            self.assertIsNone(update.note(self.root, "swap"))
+            if how == ["--background"]:
+                self.assertEqual(p.wait(30), 0)
+                self.assertTrue(self.until(lambda: self.keys()))
+                self.shut()
+            else:
+                subprocess.run(["pkill", "-f", str(self.root).replace(".", "[.]") + "/app"])
+                p.wait(20)
+
     def test_a_click_during_the_download_shows_the_page(self):
         self.assertEqual(self.start().returncode, 0)
         self.assertTrue(self.until(lambda: len(self.keys()) == 1))
@@ -1595,8 +1621,7 @@ class UpdateTests(unittest.TestCase):
         subprocess.run([sys.executable, str(self.root / "scripts/sync-adapters.py")], check=True, stdout=subprocess.DEVNULL)
 
     def ended(self):
-        while update.SERVING:
-            update.SERVING.pop().give()
+        update.let_go()
 
     @staticmethod
     def list(files):

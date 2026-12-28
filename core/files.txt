@@ -57,7 +57,7 @@ ead401062c52886ab4adbac9f62391b5f10677595fb73817a19e8e893e992960  README.md
 16969cfdaa69d70dd1d151a2683c2d52aabe6e0e934442e78210fd901c20163e  Start Daedalus.command
 1f930dd1f133c1f97a94fe3acb8db34372cf4c01ffdb2b3ff4ca72f9494121e9  VERSION
 be24451fd37fc0d332b17b4d90dabbcf2ed57552f69cde3e21e3203d4428b099  app/README.md
-e8f19ec96a2bbb09de8ad658208a7ead6d38fa7037001c1400d4632e771934d0  app/__main__.py
+837110f2cbadaee98b9f4190eabecff201801b85df7097931e9167fa30327509  app/__main__.py
 237da7befec8a7881d1e38e7857769e26ea283a90c22bc8b915996738441798a  app/acp.py
 7f8ea32c48693b087ca513241114ef3dae3d2202f661aabc58d54ccd1b7ecd51  app/chat.py
 6ad01f55fb62cd91fc212053ccaacd260dfd1390db8a43ab50f78f744f0aa8f0  app/claude.py
@@ -92,8 +92,8 @@ b92c27472db289fd3e60333e474f0dcea057d121662f7994ad631c759e5bfc29  app/team.py
 25e3396229faf9f78b49f0b0f9f2e384920686a9af44f6ea87668dbf394c0ab9  app/tests/fake_gemini.py
 c085db17b0dd589a425ee3ff2bdffd20d5b8e453a007c4b99fbb982c890a4b4a  app/tests/page.mjs
 aaca95b9b7a7fdde6f3c3f8df569258e5947e8e8ce3a1fa7969721b4679541b2  app/tests/run_with_release.py
-e9d4f0e6c31436a8c0cc212fc244d9b75ef1a27fda604b91b40f3a6b4233ab18  app/tests/test_app.py
-a2d61db2cb0004134a7adc657f7d1da679e3cab6aa9a27958e17fb36029952df  app/update.py
+f90ba850cf97d67e5b06e32e785a2404bc2cc007d6aeb680aba4c39114bab8a9  app/tests/test_app.py
+f061b42c18b401013384394be42dc81abffb7875c1998cecaa561b64fa224071  app/update.py
 014300c148f2566d7b6be31081c8ad4056fb7f5e4739abed53c4cf74ec50686a  core/agents/architect.md
 f0c83ed80141876ad34caf2ca99af0fbcb9e15b36a9ae42769b5b36d3cac0ecc  core/agents/reviewer.md
 ----------------------------------------------------------------  core/files.txt

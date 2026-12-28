@@ -18,8 +18,21 @@ from html import escape
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import launch  # noqa: E402
 import update  # noqa: E402
+
+if __name__ == "__main__" and not {"--check", "--resume"} & set(sys.argv):
+    # A swap that was cut off is put back before anything else of the app is loaded: the other files may not fit together.
+    # Then this starts afresh, because this file may be from the other version too.
+    HOME = Path(__file__).resolve().parent.parent
+    try:
+        mended = update.cut_off(HOME) and update.recover(HOME) and not update.cut_off(HOME)
+    except Exception:       # the normal way below tries again, or says what is wrong
+        mended = False
+    update.let_go()
+    if mended:
+        sys.exit(subprocess.call([sys.executable, str(HOME / "app")] + sys.argv[1:]))
+
+import launch  # noqa: E402
 
 if __name__ == "__main__" and "--background" in sys.argv:       # a double-click. Nothing else is loaded here: the program that it starts looks after a cut-off update
     if launch.background(busy=lambda: update.updating(launch.ROOT)):

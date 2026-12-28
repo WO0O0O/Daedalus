@@ -511,6 +511,16 @@ def serve(root, wait=0):
     return False
 
 
+def let_go():
+    while SERVING:
+        SERVING.pop().give()
+
+
+def cut_off(root):
+    """Did a swap stop half way? Also true for a moment while one is going on: recover() then waits for it."""
+    return not from_git(root) and box(root).is_dir() and (note(root, "swap") or {}).get("state") == "swapping"
+
+
 def updating(root):
     """Is an update going on in another program?"""
     if from_git(root) or not box(root).is_dir():
