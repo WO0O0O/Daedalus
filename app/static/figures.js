@@ -36,7 +36,7 @@ const BUILD = { strong: { s: 10, w: 6, h: 6, a: 5, leg: 5 }, man: { s: 8, w: 5, 
 const SW = 104, SH = 96, FX = 48, FY = 88, made = new Map();
 
 function sprite(l, pose, n) {
-  const key = [l.id, l.skin, l.hair, l.top, l.prop, pose, n].join(); if (made.has(key)) return made.get(key);
+  const key = [l.id, l.skin, l.hair, l.top, l.prop, l.owl, pose, n].join(); if (made.has(key)) return made.get(key);
   if (made.size > 500) made.clear();
   const s = sheet(SW, SH), R = (x, y, w, h, c) => s.box(FX + Math.round(x), FY + Math.round(y), w, h, c), P = (x, y, c) => R(x, y, 1, 1, c);
   const line = (x0, y0, x1, y1, c, w = 1) => { const d = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= d; i++) R(x0 + ((x1 - x0) * i) / d, y0 + ((y1 - y0) * i) / d, w, 1, c); };
@@ -86,7 +86,7 @@ function sprite(l, pose, n) {
     if (l.build === "strong") { for (const y of [-27, -24]) { R(-3, y + U, 3, 1, m); R(2, y + U, 3, 1, m); } R(3, -34 + U, 4, 2, sl); R(-4, -34 + U, 2, 1, tone(skin, 0.15)); P(-5, -27 + U, m); P(5, -27 + U, m); P(5, -24 + U, m); }
   }
   const skirt = (from, to, flare) => { for (let y = from; y < to; y++) { const v = (y - from) / (to - from), h = Math.round(B.h + 1 + v * flare), off = v > 0.6 ? Math.sign(step) : 0; for (let x = -h; x <= h; x++) { const f = Math.round(x * (1 - v * 0.25)); P(x + off, y, y >= to - 2 ? tone(trim, x < 0 ? -0.24 : 0.1) : cloth(x, h, top, f % 4 === 0 && Math.abs(x) < h - 1)); } } };
-  const shirt = (cut) => { for (let y = -38; y < -20; y++) { const h = Math.round(wide(y)) + (y > -30 ? 0 : 0); for (let x = -h; x <= h; x++) { if (cut(x, y)) continue; P(x, y + U, cloth(x, h, top, (x * 2 + y) % 7 === 0 && y > -29)); } } };
+  const shirt = (cut) => { for (let y = -38; y < -20; y++) { const h = Math.round(wide(y)); for (let x = -h; x <= h; x++) { if (cut(x, y)) continue; P(x, y + U, cloth(x, h, top, (x * 2 + y) % 7 === 0 && y > -29)); } } };
   if (l.wear === "chiton" || l.wear === "tail" || l.wear === "armour") {
     shirt((x, y) => y < -33 && Math.abs(x - 1) < (y + 34) * -1 + 1); R(-5, -29 + U, 5, 1, tone(top, -0.26)); R(2, -29 + U, 5, 1, tone(top, -0.26)); R(2, -32 + U, 3, 1, tone(top, 0.4)); P(-B.s + 1, -37 + U, trim); R(B.s - 2, -37 + U, 2, 2, GOLD); R(-B.s + 1, -37 + U, 2, 2, GOLD);
     if (l.wear !== "tail") skirt(-21, -2, 3); else R(-7, -22, 15, 3, trim);
@@ -98,7 +98,6 @@ function sprite(l, pose, n) {
   if (l.wear === "himation") { skirt(-22, -2, 3); for (let y = -38; y < -20; y++) { const u = (y + 38) / 18, a = Math.round(-B.s - 1 + u * 4), b = Math.round(-B.s + 5 + u * 13); for (let x = a; x <= b; x++) P(x, y + U, x === b ? trim : x === a ? tone(top, -0.42) : (x - y) % 4 === 0 ? tone(top, -0.2) : top); } R(-B.h - 2, -23 + U, B.h * 2 + 5, 3, tone(top, -0.12)); for (let i = 0; i < 6; i++) P(-B.h + i * 2, -22 + U, tone(top, -0.36)); }
   if (l.wear === "armour") { const g = trim; for (let y = -36; y < -24; y++) { const h = Math.round(wide(y)); for (let x = -h + 1; x < h; x++) P(x, y + U, x > h - 3 ? tone(g, 0.5) : x < -h + 3 ? tone(g, -0.4) : (x + (y & 1) * 2) % 4 === 0 ? tone(g, -0.24) : g); } R(-3, -38 + U, 7, 2, skin); ball(1, -30 + U, 3, 3, "#8fb56f"); P(0, -31 + U, INK); P(2, -31 + U, INK); R(0, -29 + U, 3, 1, "#fff8e8"); for (const x of [-3, 5]) { P(x, -31 + U, "#4f7f42"); P(x, -33 + U, "#4f7f42"); } for (let x = -6; x < 7; x += 2) R(x, -21, 1, 5, x > 2 ? tone(g, 0.3) : g); }
   if (l.apron) { R(-3, -28 + U, 8, 19, l.apron); R(4, -28 + U, 1, 19, tone(l.apron, 0.34)); R(-3, -28 + U, 1, 19, tone(l.apron, -0.35)); R(-1, -19, 4, 4, tone(l.apron, -0.25)); line(-3, -28 + U, -B.s + 2, -37 + U, l.apron); }
-  if (l.strap) { for (let i = 0; i < 16; i++) R(-B.s + 2 + i * 0.8, -36 + i + U, 3, 1, i % 4 ? l.strap : GOLD); }
   if (l.night) for (const [x, y] of [[-4, -18], [3, -15], [-2, -11], [5, -8], [0, -6], [-6, -6], [4, -20], [-3, -31], [3, -28]]) { P(x, y, "#fffdf0"); if ((x + y) & 1) { P(x + 1, y, "#9fb4ff"); P(x - 1, y, "#9fb4ff"); } }
   if (l.cape) { R(-B.s, -38 + U, B.s, 3, l.cape); R(2, -38 + U, B.s - 3, 2, tone(l.cape, 0.2)); R(1, -37 + U, 3, 3, GOLD); }
 
@@ -114,7 +113,7 @@ function sprite(l, pose, n) {
     const eye = l.wear === "tail" ? "#ffe27a" : "#ffffff", brow = hd;
     if (pose === "blink") { R(1, H - 7, 3, 1, sdd); R(5, H - 7, 2, 1, sdd); } else for (const [x, w] of [[1, 2], [5, 1]]) { const tall = girl ? 3 : 2; R(x, H - 6 - tall, w, tall, eye); R(x + w, H - 6 - tall, 1, tall, INK); if (girl) R(x, H - 10, w + 1, 1, hd); }
     if (l.stern) { R(0, H - 11, 2, 1, brow); R(2, H - 10, 2, 1, brow); R(5, H - 10, 2, 1, brow); } else if (!girl) { R(1, H - 10, 3, 1, brow); R(5, H - 10, 2, 1, brow); } else { R(1, H - 12, 3, 1, brow); R(5, H - 12, 2, 1, brow); }
-    P(8, H - 6, skin); R(7, H - 5, 2, 1, sl); P(6, H - 5, sd); R(4, H - 3, girl ? 3 : 3, 1, girl ? "#c2505a" : tone(skin, -0.5)); if (girl) P(2, H - 5, tone("#e58a86", 0.1));
+    P(8, H - 6, skin); R(7, H - 5, 2, 1, sl); P(6, H - 5, sd); R(4, H - 3, 3, 1, girl ? "#c2505a" : tone(skin, -0.5)); if (girl) P(2, H - 5, tone("#e58a86", 0.1));
     if (l.beard === "full") { for (let y = -5; y < 8; y++) { const w = y < 0 ? 6 : 6 - y * 0.55, c = 1.6 + (y > 0 ? y * 0.12 : 0); for (let x = Math.round(c - w); x <= c + w; x++) { if (y < -1 && x > -1) continue; P(x, H + y, x <= c - w + 1 ? hd : x > c + w - 2 ? hl : (x + (y >> 1) * 2) % 4 === 0 ? tone(hair, -0.18) : hair); } } R(2, H - 4, 6, 2, hair); R(4, H - 4, 3, 1, hl); R(3, H - 2, 4, 1, tone(hair, -0.55)); }
     if (l.beard === "short") { R(-2, H - 5, 2, 4, hair); for (let y = -2; y < 3; y++) { const w = 5 - Math.max(0, y); R(2 - w, H + y, w * 2 + 1, 1, y & 1 ? hair : tone(hair, 0.1)); P(2 - w, H + y, hd); } R(2, H - 4, 5, 1, hair); R(4, H - 2, 3, 1, tone(skin, -0.5)); P(7, H - 1, hl); }
     if (l.beard === "point") { R(2, H - 4, 5, 1, hair); R(1, H - 2, 6, 2, hair); R(2, H, 5, 2, hair); R(3, H + 2, 3, 2, hair); R(4, H + 4, 1, 2, hair); R(4, H - 3, 2, 1, tone(skin, -0.5)); P(6, H, hl); }
@@ -197,6 +196,6 @@ export function figure(c, l, doing, t, x, y, dir = 1) {
 }
 /** A small picture of one person. face: head and shoulders only. */
 export function portrait(l, size, face) {
-  const w = face ? 34 : 78, k = face ? 5 : 3, c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = w * k; c.style.width = c.style.height = size + "px";
-  g.imageSmoothingEnabled = false; g.scale(k, k); figure(g, face ? { ...l, prop: "", off: "" } : l, "rest", 0.5, face ? 16 : 34, face ? 63 : 74); return c;
+  const tall = ["snakes", "bull"].includes(l.mane), w = face ? (tall ? 46 : 34) : 78, k = face ? 5 : 3, c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = w * k; c.style.width = c.style.height = size + "px";
+  g.imageSmoothingEnabled = false; g.scale(k, k); figure(g, face ? { ...l, prop: "", off: "" } : l, "rest", 0.5, face ? (tall ? 22 : 16) : 34, face ? (tall ? 74 : 63) : 74); return c;
 }

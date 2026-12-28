@@ -2,9 +2,9 @@
 // Only someone who is free talks for fun or shows a power, so that play never looks like work.
 import { GODS, knows, line, talk } from "/gods.js";
 import { POWERS } from "/powers.js";
-import { CLOUD, HI, INK, SKY, STONE, cloud, cypress, noise, ramp, rnd, sheet, tone } from "/pixel.js";
+import { CLOUD, HI, INK, SKY, STONE, cloud, cypress, noise, ramp, rnd, sheet } from "/pixel.js";
 
-import { COSTUMES, figure } from "/figures.js";
+import { figure } from "/figures.js";
 export * from "/figures.js";
 
 export const STATE_WORDS = { work: "Working", need: "Needs you", rest: "Free" };
@@ -67,9 +67,9 @@ export function stage(canvas, onPick) {
     k = Math.max(1, Math.ceil((w * Math.min(2, devicePixelRatio || 1)) / PW)); if (canvas.width !== PW * k) { canvas.width = PW * k; canvas.height = PH * k; }
   }
   function free(n, id) {      // somewhere to walk to: not on top of anybody, and not where people wait for you
-    const wait = people.some((q) => q.state === "need"); let to, most = -1;
+    const wait = people.some((q) => q.state === "need"), me = at.get(id), left = me.x < asks(); let to, most = -1;
     for (let i = 0; i < 30; i++) {      // the place with the most room around it
-      const p = [90 + ((n * 337 + Math.random() * 1020) % 1020), 395 + Math.random() * 160]; if (wait && p[0] > 340 && p[0] < 870) continue;
+      const p = [90 + ((n * 337 + Math.random() * 1020) % 1020), 395 + Math.random() * 160]; if (wait && (left ? p[0] > 340 : p[0] < 870)) continue;      // never past, or behind, someone who waits for you
       const room = Math.min(200, ...[...at].filter(([k]) => k !== id).flatMap(([, a]) => [[a.x, a.y], ...(a.to ? [a.to] : [])]).map(([x, y]) => Math.hypot(x - p[0], (y - p[1]) * 1.6))); if (room > most) { most = room; to = p; } if (room > 130) break;
     }
     return to || [at.get(id).x, at.get(id).y];
@@ -78,14 +78,16 @@ export function stage(canvas, onPick) {
   const act = (q) => acts.set(q.id, clock), speak = (id, text, after = 0) => { said = { id, text, from: clock + after, end: clock + after + SAY + text.length * 0.025 }; };      // after a power, or the bubble would cover it
   const hush = () => { if (chat) for (const q of [chat.a, chat.b]) { const a = at.get(q.id); if (a && !a.to) a.pause = 1 + Math.random() * 3; } chat = null; quiet = 3 + Math.random() * 4; };
   const calm = () => { chat = said = null; acts.clear(); };
+  const asks = () => { const x = people.filter((q) => q.state === "need" && at.has(q.id)).map((q) => at.get(q.id).x); return x.length ? x.reduce((n, v) => n + v, 0) / x.length : 600; };      // where they wait, on average
   const middle = (a) => a.x > 330 && a.x < 880;
   function play(dt) {      // the small life of those who are free. Work and questions always come first
     for (const [id, from] of acts) if (clock - from > SHOW || by(id)?.state !== "rest") acts.delete(id);
     if (said && (clock > said.end || by(said.id)?.state !== "rest")) said = null;
     const wait = people.some((q) => q.state === "need");
+    if (wait) for (const q of people) if (q.state === "rest" && at.has(q.id) && middle(at.get(q.id))) { acts.delete(q.id); if (said?.id === q.id) said = null; }      // the floor is for whoever needs you
     if (chat) {
       const a = at.get(chat.a.id), b = at.get(chat.b.id);
-      if (![chat.a, chat.b].every((q) => by(q.id)?.state === "rest") || (wait && middle(a)) || clock > chat.late) { said = null; return hush(); }
+      if (![chat.a, chat.b].every((q) => by(q.id)?.state === "rest") || (wait && (middle(a) || middle(b))) || clock > chat.late) { said = null; return hush(); }
       if (b.to) return;
       a.dir = b.x > a.x ? 1 : -1; b.dir = -a.dir;
       if (said) return;
@@ -95,8 +97,8 @@ export function stage(canvas, onPick) {
     if (said || (quiet -= dt) > 0) return;
     const free = people.filter((q) => idle(q) && !at.get(q.id).walking); if (!free.length) { quiet = 1; return; }
     const one = free[Math.random() * free.length | 0], a = at.get(one.id);
-    if (free.length > 1 && Math.random() < 0.6 && !(wait && middle(a))) {
-      const near = (q) => Math.hypot(at.get(q.id).x - a.x, at.get(q.id).y - a.y), rest = free.filter((q) => q !== one), known = rest.filter((q) => knows(one.look.id, q.look.id)), pool = known.length && Math.random() < 0.8 ? known : rest, two = pool.sort((p, q) => near(p) - near(q))[Math.random() < 0.7 ? 0 : Math.random() * pool.length | 0];
+    if (free.length > 1 && Math.random() < 0.6 && !(wait && middle(a)) && free.some((q) => q !== one && !(wait && (at.get(q.id).x < asks()) !== (a.x < asks())))) {
+      const near = (q) => Math.hypot(at.get(q.id).x - a.x, at.get(q.id).y - a.y), rest = free.filter((q) => q !== one && !(wait && (at.get(q.id).x < asks()) !== (a.x < asks()))), known = rest.filter((q) => knows(one.look.id, q.look.id)), pool = known.length && Math.random() < 0.8 ? known : rest, two = pool.sort((p, q) => near(p) - near(q))[Math.random() < 0.7 ? 0 : Math.random() * pool.length | 0];
       const side = [-1, 1].sort((p, q) => Math.abs(a.x + p * 135 - at.get(two.id).x) - Math.abs(a.x + q * 135 - at.get(two.id).x)).find((d) => !(wait && middle({ x: a.x + d * 135 })) && a.x + d * 135 > 80 && a.x + d * 135 < 1120 && !people.some((q) => q !== one && q !== two && at.has(q.id) && Math.hypot(at.get(q.id).x - a.x - d * 135, at.get(q.id).y - a.y) < 70));
       if (side) { a.to = null; at.get(two.id).to = [a.x + side * 135, a.y]; chat = { a: one, b: two, words: talk(one, two), last: one, late: clock + 40 }; return; }
     }
@@ -113,10 +115,10 @@ export function stage(canvas, onPick) {
       const goal = q.state === "work" ? [dx - 14, dy - 4] : q.state === "need" ? [440 + ((i * 97) % 330), 552] : a.to;
       a.walking = false;
       if (!busy && q.state === "rest" && !a.to && a.x > 340 && a.x < 870 && people.some((o) => o.state === "need")) a.pause = -1;      // make room
-      if (!busy && q.state === "rest" && !a.to && a.pause > 0.4 && people.some((o) => { const b = at.get(o.id); return o !== q && b && !b.walking && !b.to && chat?.b.id !== q.id && Math.abs(b.x - a.x) < 62 && Math.abs(b.y - a.y) < 46 && (o.state !== "rest" || o.id < q.id); })) a.pause = 0.4;      // somebody stands here already: one of the two moves on
+      if (!busy && q.state === "rest" && !a.to && a.pause > 0.4 && people.some((o) => { const b = at.get(o.id); return o !== q && b && !b.walking && !b.to && chat?.b.id !== q.id && Math.abs(b.x - a.x) < 78 && Math.abs(b.y - a.y) < 60 && (o.state !== "rest" || o.id < q.id); })) a.pause = 0.4;      // somebody stands here already: one of the two moves on
       if (!busy && q.state === "rest" && !a.to) { a.pause -= dt; if (a.pause < 0) a.to = free(i, q.id); }
       if (!goal) return;
-      const gx = goal[0] - a.x, gy = goal[1] - a.y, d = Math.hypot(gx, gy), step = (meet ? 85 : q.state === "rest" ? 42 : 130) * dt;
+      const gx = goal[0] - a.x, gy = goal[1] - a.y, d = Math.hypot(gx, gy), step = (q.state === "rest" && middle(a) && people.some((o) => o.state === "need") ? 130 : meet ? 85 : q.state === "rest" ? 42 : 130) * dt;
       if (still.matches || d <= step) { [a.x, a.y] = goal; if (q.state === "rest") { a.to = null; a.leaving = false; a.pause = 2 + Math.random() * 6; } if (q.state === "work") a.dir = 1; return; }
       a.walking = true; a.x += (gx / d) * step; a.y += (gy / d) * step; if (Math.abs(gx) > 2) a.dir = gx > 0 ? 1 : -1;
     });
@@ -129,7 +131,7 @@ export function stage(canvas, onPick) {
       jobs.push({ y: a.y, run: () => {
         const x = Math.round(a.x * Z), y = Math.round(a.y * Z); g.fillStyle = "rgba(35,26,53,.38)"; g.fillRect(x - 11, y - 1, 23, 2); g.fillRect(x - 8, y - 2, 17, 4);
         if (q.id === chosen) { g.fillStyle = HI; g.fillRect(x - 6, y + 3, 13, 1); g.fillRect(x - 10, y + 2, 4, 1); g.fillRect(x + 7, y + 2, 4, 1); g.fillRect(x - 11, y - 1, 1, 3); g.fillRect(x + 11, y - 1, 1, 3); }
-        const from = acts.get(q.id), u = from === undefined || q.state !== "rest" ? -1 : Math.min(1, (clock - from) / SHOW), p = u < 0 ? null : POWERS[q.look.id], who = p?.empty ? { ...q.look, prop: "" } : q.look, b = (dx, dy, w, h, col) => { g.fillStyle = col; g.fillRect(a.dir > 0 ? x + dx : x - dx - w + 1, y + dy, w, h); };
+        const from = acts.get(q.id), u = from === undefined || q.state !== "rest" ? -1 : Math.min(1, (clock - from) / SHOW), p = u < 0 ? null : POWERS[q.look.id], who = p?.without ? { ...q.look, ...p.without } : q.look, b = (dx, dy, w, h, col) => { g.fillStyle = col; g.fillRect(a.dir > 0 ? x + dx : x - dx - w + 1, y + dy, w, h); };
         p?.back?.(b, u, t); figure(g, who, a.walking ? "walk" : p ? "cast" : q.state, t + i * 1.3, x, y - (p?.lift?.(u) || 0), a.dir); p?.front?.(b, u, t);
         names.push([q.name, x, y, q.state === "need"]);
       } });
