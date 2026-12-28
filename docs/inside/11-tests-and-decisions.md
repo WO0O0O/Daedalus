@@ -24,7 +24,7 @@
 
 - Windows, Linux, and browsers other than Chrome.
 - A double-click in Finder, and a ZIP that was downloaded with a browser.
-- The install line, pasted into Terminal by a person, with the question about the Desktop, and on a Mac that has no Python yet.
+- The one-line install on a Mac that has no Python yet.
 - Gemini CLI with a real model, and the question card of ChatGPT with a real account.
 - OpenCode: its files are made, but it was never run.
 - The library skills on real tasks.

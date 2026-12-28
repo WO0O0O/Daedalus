@@ -25,7 +25,7 @@ It is **not** for people who want nothing to install, or who have no account wit
 ### Start and stop
 | # | Requirement | Status |
 |---|---|---|
-| S0 | Installs on a Mac with one pasted line, with an icon on the Desktop. Never touches a copy that is already there | 🟡 tested by scripts with the real release, not yet by a person |
+| S0 | Installs on a Mac with one pasted line, with an icon on the Desktop. Never touches a copy that is already there | ✅ tried by a person on one Mac |
 | S1 | Opens with a double-click. No typing in a terminal | 🟡 scripts tested; a double-click in Finder and Windows are not |
 | S2 | Starting twice shows the same program again, not a second one | ✅ |
 | S3 | Can put an icon in the Mac's Applications folder | 🟡 tested by scripts, not by a double-click |
