@@ -1,7 +1,7 @@
 // Drives the real page in Chrome against the stand-in, so it costs nothing.  node app/tests/page.mjs [folder for pictures]
 // Needs Node 22+ and Google Chrome (or CHROME=/path/to/chrome).
-import { spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { inflateSync } from "node:zlib";
 import { dirname, join } from "node:path";
@@ -237,6 +237,23 @@ try {
   await ev(`document.getElementById("team").click()`); await until(`document.body.classList.contains("away")`); await sleep(300); await shot("light-team"); await ev(`document.querySelector(".chatrow .it").click()`); await until(`document.getElementById("world").hidden`);
   await click("Dark"); await ok("dark", `document.documentElement.dataset.theme==="dark"`); await shot("dark");
   await ev(`document.getElementById("quit").click()`); await until(`document.querySelector(".gate")?.textContent.includes("Daedalus has stopped")`); await ok("Quit stops it and says so", `document.querySelector(".side").offsetParent===null`); await shot("stopped");
+  {// an update, with the real program: from the button to the new version, on the same page
+  const old = join(tmp, "copy"), parts_ = readFileSync(join(app, "..", "core", "files.txt"), "utf8").trim().split("\n").filter((x) => !x.startsWith("docs/") && !x.startsWith("app/tests/"));
+  for (const f of parts_) cpSync(join(app, "..", f), join(old, f)); writeFileSync(join(old, "VERSION"), "0.2.0\n"); mkdirSync(join(old, "me", "chats"), { recursive: true }); writeFileSync(join(old, "me", "diary.md"), "only mine");
+  writeFileSync(join(old, "me", "AGENTS.md"), "Setup: done\n");
+  const pack = `import sys,zipfile,pathlib\nr=pathlib.Path(sys.argv[1]);z=zipfile.ZipFile(sys.argv[2],"w")\nfor n in sys.argv[3].split("|"):\n z.writestr("top/"+n, b"0.3.0" if n=="VERSION" else (r/n).read_bytes())\nz.writestr("top/me/diary.md","NOT YOURS")\nz.close()`;
+  execFileSync("python3", ["-c", pack, join(app, ".."), join(tmp, "good.zip"), parts_.join("|")]); writeFileSync(join(tmp, "served.zip"), "damaged");
+  const real = spawn("python3", [join(here, "run_with_release.py"), old, join(tmp, "served.zip")], { stdio: ["ignore", "pipe", "inherit"] }), at = await new Promise((r) => { let t = ""; real.stdout.on("data", (d) => { t += d; const m = /http:\S+/.exec(t); if (m) r(m[0]); }); });
+  await cmd("Page.navigate", { url: "about:blank" }); await cmd("Page.navigate", { url: at }); await until(`document.getElementById("update")?.offsetParent`); await ok("a new version shows in the sidebar, and nothing pops up", `!document.getElementById("dlg").open&&document.getElementById("version").textContent==="Version 0.2.0"`); await shot("update-ready");
+  await ev(`document.getElementById("update").click()`); await until(`document.getElementById("dlg").open`); await ok("what is new is shown as plain words", `document.querySelector(".news").textContent.includes("<img src=x")&&!document.querySelector("#dlg img")`); await shot("update-dialog");
+  await size(390, 844); await ok("and fits a phone", `document.documentElement.scrollWidth<=innerWidth&&document.getElementById("dlg").getBoundingClientRect().right<=innerWidth`); await shot("update-phone"); await size(1440, 900);
+  await click("Update"); await until(`document.querySelector(".tip")?.textContent.includes("damaged")`); await ok("a damaged download changes nothing, and says so", `!document.querySelector(".gate")&&document.getElementById("version").textContent==="Version 0.2.0"&&document.querySelector(".side").offsetParent!==null`); await shot("update-damaged");
+  cpSync(join(tmp, "good.zip"), join(tmp, "served.zip")); await ev(`document.getElementById("update").click()`); await click("Update"); await until(`document.querySelector(".gate h2")?.textContent==="Updating to version 0.3.0"`); await shot("update-going");
+  await until(`document.getElementById("version")?.textContent==="Version 0.3.0"&&document.querySelector(".tip")`); await ok("the page comes back by itself on the new version", `document.querySelector(".tip").textContent.includes("now version 0.3.0")&&!document.querySelector(".gate")`); await shot("update-done");
+  await ok("and what is yours is as it was", readFileSync(join(old, "me", "diary.md"), "utf8") === "only mine" && readFileSync(join(old, ".update", "copy", "me", "diary.md"), "utf8") === "only mine");
+  await ev(`document.getElementById("version").click()`); await click("Go back to version 0.2.0"); await until(`document.getElementById("version")?.textContent==="Version 0.2.0"&&document.querySelector(".tip")?.textContent.includes("back on version")`); await ok("and it can go back", readFileSync(join(old, "me", "diary.md"), "utf8") === "only mine");
+  await ev(`document.getElementById("quit").click()`); await until(`document.querySelector(".gate")?.textContent.includes("Daedalus has stopped")`); problems.splice(0, problems.length, ...problems.filter((x) => !/ERR_|Failed to load|network/i.test(x)));
+  }
   await ok("no errors on the page " + problems.join(" | "), !problems.length);
 } catch (e) { failed++; console.log("FAIL  " + e.message); await shot("failed"); }
 chrome.kill(); web.kill(); await sleep(300);

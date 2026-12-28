@@ -127,6 +127,10 @@ class Shelf:
         if not c and not known:
             return False
         with c.cond if c else self.lock:        # after any save that was under way
+            try:        # also in the copy that was made before an update: deleted is deleted
+                (self.folder.parent.parent / ".update" / "copy" / "me" / "chats" / (chat_id + ".json")).unlink()
+            except OSError:
+                pass
             for end in (".json", ".new"):
                 try:
                     (self.folder / (chat_id + end)).unlink()

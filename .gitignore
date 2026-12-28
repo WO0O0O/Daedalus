@@ -10,6 +10,9 @@
 *.pem
 *.key
 
+# Kept by the updater in the browser app
+.update/
+
 # Local tool settings and logs
 .claude/settings.local.json
 .claude/logs/

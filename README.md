@@ -74,7 +74,7 @@ Then type:
 
 When setup finishes, start a new session so your tool loads the new agents.
 
-**No git?** The ZIP works too, except for automatic updates and the private backup.
+**No git?** The ZIP works too, except for the private backup. The app updates it for you.
 
 **What it costs:** Daedalus is free. Claude Code [needs a paid Claude plan](https://code.claude.com/docs/en/setup) or an API key. Codex [works with a free ChatGPT account](https://help.openai.com/en/articles/11369540) and Antigravity CLI [with a free personal Google account](https://antigravity.google/docs/plans/?app=cli), both up to a limit. Checked on 25 December 2026. Their makers can change this.
 
@@ -223,7 +223,11 @@ The Architect will recommend a private backup repo on your own GitHub account an
 
 ## Updating
 
-Ask the Architect to update (the `update-template` skill). It checks for edits, restores the generated files that sync rewrote for you, pulls from the right remote, resyncs, and verifies. Your `me/` is never changed.
+**In the app:** when a new version is out, **Update ready** shows in the sidebar. Press it to see what is new, then **Update**. The app copies your `me/` folder first, tries the new version on the side, swaps the files and starts again. If the new version does not start, the old one comes back by itself. You can also go back later: press the version number.
+
+This is for copies that you downloaded as a ZIP. A ZIP from before version 0.2.0 has no update button: download it again, quit the old one, and move your `me` folder into the new one.
+
+**With git:** ask the Architect to update (the `update-template` skill). It checks for edits, restores the generated files that sync rewrote for you, pulls from the right remote, resyncs, and verifies. Your `me/` is never changed.
 
 <details>
 <summary><b>Update by hand</b>, only if you have not edited template files</summary>

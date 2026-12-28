@@ -106,6 +106,17 @@ def show(root, path, folder=False):
         return False
 
 
+def reveal(folder):
+    """Show one of the app's own folders on the screen."""
+    if folder.is_symlink() or not folder.is_dir():
+        return False
+    try:
+        subprocess.Popen(["/usr/bin/open" if sys.platform == "darwin" else "explorer" if os.name == "nt" else "xdg-open", str(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
+
+
 # ---- adding
 def plain_name(name):
     """A file name that is safe on every computer."""

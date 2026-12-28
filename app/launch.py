@@ -38,12 +38,13 @@ def _ask(port, method, path):
         c.close()
 
 
-def running(root=ROOT, ports=PORTS):
-    """The port of the Daedalus that already runs for this folder, or None."""
+def running(root=ROOT, ports=PORTS, version=None):
+    """The port of the Daedalus that already runs for this folder, or None. version: only if it is this one."""
     for port in ports:
         code, body = _ask(port, "GET", "/hello")
         try:
-            if code == 200 and json.loads(body.decode("utf-8")).get("daedalus") == name(root):
+            got = json.loads(body.decode("utf-8")) if code == 200 else {}
+            if got.get("daedalus") == name(root) and version in (None, got.get("version")):
                 return port
         except (ValueError, AttributeError):
             pass

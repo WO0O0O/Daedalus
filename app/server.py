@@ -21,6 +21,7 @@ import files
 import launch
 import shelf
 import team
+import update
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -42,9 +43,10 @@ LOOK = 0.7          # how often an open page hears about the other chats
 
 
 class App:
-    def __init__(self, root=ROOT, commands=None, model=None):
+    def __init__(self, root=ROOT, commands=None, model=None, key="", get=update.fetch):
         shared.sweep()
-        self.root, self.key = Path(root), secrets.token_urlsafe(32)
+        self.root, self.key = Path(root), key if re.fullmatch(r"[\w-]{43}", key) else secrets.token_urlsafe(32)      # key: from before an update
+        self.updates, self.version = update.Updates(root, get), update.version(root)
         self.engines = engines.Engines(root, commands, model)
         self.shelf = shelf.Shelf(root, self.engines)
         self.building = threading.Lock()
@@ -111,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed(api):
             return self._reply(403, {"error": "not allowed"})
         if url.path == "/hello":        # lets a second start find this one. It says nothing that is private
-            return self._reply(200, {"daedalus": launch.name(self.server.app.root)})
+            return self._reply(200, {"daedalus": launch.name(self.server.app.root), "version": self.server.app.version})
         if url.path in FILES:
             name, kind = FILES[url.path]
             return self._reply(200, (HERE / "static" / name).read_bytes(), kind)
@@ -132,6 +134,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reply(404, {"error": "not found"}) if got is None else self._reply(200, got, "application/octet-stream")
         if url.path == "/api/team":
             return self._reply(200, dict(team.load(app.root), agents=team.agents(app.root)))
+        if url.path == "/api/update":
+            return self._reply(200, app.updates.look() if q.get("look") else app.updates.state())
         if url.path == "/api/events":
             after = q.get("after", ["0"])[0]
             return self._stream(q.get("chat", [""])[0], int(after) if re.fullmatch(r"\d{1,9}", after) else 0)
@@ -219,6 +223,21 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/quit":
             self._reply(200, {"ok": True})
             return self.server.leave()
+        if path == "/api/update":
+            do = body.get("do")
+            if do == "look":
+                return self._reply(200, app.updates.look(asked=True))
+            if do == "set":
+                return self._reply(200, app.updates.set(body))
+            if do == "start":
+                ok = isinstance(body.get("version"), str) and app.updates.begin(body["version"], lambda: self.server.leave("install"))
+                return self._reply(200 if ok else 409, {"ok": bool(ok)})
+            if do == "undo" and app.updates.state()["undo"]:
+                self._reply(200, {"ok": True})
+                return self.server.leave("undo")
+            if do in ("copy", "changed"):
+                return self._reply(200, {"ok": files.reveal(update.box(app.root, do))})
+            return self._reply(409, {"ok": False})
         if path == "/api/icon":
             wrong = launch.add_icon(app.root)
             return self._reply(409 if wrong else 200, {"error": wrong} if wrong else {"ok": True})
@@ -286,7 +305,7 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 128        # the usual 5 is too few: a browser asks for every file of the page at once, and one refused file is a blank page
 
     def __init__(self, app, port=0):
-        self.app, self.opener, self.shown = app, None, None       # opener: shows the page in the browser
+        self.app, self.opener, self.shown, self.job = app, None, None, None       # opener: shows the page in the browser
         self.pages, self.empty, self.count = 0, time.monotonic(), threading.Lock()
         super().__init__(("127.0.0.1", port), Handler)
 
@@ -304,7 +323,9 @@ class Server(ThreadingHTTPServer):
         threading.Thread(target=self.opener, daemon=True).start()
         return True
 
-    def leave(self):
+    def leave(self, job=None):
+        """Stop. job: "install" or "undo" is then done by whoever started this server."""
+        self.job = job
         threading.Thread(target=self.shutdown, daemon=True).start()
 
     def alone(self, idle):

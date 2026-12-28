@@ -68,6 +68,7 @@ The team view shows an agent as working when the AI tool or the reply names it. 
 | `claude.py`, `codex.py`, `acp.py` | One file for each way of talking: Claude Code, Codex's app-server, and the Agent Client Protocol for Gemini. `rpc.py` is shared by the last two |
 | `static/pixel.js`, `static/scene.js` | The brushes for pixel art, and the opening scene. All drawn by code |
 | `static/world.js`, `static/figures.js`, `static/gods.js`, `static/powers.js` | Your team: the courtyard, how each god looks, who is who and what they say, and what each god can do |
+| `update.py` | Updates for copies without git: get a release, check it, copy `me/`, swap the files, and go back if it does not start. `../scripts/list-files.py` keeps the list of the app's own files |
 | `static/guide.js` | The guide, made from the real parts of the app |
 | `static/welcome.js`, `../scripts/build-team.py` | The first visit: the questions, and the script that builds a team from the answers |
 | `plain.py` | Commands in plain words, and the short list of forms that may start folded away |

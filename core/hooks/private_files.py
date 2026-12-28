@@ -21,6 +21,7 @@ import unicodedata
 
 LIST = os.path.join("me", "config", "off-limits.txt")
 CHATS = os.path.join("me", "chats")        # saved by the browser app
+COPY = os.path.join(".update", "copy")      # me/ as it was before an update, with the chats in it
 NAMES = re.compile(r"\.env(\..+)?|.+\.env|.+\.(pem|p12|pfx|ppk|jks|keystore|kdbx?|keychain|keychain-db)|id_(rsa|dsa|ecdsa|ed25519)(_sk)?"
                    r"|\.(netrc|pgpass|npmrc|pypirc|git-credentials|htpasswd)|credentials\.json|(service[-_]?account|client[-_]secret).*\.json", re.I)
 FINE = re.compile(r".*\.(example|sample|template)", re.I)
@@ -46,9 +47,8 @@ def at(path, *bases):
 
 
 def mine(root):
-    """What is closed by place, as [(full path, name, why)]: the saved chats and the user's own list. If the list cannot be read, all of me/ is closed."""
-    chats = os.path.join(root, CHATS)
-    saved = [(same(os.path.realpath(chats)), CHATS, "It could also read your saved chats")] if os.path.isdir(chats) else []
+    """What is closed by place, as [(full path, name, why)]: the saved chats, the copy from before an update, and the user's own list. If the list cannot be read, all of me/ is closed."""
+    saved = [(same(os.path.realpath(os.path.join(root, p))), p, "It could also read your saved chats") for p in (CHATS, COPY) if os.path.isdir(os.path.join(root, p))]
     try:
         with open(os.path.join(root, LIST), encoding="utf-8-sig", errors="replace") as f:
             text = f.read()
@@ -59,7 +59,7 @@ def mine(root):
     except FileNotFoundError:
         return saved
     except (OSError, ValueError):       # ValueError: not plain text, such as UTF-16
-        return [(same(os.path.realpath(os.path.join(root, "me"))), "me", BROKEN)]
+        return saved + [(same(os.path.realpath(os.path.join(root, "me"))), "me", BROKEN)]
 
 
 def is_key(path):

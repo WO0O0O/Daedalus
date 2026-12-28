@@ -8,6 +8,7 @@ Options:  --port N      use this port (default: 8750, or any free one)
 import argparse
 import os
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -17,6 +18,13 @@ from html import escape
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import update  # noqa: E402
+
+if __name__ == "__main__" and not {"--check", "--resume"} & set(sys.argv):       # first of all, in case the last update was cut off
+    try:
+        update.recover(update.Path(__file__).resolve().parent.parent)
+    except Exception:       # never a reason not to start
+        pass
 import launch  # noqa: E402
 import server  # noqa: E402
 
@@ -30,6 +38,29 @@ def open_page(link):
         f.write('<!doctype html><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=%s"><title>Daedalus</title>' % escape(link))
     webbrowser.open(Path(name).as_uri())
     return name
+
+
+def again(app, port):
+    """Start the version that is in the folder now, on the same port and with the same key, so that the open page can carry on. The key goes through a pipe that nobody else can read."""
+    apart = {"creationflags": 0x08000000} if os.name == "nt" else {"start_new_session": True}
+    child = subprocess.Popen([sys.executable, str(app.root / "app"), "--quiet", "--resume", str(port)], cwd=str(app.root), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
+    try:
+        child.stdin.write(app.key.encode() + b"\n")
+        child.stdin.close()
+    except OSError:
+        pass        # it has ended already, which the caller sees
+    return child
+
+
+def back_on(app, port):
+    """The same port as before. It can take a moment until it is free."""
+    end = time.monotonic() + 8
+    while time.monotonic() < end:
+        try:
+            return server.Server(app, port)
+        except OSError:
+            time.sleep(0.2)
+    return None
 
 
 def bind(app, port, ask, found=False):
@@ -60,7 +91,11 @@ def main():
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--background", action="store_true", help="start it without keeping this window")
     ap.add_argument("--quiet", action="store_true", help=argparse.SUPPRESS)       # the one that runs in the background
+    ap.add_argument("--resume", type=int, help=argparse.SUPPRESS)      # after an update: the port to use. The key comes in on stdin
+    ap.add_argument("--check", action="store_true", help=argparse.SUPPRESS)       # does this version load on this computer?
     a = ap.parse_args()
+    if a.check:
+        return print(update.version(launch.ROOT))
     if a.background:
         if launch.background():
             return
@@ -68,8 +103,12 @@ def main():
         sys.exit(1)
     if a.quiet:
         os.environ["PATH"] = launch.full_path()
-    app = server.App(model=a.model)
-    web, there = bind(app, a.port, not a.no_open, found=a.quiet)
+    key = sys.stdin.readline().strip() if a.resume else ""
+    app = server.App(model=a.model, key=key)
+    web, there = back_on(app, a.resume) if key else None, None
+    resumed = bool(web)
+    if not web:
+        web, there = bind(app, a.port, not a.no_open, found=a.quiet)
     if there:
         app.shelf.shut()
         launch.reopen(there)
@@ -98,7 +137,8 @@ def main():
         print("Daedalus is running. Keep this window open.\n\n  %s\n\nThis link is private: it can use your AI tools as you. Press Ctrl+C to stop." % web.link, flush=True)
     if not a.no_open:
         web.opener = opener
-        web.show()       # on its own, so that a slow browser cannot keep a second start waiting
+        if not resumed:
+            web.show()       # on its own, so that a slow browser cannot keep a second start waiting
 
     def watch():
         while not web.closing:
@@ -107,6 +147,11 @@ def main():
                 return web.leave()
     if a.quiet:
         threading.Thread(target=watch, daemon=True).start()
+    try:
+        update.settled(app.root)
+        update.record(app.root)
+    except (OSError, ValueError, update.Problem):
+        pass
     try:
         web.serve_forever()
     except KeyboardInterrupt:
@@ -121,6 +166,9 @@ def main():
         web.shut()
         for name in pages:
             forget(name)
+        if web.job:
+            port = web.server_address[1]
+            update.finish(app.root, web.job, lambda: again(app, port), lambda v: launch.running(app.root, [port], v) or launch.running(app.root, version=v))
 
 
 if __name__ == "__main__":

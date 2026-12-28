@@ -4,6 +4,7 @@ Newest first. Ask the Architect to update (`update-template`). It restores gener
 
 ## Unreleased
 
+- New in the app: **updates with one button**, for copies that were downloaded as a ZIP. Your `me/` folder is copied first and never changed, a version that does not start is taken back by itself, and you can go back later. Looking for updates can be switched off.
 - New in the app: open it with a double-click, add it to your Applications folder on a Mac, and quit it from the page. No terminal window has to stay open.
 - New in the app: add photos, PDF, Office and text files to a message.
 - New in the app: **Your files**, a page with what your team has made and what you added.

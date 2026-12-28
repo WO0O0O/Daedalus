@@ -570,6 +570,49 @@ $("quit").append(icon("off"), el("span", "", "Quit Daedalus")); $("quit").onclic
   ended = true; leave(); stream?.abort(); document.querySelectorAll(".gone").forEach((x) => x.remove()); document.body.classList.add("new");
   gate("Daedalus has stopped", [el("p", "", "Your chats and files are saved. You can close this tab."), el("p", "", "To start again, use its icon, or the way you started it before.")]); tell("Daedalus has stopped");
 };
+// ---- updates. It only looks for one on its own when that is switched on, and nothing is changed before you press Update
+let up = null, moving = false;
+const day = (t) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+function drawUpdate(s) {
+  up = s; const v = $("version"); v.hidden = !s.version; v.textContent = "Version " + s.version;
+  $("update").hidden = !s.ready || s.later; $("update").replaceChildren(icon("plus"), el("span", "", "Update ready"), el("i", "dot"));
+}
+async function askUpdate(look) { try { const r = await fetch("/api/update" + (look ? "?look=1" : ""), { headers }); if (r.ok) drawUpdate(await r.json()); } catch { /* the stream reports a lost connection */ } return up; }
+async function doUpdate(d) { const r = await post("update", d); if (r.ok) { const s = await r.json(); if (s.version !== undefined) drawUpdate(s); return s; } return null; }
+function updates() {
+  const s = up, wrong = el("p", "warn", s.error), look = button("b", "Look for updates", async () => { look.disabled = true; look.textContent = "Looking…"; await doUpdate({ do: "look" }); if ($("dlg").open) updates(); });
+  if (s.git) return dialog(el("h2", "", "Version " + s.version), el("p", "soft", "This copy came from git, so it is updated with git. Ask the Architect to update it."));
+  const auto = el("input"); auto.type = "checkbox"; auto.checked = s.auto; auto.onchange = () => doUpdate({ do: "set", auto: auto.checked });
+  const more = el("div", "links", s.copy ? button("link", "Show the copy of your files from " + day(s.copy), () => doUpdate({ do: "copy" })) : null, s.changed ? button("link", "Show the app files that you had changed", () => doUpdate({ do: "changed" })) : null, s.undo ? button("link", "Go back to version " + s.undo, () => run("undo")) : null);
+  dialog(el("h2", "", s.ready ? "Version " + s.ready.version + " is ready" : "Version " + s.version), s.ready ? el("p", "soft", "You have version " + s.version + ".") : el("p", "soft", s.checked && !s.error ? "This was the newest version on " + day(s.checked) + "." : ""),
+    s.ready?.notes ? el("p", "news", s.ready.notes) : "", s.ready ? el("p", "soft", "Your team, chats and files are not changed. A copy of them is made first, and kept for 14 days. Daedalus then starts again by itself.") : "", wrong,
+    el("label", "on", auto, el("span", "", "Look for updates once a day. This asks GitHub. Nothing about you or your files is sent.")), more,
+    el("div", "go", s.ready ? button("b", "Later", () => { doUpdate({ do: "set", later: true }); $("dlg").close(); }) : look, s.ready ? button("b k", "Update", () => run("start", s.ready.version)) : null));
+}
+async function run(what, version) {
+  $("dlg").close();
+  if (chats.some((c) => c.state) && !await sure("Someone is still working or waiting for you. If you go on now, that reply is lost. Your chats are saved.", "Not now", "Go on")) return;
+  if (moving) return; moving = true; ended = true;
+  const r = await post("update", { do: what, version }); if (!r.ok) { moving = ended = false; return tip("That did not work. Try again."); }
+  leave(); document.body.classList.add("new"); const line = el("p", "", what === "undo" ? "Going back" : "Getting the new version"); line.setAttribute("role", "status");
+  gate(what === "undo" ? "Going back to version " + up.undo : "Updating to version " + version, [line, el("p", "soft", "Keep this page open. It takes about a minute.")]);
+  const from = up.version; let quiet = 0;
+  for (;;) {
+    await new Promise((f) => setTimeout(f, 600));
+    let s = null; try { const q = await fetch("/api/update", { headers }); s = q.ok ? await q.json() : null; quiet = 0; } catch { quiet++; }
+    if (s?.error) { moving = ended = false; document.body.classList.remove("new"); drawUpdate(s); await start(); if (!streaming) listen(); return tip(s.error); }
+    if (s?.step) line.textContent = s.step + "…"; else if (s && s.said) return location.reload();      // it runs again: the new version, or the old one with the reason
+    if (quiet) line.textContent = "Starting again…";
+    if (quiet > 200) return gate("Daedalus has not come back", [el("p", "", "Your files are safe. Open Daedalus again with its icon, or the way you started it before."), el("p", "soft", "It had version " + from + ".")]);
+  }
+}
+function news(s) {      // what happened, once, after the page is back
+  const d = s?.said; if (!d) return; doUpdate({ do: "set", seen: true });
+  const text = d.undo ? "You are back on version " + d.version + "." : d.ok ? "Daedalus is now version " + d.version + ". Your team, chats and files are as they were." : (d.error || "The update to version " + d.to + " did not work on this computer.") + " You still have version " + s.version + ", and your files are as they were.";
+  tip(text + (d.changed?.length ? " You had changed " + d.changed.length + " of the app's own files. Your versions are kept: press the version number to see them." : ""));
+}
+$("version").onclick = $("update").onclick = updates;
+askUpdate().then((s) => { news(s); if (s?.version && !s.git) askUpdate(true); });
 $("close").append(icon("side")); $("open").append(icon("side"));
 if (small()) document.body.classList.add("shut");
 refresh(); listen(); if (chat) start();       // with no chat yet, the server names one and we start then

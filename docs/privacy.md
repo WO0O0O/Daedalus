@@ -6,7 +6,7 @@
 - The maker of Daedalus cannot see your files or your chats. Nothing is sent to them. GitHub counts downloads, without names. They only see you if you star or fork the project, or open an issue.
 - The browser app saves your chats in `me/chats/`. They never go into a private backup, and agents may not open them. Deleting a chat removes it there. The AI tool (Claude Code, Codex or Antigravity) keeps its own copy, by its own rules.
 - The app's microphone button turns sound into text on this computer. The app only shows it when the browser says that it can do that without the internet. Your computer's own dictation is different: Windows voice typing sends the sound to Microsoft, and a Mac sends it to Apple unless its Keyboard settings say that it stays on the device.
-- Updates never change `me/`.
+- **Updates never change your things.** The app's updater cannot write to `me/`, apart from remaking `me/roster.md`, the list of your agents. Before an update it copies `me/` to a hidden folder, `.update/copy/`, on your computer. Agents may not open that copy. It is removed after 14 days, or at the next update. A chat that you delete is deleted there too, but a file that you delete yourself stays in the copy until then. If you had changed one of the app's own files, your version is kept in `.update/changed/`.
 
 - When you add a Word, Excel, PowerPoint or PDF file to a chat, the app keeps its words as plain text in a hidden folder, `me/files/.text/`, so that the AI can read them. The copy is removed the next time you open Your files or send a file, once the document is gone or on your off-limits list.
 
@@ -14,6 +14,7 @@
 
 - **What you type, every file you add to a chat, and every file an agent reads,** goes to the company behind the AI you chose: Anthropic, OpenAI or Google. What they keep, and whether they train on it, depends on your account with them. Check its privacy settings. A local model sends nothing.
 - **A web search or web page** that an agent opens is seen by that site.
+- **Looking for updates.** Once a day, when you open the app, it asks GitHub for the newest version. GitHub sees your internet address, as every website does, and nothing about you or your files. Press the version number in the sidebar to switch this off. A copy that you made with git never asks.
 - **A private backup,** only if you say yes to one. It goes to your own GitHub account.
 
 ## What agents may touch

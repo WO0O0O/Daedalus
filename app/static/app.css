@@ -87,7 +87,8 @@ th{font-weight:500;text-align:left}td,th{padding:9px 12px 9px 0;border-bottom:1p
 
 /* working version */
 .dot{width:7px;height:7px;border-radius:50%;background:var(--dot);flex:none}
-.look{padding:8px 4px 0}.look p{padding:0 8px 4px}
+.look{padding:8px 4px 0}#version{padding:10px 8px 0;text-align:left}#version:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}#update{font-weight:500}#update .dot{margin-left:auto}
+.news{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;background:var(--bubble);border-radius:12px;padding:12px 14px;font-size:14px!important}dialog label.on{display:flex;gap:10px;align-items:center;font-size:15px;margin-top:18px}dialog label.on input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--text)}dialog .links{display:grid;gap:8px;justify-items:start;margin-top:14px;font-size:15px}.look p{padding:0 8px 4px}
 .seg{display:flex;background:var(--on);border-radius:10px;padding:3px}
 .seg button{flex:1;height:30px;text-align:center;border-radius:8px;font-size:13px;color:var(--soft)}.seg [aria-pressed=true]{background:var(--bg);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .off{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
