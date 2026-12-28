@@ -27,7 +27,7 @@ ROOT = HERE.parent
 # The only files that can be served. Nothing from a request is ever used as a path.
 FILES = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
          "/markdown.js": ("markdown.js", "text/javascript"), "/icon.svg": ("icon.svg", "image/svg+xml"), "/icons.js": ("icons.js", "text/javascript"),
-         "/world.js": ("world.js", "text/javascript"),
+         "/world.js": ("world.js", "text/javascript"), "/gods.js": ("gods.js", "text/javascript"), "/powers.js": ("powers.js", "text/javascript"),
          "/welcome.js": ("welcome.js", "text/javascript"), "/voice.js": ("voice.js", "text/javascript"),
          "/pixel.js": ("pixel.js", "text/javascript"), "/scene.js": ("scene.js", "text/javascript"),
          "/guide.js": ("guide.js", "text/javascript"), "/files.js": ("files.js", "text/javascript")}

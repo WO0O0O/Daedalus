@@ -147,7 +147,8 @@ dialog ol{padding-left:22px;margin-top:16px;font-size:15px}dialog ol li{display:
 #people .it{min-height:56px}#people .it[aria-pressed=true]{background:var(--on)}#people .it span{white-space:normal}#people small{display:block;color:var(--soft);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}#people canvas{flex:none;border-radius:50%;background:var(--face)}
 #person h2{font-size:20px}#person>.go{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}#person .row{margin-top:16px}#person .row>p{margin-bottom:6px}
 .dots,.wear{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sw{width:30px;height:30px;border-radius:50%;border:1px solid var(--ring)}.sw[aria-pressed=true]{outline:2px solid var(--text);outline-offset:2px}
-.wear button{width:80px;height:80px;border-radius:14px;background:var(--bubble);display:grid;place-items:center}.wear button:hover{background:var(--on)}.wear [aria-pressed=true]{outline:2px solid var(--text)}
+#people .of,.person .of{color:var(--text);opacity:.85}#people .of{white-space:normal}.motto{font-style:italic;margin:10px 0 2px}.facts{margin:14px 0 4px;display:grid;gap:8px}.fact{display:grid;grid-template-columns:96px 1fr;gap:12px;font-size:15px;line-height:1.5}.fact .soft{font-size:14px}
+.wear button{width:88px;height:104px;font-size:12px;padding-bottom:6px;border-radius:14px;background:var(--bubble);display:grid;place-items:center}.wear button:hover{background:var(--on)}.wear [aria-pressed=true]{outline:2px solid var(--text)}
 @media(max-width:760px){#world{padding:0 12px 30px}.two{grid-template-columns:1fr;gap:20px}#stage{border-radius:14px}}
 
 /* the first visit */

@@ -36,13 +36,13 @@ New here? It opens on a pixel-art temple by the sea. The next pages show which A
 - Speak instead of typing, if your browser says that it can turn speech into text on your own computer. The app never uses a version that sends the sound away. In other browsers, it tells you how to use your computer's own dictation, which may send the sound to Apple or Microsoft. The button has not been tested with a real voice yet.
 - Some cards also offer to allow the same thing for the rest of the chat. It lasts until you stop the app at most, and is never saved. For files it only covers your own folder, `me/`. Think before allowing both that and a command that runs a script kept in `me/`: together they let the AI change the script and run it.
 - **Stop** ends a reply. Reloading the page loses nothing while the app is running.
-- **Your team** shows your agents as pixel people from the Greek myths, in a courtyard by the sea. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, or change their costume and colours. The same facts are in words below the picture.
+- **Your team** shows your agents as Greek gods in pixel art, in a courtyard by the sea. The list says what each is the god of, their job and their story. Someone at a desk is working, someone with a hand up needs you, and someone walking about is free. Click a person to talk to them, open their chat, make them another god, or change their colours. Gods who are free say things, meet and show their powers. That is only for fun: nobody who is working or needs you takes part, and with less motion set on your computer it stays still. An agent that you made yourself keeps the name you gave it. The same facts are in words below the picture.
 - **Photos and documents.** Press the paperclip, drop a file on the page, or paste a picture. Pictures, PDF, Word, Excel, PowerPoint and text files work, up to 25 MB each and six in a message. A copy goes in `me/files/`. The words of an Office file or a PDF are also kept as plain text in `me/files/.text/`, so that every AI can read them. For a PDF that needs a Mac, and a scanned page has no words to find. That copy is removed the next time you open Your files or send a file, once the document is gone or off limits. iPhone photos (HEIC) are turned into JPG on a Mac.
 - **Your files** lists what your team made, what you added, and what your team knows. Read a file in the page, open it in its own app, show it in its folder, or ask about it in a new chat. Open only starts documents, never a program or a script file. A web page (HTML) opens in your browser, and code inside it runs there, as with any web page. The page shows the newest 500 files.
 - **How it works**, in the sidebar, is a guide of six short pages that uses the real parts of the app as examples. It is also offered after setup. Click through it, use the arrow keys, or skip it.
 - Light, dark or the same as your computer.
 
-The team view shows an agent as working when the AI tool or the reply names it. When nobody is named, the work belongs to the Guide, the AI that you talk to. An agent that the reply names is shown as working until the reply ends. If a chat names two agents and waits for you, both have a hand up, because the app cannot tell which one asked.
+The team view shows an agent as working when the AI tool or the reply names it. When nobody is named, the work belongs to Hermes, the guide, the AI that you talk to. An agent that the reply names is shown as working until the reply ends. If a chat names two agents and waits for you, both have a hand up, because the app cannot tell which one asked.
 
 ## Your data and safety
 
@@ -67,6 +67,7 @@ The team view shows an agent as working when the AI tool or the reply names it. 
 | `chat.py` | One chat with any tool: events, approvals, stopping |
 | `claude.py`, `codex.py`, `acp.py` | One file for each way of talking: Claude Code, Codex's app-server, and the Agent Client Protocol for Gemini. `rpc.py` is shared by the last two |
 | `static/pixel.js`, `static/scene.js` | The brushes for pixel art, and the opening scene. All drawn by code |
+| `static/world.js`, `static/gods.js`, `static/powers.js` | Your team: the figures and the courtyard, who is who and what they say, and what each god can do |
 | `static/guide.js` | The guide, made from the real parts of the app |
 | `static/welcome.js`, `../scripts/build-team.py` | The first visit: the questions, and the script that builds a team from the answers |
 | `plain.py` | Commands in plain words, and the short list of forms that may start folded away |

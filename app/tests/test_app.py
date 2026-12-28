@@ -942,7 +942,7 @@ class ServerTests(Base):
     def test_page_has_no_inline_code_or_outside_files(self):
         page = (HERE.parent / "static" / "index.html").read_text()
         self.assertNotRegex(page, r"<style|style=|\son\w+=|https?://")
-        js = "".join((HERE.parent / "static" / n).read_text() for n in ("app.js", "markdown.js", "world.js", "pixel.js", "scene.js", "guide.js", "files.js", "welcome.js", "voice.js"))
+        js = "".join((HERE.parent / "static" / n).read_text() for n in ("app.js", "markdown.js", "world.js", "gods.js", "powers.js", "pixel.js", "scene.js", "guide.js", "files.js", "welcome.js", "voice.js"))
         self.assertNotRegex(js, r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function")
 
     def test_bad_bodies(self):

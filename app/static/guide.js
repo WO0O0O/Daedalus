@@ -1,4 +1,5 @@
 // The guide: six short pages. Each shows the real parts of the app, filled with an example that does nothing.
+import { GODS } from "/gods.js";
 import { look, portrait, stage } from "/world.js";
 
 const SAY = {
@@ -16,9 +17,9 @@ export function guide(root, kit) {
       const send = el("span", "send", icon("up")); return el("div", "demo", el("div", "box", el("p", "typed", "What can I cook tonight with eggs and spinach?"), el("div", "ctl", send))); }],
     ["They ask first", "Before they change anything, a card like this appears, unless you already said yes for the whole chat or in your AI tool. Press Allow once if you are happy. Not sure? Press No. Nothing breaks, and you can ask them to explain.", () => {
       return el("div", "demo", el("div", "ask", el("div", "t", el("h2", "", "Create shopping-list.md?"), el("ul", "what", el("li", "", "Makes one new file in your Daedalus folder"))), el("div", "go", el("span", "b", "No"), el("span", "b k", "Allow once")))); }],
-    ["See who is doing what", "Open Your team at any time. At a desk means working, a hand up means they need you, and walking about means free. You can change how they look too.", () => {
-      const pic = el("canvas", "scene"), s = stage(pic, () => {}), who = [["thunder", "Working", "work"], ["hearth", "Needs you", "need"], ["poet", "Free", "rest"]];
-      s.show(who.map(([costume, name, state]) => ({ id: name, name, look: look({ costume }), state })), null); requestAnimationFrame(() => s.play(true)); stop = () => s.play(false); return pic; }],
+    ["See who is doing what", "Open Your team at any time. At a desk means working, a hand up means they need you, and walking about means free. When they are free they chat and show off. That part is just for fun.", () => {
+      const pic = el("canvas", "scene"), s = stage(pic, () => {}), who = [["thunder", "work"], ["hearth", "need"], ["poet", "rest"]];
+      s.show(who.map(([costume, state]) => ({ id: costume, name: GODS[costume].name, look: look({ costume }), state })), null); requestAnimationFrame(() => s.play(true)); stop = () => s.play(false); return pic; }],
     ["Ask for more than one thing", "Start a new chat whenever you like. The others carry on by themselves. If one needs you, it jumps to the top of the list.", () => el("div", "demo rows", row("Letter to the bank", "Needs you", el("i", "dot")), row("Dinner ideas", "Working", el("i", "spin")), row("Birthday trip", "Done"))],
     ["Keep your secrets", "Never type a password or bank details.", () => el("div", "demo rows", row("Saved on this computer", "Your files and chats"), row("Goes to " + kit.ai, "What you type, and the files your team reads"), row("Never type", "Passwords, card numbers, bank details"))],
     ["Now try one", "Press one of these, change the words if you like, and send it. " + (kit.fresh ? "Or press Get to know me, and they ask you a few short questions." : "Or close this and ask for anything."), () =>

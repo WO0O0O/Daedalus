@@ -30,9 +30,9 @@ Use it as an app in your browser, or inside Claude Code and other coding tools.
 
 <img src="docs/assets/app/chat.png" width="100%" alt="A chat that plans three dinners. A card asks: Create me/domains/household/shopping-list.md? The buttons are No, Allow changes in me/ in this chat, and Allow once">
 
-**See who is doing what.** At a desk: working. Hand up: needs you.
+**Your team are Greek gods.** Athena checks the work, Apollo writes, Hestia runs the home. At a desk: working. Hand up: needs you.
 
-<img src="docs/assets/app/team.png" width="100%" alt="Your team as pixel people in a Greek courtyard. One raises a hand because it needs an answer, one works at a desk, the others walk about">
+<img src="docs/assets/app/team.png" width="100%" alt="Your team as pixel-art Greek gods in a courtyard by the sea. Hestia raises a hand because she needs an answer, Hygieia works at a desk, the others are free">
 
 **Keep what they make.** Ordinary files on your computer.
 

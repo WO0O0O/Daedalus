@@ -1,4 +1,5 @@
 import { opening } from "/scene.js";
+import { GODS } from "/gods.js";
 import { lineup, look, portrait, usual } from "/world.js";
 
 // The first screens a new person sees. Everything here is done by the app itself: no AI, no commands to approve.
@@ -65,7 +66,7 @@ export async function welcome(root, kit) {
     () => {
       if (!a.agents) a.agents = suggested();
       const first = suggested(), list = info.agents.filter((x) => every || first.includes(x.id) || a.agents.includes(x.id)), wrong = el("p", "warn");
-      const rows = el("div", "team", ...list.map((x) => { const b = button("person", [portrait(look({ costume: usual(x.id) }), 52, true), el("span", "", x.name, el("small", "", x.about)), el("i", "tick")], () => { const on = !a.agents.includes(x.id); a.agents = on ? [...a.agents, x.id] : a.agents.filter((y) => y !== x.id); b.setAttribute("aria-pressed", String(on)); count(); }); b.setAttribute("aria-pressed", String(a.agents.includes(x.id))); return b; }));
+      const rows = el("div", "team", ...list.map((x) => { const b = button("person", [portrait(look({ costume: usual(x.id) }), 52, true), el("span", "", GODS[usual(x.id)].name, el("small", "of", GODS[usual(x.id)].of), el("small", "", x.name + ". " + x.about)), el("i", "tick")], () => { const on = !a.agents.includes(x.id); a.agents = on ? [...a.agents, x.id] : a.agents.filter((y) => y !== x.id); b.setAttribute("aria-pressed", String(on)); count(); }); b.setAttribute("aria-pressed", String(a.agents.includes(x.id))); return b; }));
       const on = page("Meet your team", every ? "Three to five is a good number to start with. You can add people later." : "We picked these from your answers. Click someone to leave them out.", [rows, every ? null : button("link", "Show everyone (" + info.agents.length + ")", () => { every = true; SCREENS[5](); }), wrong].filter(Boolean), {
         next: "Build my team", go: async () => {
           wrong.textContent = "";

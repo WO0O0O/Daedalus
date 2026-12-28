@@ -1,30 +1,43 @@
-// Your team as pixel people from the Greek myths, in Daedalus's courtyard. They only show what is true: see STATE_WORDS.
+// Your team as the Greek gods, in Daedalus's courtyard. Where they stand and the red mark show what is true: see STATE_WORDS.
+// Only someone who is free talks for fun or shows a power, so that play never looks like work.
+import { GODS, knows, line, talk } from "/gods.js";
+import { POWERS } from "/powers.js";
 import { CLOUD, HI, INK, SKY, STONE, cloud, cypress, noise, ramp, rnd, sheet, tone } from "/pixel.js";
 
 export const SKIN = ["#f6d0b0", "#e3ad84", "#c4865a", "#96603f", "#6b432d", "#8fb56f"];
 export const HAIR = ["#2a2028", "#54352a", "#8a5a34", "#b5532b", "#dcb865", "#cfc8c4", "#5b7fa6"];
 export const COLOUR = ["#4a7a4c", "#2f7f96", "#b0413e", "#66509a", "#cf8636", "#3b5287", "#94704a", "#c26a86", "#ecdcc0", "#667080"];
-// long: a robe to the feet. cut: how the hair falls. head: "bull" for the one who lives in the labyrinth.
+// The same names as in gods.js. bare: no shirt. wings: on the back. long: a robe to the feet. cut: how the hair falls. head: "bull" for the one who lives in the labyrinth.
 export const COSTUMES = {
-  builder: { name: "Master builder", hat: "band", beard: 1, prop: "compass", colour: 8, trim: "#2f7f96", hair: 1, skin: 1, apron: "#a8693f" },
-  wisdom: { name: "Goddess of wisdom", long: 1, hat: "crest", cut: "long", prop: "shield", colour: 8, trim: "#e0a840", hair: 1, skin: 1 },
-  messenger: { name: "Winged messenger", hat: "wings", prop: "scroll", colour: 1, trim: "#e8c25a", hair: 4, skin: 0, cape: "#2b5468" },
-  thunder: { name: "King of the gods", long: 1, hat: "wreath", beard: 2, prop: "bolt", colour: 8, trim: "#66509a", hair: 5, skin: 1, cape: "#66509a" },
-  sea: { name: "God of the sea", long: 1, hat: "crown", beard: 2, prop: "trident", colour: 5, trim: "#7fc3c9", hair: 5, skin: 2 },
-  hunter: { name: "Huntress", hat: "circlet", cut: "bun", prop: "bow", colour: 0, trim: "#e8c25a", hair: 2, skin: 3 },
-  hero: { name: "Lion hero", hat: "lion", beard: 1, prop: "club", colour: 6, trim: "#5d4030", hair: 1, skin: 2, cape: "#c08a3e" },
-  poet: { name: "God of music", long: 1, hat: "wreath", cut: "long", prop: "lyre", colour: 4, trim: "#fff1c4", hair: 4, skin: 1 },
-  gorgon: { name: "Snake-haired one", long: 1, hat: "snakes", prop: "scroll", colour: 3, trim: "#8fbf6a", hair: 0, skin: 5 },
-  forge: { name: "God of the forge", hat: "cap", beard: 1, prop: "hammer", colour: 2, trim: "#5d4030", hair: 0, skin: 2, apron: "#5d4030" },
-  hearth: { name: "Goddess of the hearth", long: 1, hat: "veil", prop: "lamp", colour: 2, trim: "#e8c25a", hair: 1, skin: 4, veil: "#8f2f3f" },
-  oracle: { name: "Oracle", long: 1, hat: "veil", prop: "bowl", colour: 8, trim: "#c9a5e0", hair: 0, skin: 1, veil: "#8a6bb5" },
-  thread: { name: "Princess of the thread", long: 1, hat: "circlet", cut: "long", prop: "yarn", colour: 7, trim: "#ffe6b0", hair: 3, skin: 0 },
-  bull: { name: "Labyrinth keeper", head: "bull", prop: "axe", colour: 9, trim: "#e0a840", hair: 1, skin: 3 },
+  builder: { hat: "band", beard: 1, prop: "compass", colour: 8, trim: "#2f7f96", hair: 1, skin: 1, apron: "#a8693f" },
+  wisdom: { long: 1, hat: "crest", cut: "long", prop: "shield", colour: 8, trim: "#e0a840", hair: 1, skin: 1 },
+  messenger: { hat: "wings", prop: "scroll", colour: 1, trim: "#e8c25a", hair: 4, skin: 0, cape: "#2b5468" },
+  thunder: { long: 1, hat: "wreath", beard: 2, prop: "bolt", colour: 8, trim: "#66509a", hair: 5, skin: 1, cape: "#66509a" },
+  sea: { long: 1, hat: "crown", beard: 2, prop: "trident", colour: 5, trim: "#7fc3c9", hair: 5, skin: 2 },
+  hunter: { hat: "circlet", cut: "bun", prop: "bow", colour: 0, trim: "#e8c25a", hair: 2, skin: 3 },
+  under: { long: 1, hat: "spikes", beard: 1, prop: "bident", colour: 9, trim: "#7fd8ff", hair: 0, skin: 0, cape: "#2c2047" },
+  health: { long: 1, hat: "flowers", cut: "bun", prop: "snakebowl", colour: 8, trim: "#5f9f5a", hair: 1, skin: 2 },
+  memory: { long: 1, hat: "star", cut: "long", prop: "tablet", colour: 3, trim: "#c9d8ff", hair: 5, skin: 1 },
+  strength: { bare: 1, hat: "curls", beard: 1, prop: "weight", colour: 5, trim: "#c08a3e", hair: 0, skin: 2 },
+  love: { long: 1, hat: "flowers", cut: "long", prop: "mirror", colour: 7, trim: "#ffe6b0", hair: 3, skin: 0 },
+  rainbow: { long: 1, hat: "circlet", cut: "bun", prop: "jug", colour: 1, trim: "#ffe27a", hair: 0, skin: 3, wings: ["#e5484d", "#ff9a3c", "#ffe27a", "#7cc46a", "#5aa9e0", "#8a6bd0"] },
+  fire: { hat: "curls", beard: 1, prop: "torch", colour: 4, trim: "#8a3b2c", hair: 3, skin: 1, cape: "#8a3b2c" },
+  stars: { long: 1, hat: "star", cut: "bun", prop: "globe", colour: 5, trim: "#ffe27a", hair: 0, skin: 4, cape: "#1f2a55" },
+  hero: { hat: "lion", beard: 1, prop: "club", colour: 6, trim: "#5d4030", hair: 1, skin: 2, cape: "#c08a3e" },
+  poet: { long: 1, hat: "wreath", cut: "long", prop: "lyre", colour: 4, trim: "#fff1c4", hair: 4, skin: 1 },
+  gorgon: { long: 1, hat: "snakes", prop: "scroll", colour: 3, trim: "#8fbf6a", hair: 0, skin: 5 },
+  forge: { hat: "cap", beard: 1, prop: "hammer", colour: 2, trim: "#5d4030", hair: 0, skin: 2, apron: "#5d4030" },
+  hearth: { long: 1, hat: "veil", prop: "lamp", colour: 2, trim: "#e8c25a", hair: 1, skin: 4, veil: "#8f2f3f" },
+  oracle: { long: 1, hat: "veil", prop: "bowl", colour: 8, trim: "#c9a5e0", hair: 0, skin: 1, veil: "#8a6bb5" },
+  thread: { long: 1, hat: "circlet", cut: "long", prop: "yarn", colour: 7, trim: "#ffe6b0", hair: 3, skin: 0 },
+  bull: { head: "bull", prop: "axe", colour: 9, trim: "#e0a840", hair: 1, skin: 3 },
 };
 export const STATE_WORDS = { work: "Working", need: "Needs you", rest: "Free" };
-// who wears what until you change it
-const USUAL = { architect: "builder", reviewer: "wisdom", _guide: "messenger", "chief-of-staff": "thunder", "home-and-travel": "hearth", "hobbies-and-wellbeing": "hunter", "money-and-admin": "sea", "learning-tutor": "oracle", writer: "poet", "career-coach": "hero", marketer: "gorgon", "web-designer": "thread", "software-engineer": "forge", "project-builder": "bull", "data-science": "oracle", "research-analyst": "wisdom", "investing-analyst": "sea" };
-export const usual = (id) => Object.hasOwn(USUAL, id) ? USUAL[id] : Object.keys(COSTUMES)[[...id].reduce((n, x) => (n * 31 + x.charCodeAt(0)) >>> 0, 7) % Object.keys(COSTUMES).length];
+// who is who until you change it. An agent that you made yourself keeps its own name, and looks like one of the OTHERS
+const USUAL = { architect: "builder", reviewer: "wisdom", _guide: "messenger", "chief-of-staff": "thunder", "home-and-travel": "hearth", "hobbies-and-wellbeing": "health", "money-and-admin": "under", "learning-tutor": "memory", writer: "poet", "career-coach": "strength", marketer: "love", "web-designer": "rainbow", "software-engineer": "forge", "project-builder": "fire", "data-science": "stars", "research-analyst": "hunter", "investing-analyst": "sea" };
+const OTHERS = ["hero", "gorgon", "oracle", "thread", "bull"];
+export const usual = (id) => Object.hasOwn(USUAL, id) ? USUAL[id] : OTHERS[[...id].reduce((n, x) => (n * 31 + x.charCodeAt(0)) >>> 0, 7) % OTHERS.length];
+export const ours = (id) => Object.hasOwn(USUAL, id);
 export function look(choice) {      // a saved choice, made safe and complete
   const id = Object.hasOwn(COSTUMES, choice?.costume || "") ? choice.costume : "builder", k = COSTUMES[id], pick = (list, n, d) => list[Number.isInteger(n) && list[n] ? n : d];
   return { ...k, id, skin: pick(SKIN, choice?.skin, k.skin), hair: pick(HAIR, choice?.hair, k.hair), top: pick(COLOUR, choice?.colour, k.colour) };
@@ -40,9 +53,11 @@ function sprite(l, pose, n) {
   const skin = l.skin, dark = tone(skin, -0.28), lit = tone(skin, 0.35), top = l.top, shade = tone(top, -0.3), deep = tone(top, -0.5), light = tone(top, 0.42), step = pose === "walk" ? [2, 0, -2, 0][n] : 0, up = (pose === "walk" && n % 2) || (pose === "rest" && n) ? 1 : 0;
   const U = -up;        // the upper body rises a little with each step or breath
   if (l.cape) for (let y = -27; y < -5; y++) { const u = (y + 27) / 22, x0 = -5 - Math.round(u * 3) - (step ? 1 : 0); R(x0, y + U, 5 + Math.round(u * 2), 1, y % 5 === 0 ? tone(l.cape, -0.4) : tone(l.cape, -0.2)); P(x0, y + U, tone(l.cape, -0.5)); }
+  if (l.wings) l.wings.forEach((col, i) => { const a = -9 - i * 2; line(-5, -25 + U + (i >> 1), a, -34 + i * 5 + U - (pose === "rest" && n ? 1 : 0), col, 3); R(a - 1, -34 + i * 5 + U, 3, 3, tone(col, 0.35)); });
   // the arm behind
   const back = tone(skin, -0.38);
-  if (pose === "need") { const w = n ? 1 : 0; line(-5, -25 + U, -8 - w, -33, back, 3); line(-8 - w, -33, -7 + w * 2, -40, dark, 2); R(-8 + w * 2, -43, 3, 3, skin); }
+  if (pose === "lift") { line(-5, -25 + U, -8, -33, back, 3); line(-8, -33, -6, -40, dark, 2); R(-7, -43, 3, 3, skin); }
+  else if (pose === "need") { const w = n ? 1 : 0; line(-5, -25 + U, -8 - w, -33, back, 3); line(-8 - w, -33, -7 + w * 2, -40, dark, 2); R(-8 + w * 2, -43, 3, 3, skin); }
   else { line(-6, -25 + U, -7 - Math.round(step / 2), -18 + U, back, 2); line(-7 - Math.round(step / 2), -18 + U, -6 - step, -13 + U, back, 2); }
   // legs, or the bottom of the robe
   const leg = (x, d, a, b) => { line(x, -12, x + d, -3, a, 3); line(x + 2, -11, x + 2 + d, -3, b, 1); R(x + d, -2, 5, 2, "#6e4630"); R(x + d, -6, 3, 1, "#6e4630"); P(x + d + 4, -2, "#a8693f"); };
@@ -51,12 +66,13 @@ function sprite(l, pose, n) {
   // clothes
   const end = l.long ? -2 : -10, sway = Math.sign(step);
   for (let y = -27; y < end; y++) {
-    const d = y + 27, belt = d === 9 || d === 10, half = d < 1 ? 4 : d < 9 ? 5 : d < 11 ? 4 : 5 + (l.long ? d > 18 ? 1 : 0 : 0), off = d > 15 ? sway : 0;
+    const d = y + 27, belt = d === 9 || d === 10, half = d < 1 ? 4 + (l.bare || 0) : d < 9 ? 5 + (l.bare && d < 5 ? 1 : 0) : d < 11 ? 4 : 5 + (l.long ? d > 18 ? 1 : 0 : 0), off = d > 15 ? sway : 0;
     for (let x = -half; x <= half; x++) {
       let col = x < -half + 2 ? shade : x > half - 2 ? light : top;
       if (d > 11 && (x === -2 || x === 1 || (x === 3 && l.long))) col = shade;
       if (d > 11 && x === 2) col = light;
       if (d > 0 && d < 9 && (x + d) % 9 === 3) col = shade;
+      if (l.bare && d < 9) col = x < -half + 2 ? dark : x > half - 2 ? lit : (d === 4 && x !== 1) || (d > 4 && x === 1) || d === 7 ? tone(skin, -0.14) : skin;
       if (belt) col = d === 9 ? l.trim : tone(l.trim, -0.35);
       if (y === end - 1) col = tone(l.trim, x < 0 ? -0.2 : 0);
       if (y === end - 2 && x < -half + 1) col = deep;
@@ -92,15 +108,29 @@ function sprite(l, pose, n) {
     lion() { const m = "#8a5528", g = "#d39a48"; R(-7, H - 11, 5, 14, m); R(-6, H - 13, 11, 5, m); R(-7, H - 3, 3, 8, tone(m, -0.3)); R(-3, H - 14, 8, 5, g); R(3, H - 13, 4, 4, tone(g, 0.35)); P(6, H - 12, INK); P(2, H - 13, INK); R(4, H - 9, 1, 2, "#fff8e8"); P(6, H - 9, "#fff8e8"); R(-4, H - 16, 2, 2, m); R(1, H - 16, 2, 2, m); P(-5, H - 8, tone(m, 0.3)); P(-6, H - 5, tone(m, 0.3)); },
     snakes() { const g = "#5f8f4a", d = "#3e6640", v = l.trim, w = n % 2; R(-5, H - 9, 4, 8, d); R(-4, H - 11, 9, 3, g); for (const [x, y, a, b, e, f] of [[-4, -7, -9, -6, -10, -2], [-4, -10, -9, -12, -9, -16], [-1, -11, -3, -16, -1, -19], [2, -11, 4, -16, 7, -17], [4, -9, 8, -11, 10, -8]]) { line(x, H + y, a + (w && f < -10 ? 1 : 0), H + b, g, 2); line(a + (w && f < -10 ? 1 : 0), H + b, e, H + f, g, 2); R(e, H + f - 1, 3, 2, v); P(e + 2, H + f - 1, INK); } },
     cap() { const f = "#6b4a72"; R(-5, H - 11, 10, 3, f); R(-4, H - 13, 8, 2, f); R(-2, H - 15, 5, 2, f); R(2, H - 14, 2, 4, tone(f, 0.35)); R(-5, H - 9, 10, 1, tone(f, -0.4)); },
+    spikes() { const f = "#2f2740", m = "#6b5a86"; R(-5, H - 11, 10, 3, f); for (const x of [-5, -2, 1, 4]) { R(x, H - 15, 1, 4, f); P(x, H - 16, l.trim); } R(-5, H - 9, 10, 1, m); P(1, H - 10, l.trim); R(2, H - 11, 2, 1, m); },
+    flowers() { [[-6, -8], [-4, -11], [-1, -12], [2, -12], [4, -10]].forEach(([x, y], i) => { const col = ["#f29ab0", "#fff8e8", "#e5486d", "#ffd35a", "#f29ab0"][i]; R(x, H + y, 3, 2, col); R(x, H + y + 2, 2, 1, "#567d42"); P(x + 1, H + y, "#e8a23c"); }); },
+    star() { R(-5, H - 9, 10, 1, l.trim); R(1, H - 12, 1, 5, HI); R(-1, H - 10, 5, 1, HI); P(1, H - 10, "#ffffff"); },
+    curls() { for (const [x, y] of [[-6, -8], [-6, -5], [-5, -11], [-2, -13], [1, -13], [3, -11]]) { R(x, H + y, 3, 3, hair); P(x + 1, H + y, hl); P(x, H + y + 2, hd); } R(-5, H - 9, 10, 1, l.trim); },
     veil() { const v = l.veil, d = tone(v, -0.3); R(-6, H - 10, 5, 18, v); R(-5, H - 12, 9, 3, v); R(-7, H - 4, 2, 13, d); R(-3, H - 1, 1, 9, d); R(1, H - 12, 3, 1, tone(v, 0.5)); R(3, H - 10, 2, 2, v); R(-3, H - 9, 7, 1, l.trim); },
   }[l.hat]; hat?.();
   // the arm in front, and what it holds
-  const hold = { x: 9, y: -14 + U };
+  const hold = { x: 9, y: -14 + U }, cast = pose === "cast";
   if (pose === "work") { const j = n % 2; line(4, -25 + U, 8, -21 + U, skin, 3); line(8, -21 + U, 13, -20 + j, skin, 2); R(13, -21 + j, 3, 3, lit); line(16, -24 + j, 14, -20 + j, "#fff8e8"); }
+  else if (pose === "lift") { line(4, -25 + U, 9, -33, skin, 3); line(9, -33, 7, -40, skin, 2); R(7, -43, 3, 3, lit); if (l.bare) R(8, -32, 3, 2, l.trim); }
   else {
-    const sw = Math.round(step / 2); line(4, -25 + U, 6 + sw, -19 + U, skin, 3); line(6 + sw, -19 + U, 8 + sw, -15 + U, skin, 2); hold.x += sw;
+    const sw = Math.round(step / 2); if (cast) { line(4, -25 + U, 8, -23 + U, skin, 3); line(8, -23 + U, 12, -23 + U, skin, 2); hold.x = 13; hold.y = -22 + U; } else { line(4, -25 + U, 6 + sw, -19 + U, skin, 3); line(6 + sw, -19 + U, 8 + sw, -15 + U, skin, 2); hold.x += sw; }
+    if (l.bare) { const [ax, ay] = cast ? [8, -23] : [6 + sw, -20]; R(ax, ay + U, 3, 2, l.trim); }
     const { x, y } = hold, g = "#e8b84a", w = "#8a5a3c", wl = "#c08a58";
     ({
+      bident() { line(x + 1, 0, x + 1, y - 22, "#4a4058", 2); R(x - 2, y - 23, 8, 2, "#8d86a4"); for (const i of [-2, 5]) { R(x + i, y - 30, 1, 8, "#c9cfd8"); P(x + i, y - 31, HI); } },
+      snakebowl() { R(x - 3, y - 3, 9, 2, g); R(x - 2, y - 1, 7, 2, tone(g, -0.25)); R(x, y + 1, 3, 3, g); R(x - 1, y + 4, 5, 1, tone(g, 0.3)); line(x + 7, y + 4, x + 5, y - 1, "#5f9f5a", 2); line(x + 5, y - 1, x + 8, y - 6, "#5f9f5a", 2); R(x + 5, y - 8, 4, 2, "#7cc46a"); P(x + 5, y - 8, INK); P(x + 4, y - 7 + (n % 2), "#e5484d"); },
+      tablet() { R(x - 2, y - 8, 9, 11, w); R(x - 1, y - 7, 7, 9, "#e8cfa0"); for (const j of [-6, -4, -2, 0]) R(x, y + j, j % 4 ? 5 : 3, 1, "#8a6a58"); R(x + 6, y - 8, 1, 11, wl); },
+      weight() { const s1 = "#9a8c96", s2 = "#d3c6c4"; R(x - 5, y - 4, 5, 8, s1); R(x + 3, y - 4, 5, 8, s1); R(x, y - 1, 3, 2, "#5d5068"); R(x - 5, y - 4, 5, 1, s2); R(x + 3, y - 4, 5, 1, s2); R(x + 7, y - 3, 1, 6, s2); R(x - 5, y + 3, 13, 1, "#5d5068"); },
+      mirror() { for (let j = -5; j <= 5; j++) for (let i = -4; i <= 4; i++) { const q = Math.hypot(i / 4.5, j / 5.4); if (q <= 1) P(x + 1 + i, y - 9 + j, q > 0.74 ? g : i + j > 1 ? "#dff4ff" : "#a9cfe6"); } P(x + 2, y - 11, "#ffffff"); R(x, y - 3, 2, 7, tone(g, -0.2)); },
+      jug() { R(x - 1, y - 7, 6, 8, g); R(x, y - 10, 3, 3, g); R(x - 1, y - 11, 6, 1, tone(g, 0.4)); R(x + 4, y - 6, 1, 6, tone(g, 0.4)); R(x - 3, y - 8, 2, 1, g); R(x - 3, y - 8, 1, 4, g); R(x, y + 1, 4, 1, tone(g, -0.35)); R(x - 1, y - 4, 6, 1, "#5aa9e0"); },
+      torch() { line(x + 1, y + 6, x + 1, y - 7, w, 2); R(x, y - 9, 4, 3, "#5d4030"); R(x - 1, y - 13 - (n % 2), 5, 4 + (n % 2), "#ff9a3c"); R(x, y - 15, 3, 4, "#ffcf5a"); P(x + 1 + (n % 2), y - 17, "#ff9a3c"); R(x + 1, y - 11, 1, 2, HI); },
+      globe() { for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const q = i * i + j * j; if (q < 28) P(x + 2 + i, y - 7 + j, i * 2 + j === 0 || (j === 0 && q < 26) ? "#ffe27a" : i > 1 && j < 0 ? "#7fa6e0" : "#3f62a8"); } P(x + 3, y - 10, "#ffffff"); P(x, y - 5, "#ffffff"); R(x + 1, y - 1, 3, 3, g); },
       compass() { line(x, y - 6, x - 3, y + 5, g); line(x, y - 6, x + 3, y + 5, tone(g, 0.4)); R(x - 1, y - 8, 3, 3, g); P(x, y - 9, HI); },
       shield() { for (let j = -8; j <= 8; j++) for (let i = -7; i <= 7; i++) { const d = Math.hypot(i / 7, j / 8); if (d <= 1) P(x + i, y + j, d > 0.82 ? tone(g, i > 0 ? 0.3 : -0.35) : d > 0.66 ? tone(g, -0.35) : d < 0.28 ? tone(g, 0.55) : i + j > 1 ? tone(g, 0.12) : tone(g, -0.12)); } },
       scroll() { R(x - 1, y - 4, 5, 7, "#fbe9c4"); R(x + 3, y - 4, 1, 7, "#fff8e8"); R(x - 2, y - 5, 7, 1, wl); R(x - 2, y + 3, 7, 1, wl); R(x, y - 2, 3, 1, "#b08a68"); R(x, y, 2, 1, "#b08a68"); },
@@ -175,30 +205,66 @@ function desk(g, x, y, busy, t) {      // drawn in front of whoever works at it
   if (busy) { b(10, -15, 11, 1, "#fff8e8"); b(12, -16, 1 + ((t * 5) % 7 | 0), 1, "#7a5a6a"); b(33, -17, 3, 3, "#b9603c"); b(34, -20 - ((t * 8 | 0) % 2), 1, 3, HI); }
 }
 
+const SHOW = 2.9, SAY = 3.1;      // seconds that a power and a bubble last
 /** A stage on a canvas. people: [{id, name, look, state}]. onPick(id) when one is clicked. */
 export function stage(canvas, onPick) {
   const c = canvas.getContext("2d"), pic = sheet(PW, PH), g = pic.g, still = matchMedia("(prefers-reduced-motion:reduce)");
   let people = [], on = false, at = new Map(), last = 0, k = 1, chosen = null, clock = 0;
+  let chat = null, said = null, quiet = 2.5; const acts = new Map();      // who talks with whom, the bubble that is up, and who shows a power
   const font = () => getComputedStyle(canvas).fontFamily;
   function fit() {      // whole pixels only: the browser then makes it a little smaller, so every pixel has the same size
     const w = canvas.clientWidth; if (!w) return;
     k = Math.max(1, Math.ceil((w * Math.min(2, devicePixelRatio || 1)) / PW)); if (canvas.width !== PW * k) { canvas.width = PW * k; canvas.height = PH * k; }
   }
   function free(n, id) {      // somewhere to walk to: not on top of anybody, and not where people wait for you
-    const wait = people.some((q) => q.state === "need"); let to;
-    for (let i = 0; i < 20; i++) { to = [90 + ((n * 337 + Math.random() * 1020) % 1020), 395 + Math.random() * 160]; if (!(wait && to[0] > 340 && to[0] < 870) && ![...at].some(([k, a]) => k !== id && [[a.x, a.y], a.to || [-999, 0]].some(([x, y]) => Math.abs(x - to[0]) < 95 && Math.abs(y - to[1]) < 90))) break; }
-    return to;
+    const wait = people.some((q) => q.state === "need"); let to, most = -1;
+    for (let i = 0; i < 30; i++) {      // the place with the most room around it
+      const p = [90 + ((n * 337 + Math.random() * 1020) % 1020), 395 + Math.random() * 160]; if (wait && p[0] > 340 && p[0] < 870) continue;
+      const room = Math.min(200, ...[...at].filter(([k]) => k !== id).flatMap(([, a]) => [[a.x, a.y], ...(a.to ? [a.to] : [])]).map(([x, y]) => Math.hypot(x - p[0], (y - p[1]) * 1.6))); if (room > most) { most = room; to = p; } if (room > 130) break;
+    }
+    return to || [at.get(id).x, at.get(id).y];
+  }
+  const by = (id) => people.find((q) => q.id === id), idle = (q) => q?.state === "rest" && at.has(q.id) && !acts.has(q.id);
+  const act = (q) => acts.set(q.id, clock), speak = (id, text, after = 0) => { said = { id, text, from: clock + after, end: clock + after + SAY + text.length * 0.025 }; };      // after a power, or the bubble would cover it
+  const hush = () => { if (chat) for (const q of [chat.a, chat.b]) { const a = at.get(q.id); if (a && !a.to) a.pause = 1 + Math.random() * 3; } chat = null; quiet = 3 + Math.random() * 4; };
+  const middle = (a) => a.x > 330 && a.x < 880;
+  function play(dt) {      // the small life of those who are free. Work and questions always come first
+    for (const [id, from] of acts) if (clock - from > SHOW || by(id)?.state !== "rest") acts.delete(id);
+    if (said && (clock > said.end || by(said.id)?.state !== "rest")) said = null;
+    const wait = people.some((q) => q.state === "need");
+    if (chat) {
+      const a = at.get(chat.a.id), b = at.get(chat.b.id);
+      if (![chat.a, chat.b].every((q) => by(q.id)?.state === "rest") || (wait && middle(a)) || clock > chat.late) { said = null; return hush(); }
+      if (b.to) return;
+      a.dir = b.x > a.x ? 1 : -1; b.dir = -a.dir;
+      if (said) return;
+      if (!chat.words.length) { if (Math.random() < 0.6 && idle(chat.last)) act(by(chat.last.id)); return hush(); }
+      const [id, text] = chat.words.shift(); chat.last = by(id); return speak(id, text);
+    }
+    if (said || (quiet -= dt) > 0) return;
+    const free = people.filter((q) => idle(q) && !at.get(q.id).walking); if (!free.length) { quiet = 1; return; }
+    const one = free[Math.random() * free.length | 0], a = at.get(one.id);
+    if (free.length > 1 && Math.random() < 0.6 && !(wait && middle(a))) {
+      const near = (q) => Math.hypot(at.get(q.id).x - a.x, at.get(q.id).y - a.y), rest = free.filter((q) => q !== one), known = rest.filter((q) => knows(one.look.id, q.look.id)), pool = known.length && Math.random() < 0.8 ? known : rest, two = pool.sort((p, q) => near(p) - near(q))[Math.random() < 0.7 ? 0 : Math.random() * pool.length | 0];
+      const side = [-1, 1].sort((p, q) => Math.abs(a.x + p * 112 - at.get(two.id).x) - Math.abs(a.x + q * 112 - at.get(two.id).x)).find((d) => a.x + d * 112 > 80 && a.x + d * 112 < 1120 && !people.some((q) => q !== one && q !== two && at.has(q.id) && Math.hypot(at.get(q.id).x - a.x - d * 112, at.get(q.id).y - a.y) < 70));
+      if (side) { a.to = null; at.get(two.id).to = [a.x + side * 112, a.y]; chat = { a: one, b: two, words: talk(one, two), last: one, late: clock + 40 }; return; }
+    }
+    if (Math.random() < 0.65) speak(one.id, line(one.look.id), SHOW);
+    act(one); quiet = 5 + Math.random() * 5;
   }
   function move(dt) {
     people.forEach((q, i) => {
       const [dx, dy] = SPOTS[i % SPOTS.length]; let a = at.get(q.id);
       if (!a) at.set(q.id, a = { x: dx - 46, y: dy, dir: 1, pause: 1 + i * 0.7, to: null });
+      const busy = acts.has(q.id) || said?.id === q.id || chat?.a.id === q.id || chat?.b.id === q.id, meet = chat?.b.id === q.id;
+      if (busy && !meet && q.state === "rest") { a.walking = false; return; }
       const goal = q.state === "work" ? [dx - 14, dy - 4] : q.state === "need" ? [440 + ((i * 97) % 330), 552] : a.to;
       a.walking = false;
-      if (q.state === "rest" && !a.to && a.x > 340 && a.x < 870 && people.some((o) => o.state === "need")) a.pause = -1;      // make room
-      if (q.state === "rest" && !a.to) { a.pause -= dt; if (a.pause < 0) a.to = free(i, q.id); }
+      if (!busy && q.state === "rest" && !a.to && a.x > 340 && a.x < 870 && people.some((o) => o.state === "need")) a.pause = -1;      // make room
+      if (!busy && q.state === "rest" && !a.to && a.pause > 0.4 && people.some((o) => { const b = at.get(o.id); return o !== q && b && !b.walking && !b.to && chat?.b.id !== q.id && Math.abs(b.x - a.x) < 62 && Math.abs(b.y - a.y) < 46 && (o.state !== "rest" || o.id < q.id); })) a.pause = 0.4;      // somebody stands here already: one of the two moves on
+      if (!busy && q.state === "rest" && !a.to) { a.pause -= dt; if (a.pause < 0) a.to = free(i, q.id); }
       if (!goal) return;
-      const gx = goal[0] - a.x, gy = goal[1] - a.y, d = Math.hypot(gx, gy), step = (q.state === "rest" ? 42 : 130) * dt;
+      const gx = goal[0] - a.x, gy = goal[1] - a.y, d = Math.hypot(gx, gy), step = (meet ? 85 : q.state === "rest" ? 42 : 130) * dt;
       if (still.matches || d <= step) { [a.x, a.y] = goal; if (q.state === "rest") { a.to = null; a.pause = 2 + Math.random() * 6; } if (q.state === "work") a.dir = 1; return; }
       a.walking = true; a.x += (gx / d) * step; a.y += (gy / d) * step; if (Math.abs(gx) > 2) a.dir = gx > 0 ? 1 : -1;
     });
@@ -211,7 +277,8 @@ export function stage(canvas, onPick) {
       jobs.push({ y: a.y, run: () => {
         const x = Math.round(a.x * Z), y = Math.round(a.y * Z); g.fillStyle = "rgba(35,26,53,.38)"; g.fillRect(x - 8, y - 1, 17, 2); g.fillRect(x - 6, y - 2, 13, 4);
         if (q.id === chosen) { g.fillStyle = HI; g.fillRect(x - 6, y + 3, 13, 1); g.fillRect(x - 10, y + 2, 4, 1); g.fillRect(x + 7, y + 2, 4, 1); g.fillRect(x - 11, y - 1, 1, 3); g.fillRect(x + 11, y - 1, 1, 3); }
-        figure(g, q.look, a.walking ? "walk" : q.state, t + i * 1.3, x, y, a.dir);
+        const from = acts.get(q.id), u = from === undefined || q.state !== "rest" ? -1 : Math.min(1, (clock - from) / SHOW), p = u < 0 ? null : POWERS[q.look.id], who = p?.empty ? { ...q.look, prop: "" } : q.look, b = (dx, dy, w, h, col) => { g.fillStyle = col; g.fillRect(a.dir > 0 ? x + dx : x - dx - w + 1, y + dy, w, h); };
+        p?.back?.(b, u, t); figure(g, who, a.walking ? "walk" : p ? p.pose?.(u) || "cast" : q.state, t + i * 1.3, x, y - (p?.lift?.(u) || 0), a.dir); p?.front?.(b, u, t);
         names.push([q.name, x, y, q.state === "need"]);
       } });
     });
@@ -220,11 +287,20 @@ export function stage(canvas, onPick) {
     const z = canvas.width / Math.max(1, canvas.clientWidth), size = Math.max(11, Math.min(13, canvas.clientWidth / 74)); c.font = `500 ${size * z}px ` + font(); c.textAlign = "center"; c.textBaseline = "middle";
     names.sort((a, b) => a[3] - b[3]);      // whoever needs you is written last, so nothing covers it
     for (const [name, x, y] of names) { const w = c.measureText(name).width + 14 * z, h = (size + 7) * z, X = Math.max(w / 2 + 2, Math.min(canvas.width - w / 2 - 2, x * k)), Y = Math.min(canvas.height - h - 2, (y + 5) * k); c.fillStyle = "rgba(27,20,48,.82)"; c.beginPath(); c.roundRect(X - w / 2, Y, w, h, 5 * z); c.fill(); c.fillStyle = "#fff3dc"; c.fillText(name, X, Y + h / 2 + z * 0.5); }
+    if (said && clock >= said.from && at.has(said.id)) bubble(said.text, at.get(said.id), z, size);
     for (const [, x, y] of names.filter((n) => n[3])) { const v = y - 60 + (Math.floor(t * 2.4) % 2); for (const [a, b, w, h, col] of [[-5, -1, 11, 14, INK], [-4, 0, 9, 12, "#e5484d"], [-4, 0, 9, 1, "#ff8a7a"], [-1, 2, 3, 5, "#ffffff"], [-1, 8, 3, 2, "#ffffff"]]) { c.fillStyle = col; c.fillRect((x + a) * k, (v + b) * k, w * k, h * k); } }
+  }
+  function bubble(text, a, z, size) {
+    c.font = `500 ${(size + 1) * z}px ` + font(); const most = Math.min(210 * z, canvas.width * 0.45), rows = [""];
+    for (const w of text.split(" ")) { const more = (rows.at(-1) + " " + w).trim(); if (c.measureText(more).width > most && rows.at(-1)) rows.push(w); else rows[rows.length - 1] = more; }
+    const tall = (size + 6) * z, w = Math.max(...rows.map((x) => c.measureText(x).width)) + 20 * z, h = rows.length * tall + 10 * z, X = Math.max(w / 2 + 4, Math.min(canvas.width - w / 2 - 4, a.x * Z * k)), foot = Math.max(h + 6 * z, (a.y * Z - 51) * k), tip = Math.max(X - w / 2 + 12 * z, Math.min(X + w / 2 - 12 * z, a.x * Z * k));
+    c.fillStyle = INK; c.beginPath(); c.roundRect(X - w / 2 - k, foot - h - k, w + 2 * k, h + 2 * k, 8 * z); c.fill(); for (let i = 0; i < 4; i++) c.fillRect(tip - (4 - i) * k, foot + i * k, (9 - i * 2) * k, 2 * k);
+    c.fillStyle = "#fffaf0"; c.beginPath(); c.roundRect(X - w / 2, foot - h, w, h, 7 * z); c.fill(); for (let i = 0; i < 3; i++) c.fillRect(tip - (3 - i) * k, foot + i * k, (7 - i * 2) * k, k);
+    c.fillStyle = INK; rows.forEach((x, i) => c.fillText(x, X, foot - h + 5 * z + tall * (i + 0.5)));
   }
   function frame(ms) {
     if (!on) return; if (!canvas.isConnected) return stop();       // the page has moved on
-    if (ms - last > 40) { const dt = Math.min(0.1, (ms - last) / 1000); last = ms; clock += dt; if (!document.hidden) { move(dt); paint(clock); } }
+    if (ms - last > 40) { const dt = Math.min(0.1, (ms - last) / 1000); last = ms; clock += dt; if (!document.hidden) { play(dt); move(dt); paint(clock); } }
     if (!still.matches) requestAnimationFrame(frame);
   }
   const hit = (e) => { const r = canvas.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H; return people.filter((q) => { const a = at.get(q.id); return a && Math.abs(a.x - x) < 30 && y < a.y + 34 && y > a.y - 112; }).sort((a, b) => at.get(b.id).y - at.get(a.id).y)[0]; };
@@ -233,6 +309,8 @@ export function stage(canvas, onPick) {
   const now = () => { if (still.matches && on) { move(1); paint(1); } }, stop = () => { on = false; removeEventListener("resize", now); };
   still.onchange = () => { if (on) requestAnimationFrame(frame); };
   return {
+    /** Someone was chosen: if they are free, they show what they can do. */
+    greet(id) { const q = by(id); if (still.matches || !on || !idle(q) || chat?.a.id === id || chat?.b.id === id) return; at.get(id).to = null; act(q); speak(id, line(q.look.id), SHOW); quiet = 6; },
     show(list, pick) { people = list.slice(0, ROOM); chosen = pick; now(); },
     play(yes) { if (yes === on) return; if (!yes) return stop(); on = true; addEventListener("resize", now); last = performance.now(); move(0.01); paint(clock); requestAnimationFrame(frame); },
   };
