@@ -18,16 +18,24 @@ from html import escape
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import launch  # noqa: E402
 import update  # noqa: E402
 
-if __name__ == "__main__" and not {"--check", "--resume"} & set(sys.argv):       # first of all, in case the last update was cut off
+if __name__ == "__main__" and "--background" in sys.argv:       # a double-click. Nothing else is loaded here: the program that it starts looks after a cut-off update
+    if launch.background(busy=lambda: update.updating(launch.ROOT)):
+        sys.exit(0)
+    if update.updating(launch.ROOT):
+        launch.trouble("Daedalus is being updated", "This takes a minute or two. Its page comes back by itself. If you have closed the page, open Daedalus again in a moment.")
+        sys.exit(0)
+    launch.trouble("Daedalus could not start", "Open a terminal in the Daedalus folder and type: python3 app. It then says what is wrong.")
+    sys.exit(1)
+if __name__ == "__main__" and not {"--check", "--resume"} & set(sys.argv) and not launch.running():       # before the rest is loaded, in case the last update was cut off
     try:
-        free = update.recover(update.Path(__file__).resolve().parent.parent)
+        free = update.recover(launch.ROOT)
     except Exception:       # never a reason not to start
         free = True
     if not free:
         sys.exit("Daedalus is being updated right now. Try again in a minute.")
-import launch  # noqa: E402
 import server  # noqa: E402
 
 IDLE = 600      # seconds without a page before the one in the background ends itself
@@ -98,11 +106,6 @@ def main():
     a = ap.parse_args()
     if a.check:
         return print(update.version(launch.ROOT))
-    if a.background:
-        if launch.background():
-            return
-        launch.trouble("Daedalus could not start", "Open a terminal in the Daedalus folder and type: python3 app. It then says what is wrong.")
-        sys.exit(1)
     if a.quiet:
         os.environ["PATH"] = launch.full_path()
     key = sys.stdin.readline().strip() if a.resume else ""
@@ -155,9 +158,11 @@ def main():
         while not web.closing and time.monotonic() < end:
             if launch.works(web.server_address[1], app.key, app.version):
                 try:
-                    return update.up(app.root)
+                    update.up(app.root)
+                    update.serve(app.root, 120)     # the program that did the update lets go when it ends
                 except (OSError, update.Problem):
-                    return
+                    pass
+                return
             time.sleep(0.2)
     if resumed:
         threading.Thread(target=tell, daemon=True).start()

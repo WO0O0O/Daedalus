@@ -193,8 +193,9 @@ def forget(root, name):
 
 # ---- one at a time. The computer takes the lock away by itself when a program ends, however it ends
 class Lock:
-    def __init__(self, root):
-        self.path, self.f = box(root, "lock"), None
+    """name "lock": an update is going on. "serving": a Daedalus for this folder is starting or running."""
+    def __init__(self, root, name="lock"):
+        self.path, self.f = box(root, name), None
 
     def take(self, wait=0):
         self.path.parent.mkdir(exist_ok=True)
@@ -346,7 +347,7 @@ def tries(root, want):
 
 
 def copy_me(root):
-    """A copy of all your things, as they are now. Raises Problem if it is not complete."""
+    """A copy of all your things, as they are now, without locks and read-only marks. Raises Problem if it is not complete."""
     clear(root, "copy")
     forget(root, "copy")
     me = Path(os.path.realpath(str(root))) / "me"
@@ -394,13 +395,13 @@ def _keep(root, rel, path, was):
 
 
 def swap(root):
-    """Put .update/next/ in place. Until the note "swap" is written, nothing has changed."""
+    """Put .update/next/ in place. Until the note "swap" is written, only files that the sync script makes can have changed."""
     new = note(root, "next")
     if not new:
         raise Problem("There is no update ready.")
     want, known, was, back, changed = new["files"], listed(root), version(root), {}, []
     known = {k: h for k, h in known.items() if k.split("/")[0].lower() != "me"}
-    worked = sync(root)
+    worked = sync(root) is True
     clear(root, "back")
     forget(root, "back")
     for rel, h in want.items():
@@ -435,7 +436,10 @@ def swap(root):
     for rel, h in want.items():
         if sha(spot(root, rel)) != h:
             raise OSError("%s is not right" % rel)
-    if not sync(root) and worked:
+    now = sync(root)
+    if worked and now is None:
+        raise Problem("Your agents could not be set up for the new version, so the update was taken back. Try again.")
+    if worked and not now:
         raise Problem("One of your agents or skills has the same name as a new one in version %s, so the update was taken back. Give yours another name, then update again." % new["version"])
     note(root, "swap", {"state": "trying", "from": was, "to": new["version"], "tries": 0})
     clear(root, "next")
@@ -456,11 +460,11 @@ def _tidy(root, folder):
 
 
 def sync(root):
-    """Make the files for each AI tool again, with your own agents in them. False if it could not."""
+    """Make the files for each AI tool again, with your own agents in them. False: it refused, such as for two agents with one name. None: it did not run to its end."""
     try:
         return subprocess.run([sys.executable, str(Path(root) / "scripts" / "sync-adapters.py")], cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode == 0
     except (OSError, subprocess.SubprocessError):
-        return False
+        return None
 
 
 def restore(root):
@@ -493,14 +497,44 @@ def restore(root):
     return b["version"]
 
 
+SERVING = []        # the lock of this program, held until it ends
+
+
+def serve(root, wait=0):
+    """Say that this program is the Daedalus of this folder. False if there is another one."""
+    if SERVING:
+        return True
+    lock = Lock(root, "serving")
+    if lock.take(wait):
+        SERVING.append(lock)
+        return True
+    return False
+
+
+def updating(root):
+    """Is an update going on in another program?"""
+    if from_git(root) or not box(root).is_dir():
+        return False
+    lock = Lock(root)
+    if lock.take():
+        lock.give()
+        return False
+    return True
+
+
 def recover(root, wait=150):
-    """At every start, before the rest of the app is loaded: finish what a power cut or a crash left behind. False: an update is still going on, so do not start."""
+    """In the program that will be the Daedalus of this folder, before the rest of the app is loaded: finish what a power cut or a crash left behind.
+
+    Another start for the same folder, such as an impatient second click, changes and counts nothing.
+    False: an update is still going on, so do not start."""
     if from_git(root) or not box(root).is_dir():
         return True
     lock = Lock(root)
     if not lock.take(wait):
         return False
     try:
+        if not serve(root):
+            return True
         s = note(root, "swap")
         if s and (s.get("state") == "swapping" or s.get("tries", 0) >= 2):
             was = restore(root)
@@ -526,7 +560,7 @@ def up(root):
 
 
 def settled(root):
-    """The page of this version runs in the browser, so the update is good. Until then, the third start brings the old version back."""
+    """The page of this version runs in the browser, so the update is good. Until then, the third time that Daedalus is opened brings the old version back."""
     s = note(root, "swap") if not from_git(root) and box(root).is_dir() else None
     if s and s.get("state") == "trying" and s.get("to") == version(root):
         forget(root, "swap")
@@ -549,6 +583,7 @@ def finish(root, job, start, alive, lock=None):
                 to = (note(root, "next") or {}).get("version", "")
                 said["to"] = to
                 said = {"ok": True, "version": to, "to": to, "from": before, "changed": swap(root)}
+            said["agents"] = sync(root) is True
             good = True
         except Exception as e:      # whatever it is, the person must end up with something that works
             said["error"] = str(e) if isinstance(e, Problem) else ""

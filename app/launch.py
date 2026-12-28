@@ -51,13 +51,16 @@ def running(root=ROOT, ports=PORTS, version=None):
     return None
 
 
+PROMISE = ("/", "/app.js", "/api/team", "/api/update")      # docs/releasing.md: every later version must answer these, or an update to it is taken back
+
+
 def works(port, key, version):
     """Does this version give its page and its data, as a browser would ask for them?"""
     if not port:
         return False
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
     try:
-        for path in ("/", "/app.js", "/api/team", "/api/update"):
+        for path in PROMISE:
             c.request("GET", path, headers={"X-Daedalus-Key": key, "Connection": "close"})
             r = c.getresponse()
             body = r.read()
@@ -85,17 +88,19 @@ def trouble(title, text):
     webbrowser.open(Path(page).as_uri())
 
 
-def background(root=ROOT, wait=20, ports=PORTS, more=()):
-    """Start Daedalus on its own and come back when it answers. True if it runs."""
+def background(root=ROOT, wait=20, ports=PORTS, more=(), busy=None):
+    """Start Daedalus on its own and come back when it answers. True if it runs. busy() says that it will have to wait, so there is no use in waiting here."""
     port = running(root, ports)
     if port:
         return reopen(port)
     apart = {"creationflags": 0x08000000} if os.name == "nt" else {"start_new_session": True}      # Windows: no console window
     child = subprocess.Popen([sys.executable, str(Path(root) / "app"), "--quiet", *more], cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
-    end = time.time() + wait
-    while time.time() < end and child.poll() is None:
+    began = time.time()
+    while time.time() < began + wait and child.poll() is None:
         if running(root, ports):
             return True
+        if busy and time.time() > began + 4 and busy():
+            return False
         time.sleep(0.2)
     return bool(running(root, ports))
 

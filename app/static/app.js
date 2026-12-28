@@ -609,7 +609,7 @@ async function run(what, version) {
 function news(s) {      // what happened, once, after the page is back
   const d = s?.said; if (!d) return; doUpdate({ do: "set", seen: true });
   const text = d.undo ? "You are back on version " + d.version + "." : d.ok ? "Daedalus is now version " + d.version + ". Your team, chats and files are as they were." : (d.error || "The update to version " + d.to + " did not work on this computer.") + " You still have version " + s.version + ", and your files are as they were.";
-  tip(text + (d.changed?.length ? " You had changed " + d.changed.length + " of the app's own files. Your versions are kept: press the version number to see them." : ""));
+  tip(text + (d.changed?.length ? " You had changed " + d.changed.length + " of the app's own files. Your versions are kept: press the version number to see them." : "") + (d.ok && d.agents === false ? " Your own agents could not be set up again for your AI tool. Ask the Architect to run a sync." : ""));
 }
 $("version").onclick = $("update").onclick = updates;
 askUpdate("page").then((s) => { news(s); if (s?.version && !s.git) askUpdate("look"); });

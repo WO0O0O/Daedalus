@@ -11,4 +11,15 @@ For the maintainer. People who downloaded a ZIP only get what is in a release. A
 
 Anyone who can publish a release here can run code on the computers of the people who press Update. Protect the GitHub account with two-factor sign-in, and give nobody else the right to publish.
 
+## What every version must keep
+
+The version that people have now decides if the next one works. It asks these addresses with the header `X-Daedalus-Key`, and takes the update back if one fails:
+
+- `/hello`, with `daedalus` and `version` in the answer
+- `/`, `/app.js`, `/api/team` and `/api/update`, with `version` in the last one
+
+The page must also ask `/api/update?page=1` when it has loaded. If it never does, the third time that Daedalus is opened brings the old version back. `python3 app --check` must print the version, and `--quiet --resume PORT` must read the key from its input. A test checks this list. To change any of it, first release a version that accepts both the old way and the new one.
+
+## If something goes wrong
+
 If a release is bad, delete it on GitHub so that nobody else gets it, and publish a higher number with the fix. The app never goes to a lower number by itself.

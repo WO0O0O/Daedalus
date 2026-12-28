@@ -1491,6 +1491,60 @@ class LaunchTests(unittest.TestCase):
         self.assertIn("com.example.other", other.read_text())
 
 
+class ReopenTests(LaunchTests):
+    """Double-clicks after an update, with the real program. The browser here never loads the page, so the update stays on trial."""
+    test_one_program_however_often_it_is_started = test_two_starts_at_once_with_a_slow_browser = test_mac_icon = None
+
+    def tries(self):
+        return (update.note(self.root, "swap") or {}).get("tries")
+
+    def shut(self):
+        port = launch.running(self.root)
+        self.assertEqual(self.post(port, "/api/quit", self.keys()[-1]), 200)
+        self.assertTrue(self.until(lambda: not launch.running(self.root)))
+        self.assertTrue(self.until(lambda: self.free()))
+
+    def free(self):
+        lock = update.Lock(self.root, "serving")
+        got = lock.take()
+        lock.give()
+        return got
+
+    def test_impatient_clicks_count_once(self):
+        (self.root / "VERSION").write_text("0.3.0\n")
+        kept = update.box(self.root, "back", "files", "VERSION")
+        kept.parent.mkdir(parents=True)
+        kept.write_text("0.2.0\n")
+        update.note(self.root, "back", {"version": "0.2.0", "to": "0.3.0", "files": {"VERSION": update.sha(kept)}, "new": {"VERSION": update.sha(self.root / "VERSION")}})
+        update.note(self.root, "swap", {"state": "trying", "from": "0.2.0", "to": "0.3.0", "tries": 0})
+        for n in (1, 2):
+            many = [subprocess.Popen([sys.executable, str(self.root / "app"), "--background"], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(4)]
+            self.assertEqual([p.wait(60) for p in many], [0] * 4)
+            self.assertEqual(self.start().returncode, 0)        # and once more, when it runs
+            self.assertEqual((self.tries(), update.version(self.root)), (n, "0.3.0"))
+            self.assertTrue(self.until(lambda: len(self.keys()) >= n))
+            self.shut()
+        self.assertEqual(self.start().returncode, 0)            # opened for the third time, and no page has ever loaded
+        self.assertTrue(launch.running(self.root, version="0.2.0"))
+        self.assertIsNone(self.tries())
+        self.assertTrue(self.until(lambda: len(self.keys()) >= 3))
+
+    def test_a_click_during_the_download_shows_the_page(self):
+        self.assertEqual(self.start().returncode, 0)
+        self.assertTrue(self.until(lambda: len(self.keys()) == 1))
+        time.sleep(2.1)
+        lock = update.Lock(self.root)
+        self.assertTrue(lock.take())
+        self.addCleanup(lock.give)
+        began = time.time()
+        self.assertEqual(self.start().returncode, 0)
+        self.assertLess(time.time() - began, 5)
+        self.assertTrue(self.until(lambda: len(self.keys()) == 2))
+        self.shut()
+        self.assertEqual(self.start().returncode, 0)            # now the files are being swapped: it says so, in the browser
+        self.assertIn("being updated", self.log.read_text())
+
+
 class AloneTests(Base):
     def test_ends_only_when_nobody_is_there(self):
         web = server.Server(server.App(self.root, {"claude": None, "chatgpt": None, "gemini": None}))
@@ -1525,6 +1579,7 @@ class UpdateTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve() / "my daedalus"
+        self.addCleanup(self.ended)
         self.names = [x for x in (y[66:] for y in (self.REAL / "core" / "files.txt").read_text().splitlines()) if not x.startswith(("docs/", "app/tests/"))]
         for n in self.names:
             to = self.root / n
@@ -1538,6 +1593,10 @@ class UpdateTests(unittest.TestCase):
             (self.root / n).parent.mkdir(parents=True, exist_ok=True)
             (self.root / n).write_text(text)
         subprocess.run([sys.executable, str(self.root / "scripts/sync-adapters.py")], check=True, stdout=subprocess.DEVNULL)
+
+    def ended(self):
+        while update.SERVING:
+            update.SERVING.pop().give()
 
     @staticmethod
     def list(files):
@@ -1915,6 +1974,16 @@ class UpdateTests(unittest.TestCase):
         with mock.patch.object(update, "restore", side_effect=OSError):
             self.assertFalse(update.finish(self.root, "install", lambda: starts.append(1) or mock.Mock(poll=lambda: 1), lambda v: False, update.Lock(self.root)))
         self.assertEqual(len(starts), 2)
+
+    def test_what_every_version_must_keep(self):
+        """Do not change this list to make the test pass. See docs/releasing.md."""
+        self.assertEqual(launch.PROMISE, ("/", "/app.js", "/api/team", "/api/update"))
+        doc = (self.REAL / "docs/releasing.md").read_text()
+        for path in launch.PROMISE + ("/hello", "/api/update?page=1", "X-Daedalus-Key", "--quiet --resume PORT", "python3 app --check"):
+            self.assertIn("`%s" % path, doc)
+        script = (self.REAL / "app/static/app.js").read_text()
+        self.assertIn('askUpdate("page")', script)
+        self.assertIn('fetch("/api/update?" + how + "=1"', script)
 
     def test_the_list_of_files_is_right(self):
         if (self.REAL / ".git").exists():
